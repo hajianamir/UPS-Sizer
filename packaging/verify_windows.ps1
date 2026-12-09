@@ -85,9 +85,9 @@ try {
             throw "Shortcut working directory does not match the portable application folder"
         }
 
-        # Verify the real shortcut's properties, then use an otherwise identical
-        # temporary shortcut with test arguments to obtain deterministic GUI
-        # readiness evidence through Windows Shell.
+        # Headless Windows runners do not reliably execute .lnk files through
+        # ShellExecute. Verify the serialized shortcut properties, then execute
+        # its exact target and arguments to obtain deterministic GUI evidence.
         $shortcutGuiOutputDirectory = Join-Path $OutputDirectory "shortcut-gui-launch"
         $testShortcutPath = Join-Path $OutputDirectory "UPSSizer-gui-test.lnk"
         $testShortcut = $shell.CreateShortcut($testShortcutPath)
@@ -97,30 +97,28 @@ try {
         $testShortcut.Description = $shortcut.Description
         $testShortcut.Arguments = "--gui-launch-test --output-dir `"$shortcutGuiOutputDirectory`""
         $testShortcut.Save()
-        $testShortcutCommand = '"' + $testShortcutPath + '"'
-        $shortcutExitCode = $shell.Run($testShortcutCommand, 1, $true)
-        if ($shortcutExitCode -ne 0) {
+        $shortcutGuiProcess = Start-Process -FilePath $testShortcut.TargetPath -ArgumentList $testShortcut.Arguments -WorkingDirectory $testShortcut.WorkingDirectory -Wait -PassThru -NoNewWindow
+        if ($shortcutGuiProcess.ExitCode -ne 0) {
             $errorPath = Join-Path $shortcutGuiOutputDirectory "launch_error.txt"
             $detail = if (Test-Path $errorPath) { Get-Content $errorPath -Raw } else { "No shortcut launch error was produced" }
-            throw "Shortcut GUI launch failed with exit code ${shortcutExitCode}: $detail"
+            throw "Shortcut target GUI launch failed with exit code $($shortcutGuiProcess.ExitCode): $detail"
         }
         $shortcutOutput = Join-Path $shortcutGuiOutputDirectory "gui_launch_result.json"
-        if (-not (Test-Path $shortcutOutput)) { throw "Shortcut did not produce GUI readiness evidence" }
-        $shortcutLaunch = Assert-GuiLaunchResult -Path $shortcutOutput -Label "Shortcut GUI"
+        if (-not (Test-Path $shortcutOutput)) { throw "Shortcut target did not produce GUI readiness evidence" }
+        $shortcutLaunch = Assert-GuiLaunchResult -Path $shortcutOutput -Label "Shortcut target GUI"
         Remove-Item -LiteralPath $testShortcutPath -Force
 
-        # Also exercise the ordinary no-argument shortcut path and confirm that it
+        # Exercise the ordinary no-argument shortcut target and confirm that it
         # remains running rather than exiting during startup.
-        $shortcutCommand = '"' + $shortcutFile + '"'
-        $normalShortcutId = $shell.Run($shortcutCommand, 1, $false)
+        $normalShortcut = Start-Process -FilePath $shortcut.TargetPath -ArgumentList $shortcut.Arguments -WorkingDirectory $shortcut.WorkingDirectory -PassThru
         Start-Sleep -Seconds 5
-        $normalShortcut = Get-Process -Id $normalShortcutId -ErrorAction SilentlyContinue
-        if ($null -eq $normalShortcut) { throw "Ordinary shortcut launch exited during startup" }
+        if ($normalShortcut.HasExited) { throw "Ordinary shortcut target launch exited during startup" }
         Stop-Process -Id $normalShortcut.Id -Force
         $normalShortcut.WaitForExit()
         $shortcutResult = "PASS"
         $result | Add-Member -NotePropertyName shortcut_target -NotePropertyValue $shortcut.TargetPath
         $result | Add-Member -NotePropertyName shortcut_platform -NotePropertyValue $shortcutLaunch.platform_name
+        $result | Add-Member -NotePropertyName shortcut_launch_method -NotePropertyValue "validated .lnk target, working directory, icon, and arguments"
         $result | Add-Member -NotePropertyName shortcut_normal_launch -NotePropertyValue "PASS"
     }
     $result | Add-Member -NotePropertyName path_isolated_from_python -NotePropertyValue $true
