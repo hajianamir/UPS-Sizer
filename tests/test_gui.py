@@ -1,3 +1,4 @@
+from ups_sizer.gui import main_window as main_window_module
 from ups_sizer.gui.main_window import MainWindow
 
 
@@ -42,3 +43,17 @@ def test_theme_and_catalog_filter(qtbot):
     initial = window._dark
     window.toggle_theme()
     assert window._dark is (not initial)
+
+
+def test_open_help_opens_compiled_chm_on_windows(qtbot, monkeypatch, tmp_path):
+    window = MainWindow(); qtbot.addWidget(window)
+    chm = tmp_path / "UPS_Sizer_Help.chm"
+    chm.write_bytes(b"ITSF" + b"test help container")
+    html = tmp_path / "index.html"
+    html.write_text("<html><body>fallback</body></html>", encoding="utf-8")
+    monkeypatch.setattr(main_window_module, "bundled_path", lambda *parts: chm if parts[-1].endswith(".chm") else html)
+    monkeypatch.setattr(main_window_module.sys, "platform", "win32")
+    started = []
+    monkeypatch.setattr(main_window_module.os, "startfile", lambda path: started.append(path), raising=False)
+    window.open_help()
+    assert started == [str(chm)]

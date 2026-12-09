@@ -28,6 +28,14 @@ def test_html_help_project_lists_all_topics_and_packaging_bundles_help():
     assert "help/*.chm" in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
 
 
+def test_compiled_chm_is_present_and_has_valid_container_signature():
+    chm = HELP / "UPS_Sizer_Help.chm"
+    assert chm.is_file()
+    data = chm.read_bytes()
+    assert data[:4] == b"ITSF"
+    assert len(data) > 1024
+
+
 def test_chm_build_workflow_and_script_exist():
     workflow = (ROOT / ".github" / "workflows" / "help-build.yml").read_text(encoding="utf-8")
     script = (ROOT / "packaging" / "build_help.ps1").read_text(encoding="utf-8")

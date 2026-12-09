@@ -4,7 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from ups_sizer.core.battery import load_catalog
-from ups_sizer.core.sizing import SizingInput, calculate_sizing
+from ups_sizer.core.sizing import SizingError, SizingInput, calculate_sizing
 from ups_sizer.core.ups_sizing import (
     UPSOperatingPoint, UPSOverloadPoint, UPSProduct, UPSRequirements,
     ieee519_current_limits, size_ups,
@@ -179,3 +179,52 @@ def test_ups_growth_and_redundancy_do_not_change_battery_engine_results():
     assert modern["runtime"] == legacy["runtime"]
     assert modern["ups_selection"]["selected"]["module_kva"] == 15
     assert modern["ups"]["requirements_based"] is True
+
+
+def test_requirements_drive_product_efficiency_and_battery_engine_remains_invariant():
+    from ups_sizer.core.ups_sizing import size_ups
+
+    record = next(model for model in load_catalog() if model.model == "CSB HR1234W")
+    base = dict(
+        project_name="Product integration", load_kva=10, output_power_factor=.9,
+        input_phases=1, output_phases=1, input_voltage=230, output_voltage=230,
+        autonomy_hours=0, autonomy_minutes=30, chemistry=record.chemistry,
+        battery_model=record.model, inverter_efficiency=.92, ac_efficiency=.95,
+        input_power_factor=.95, dc_min_voltage=180, dc_max_voltage=480,
+        end_voltage_per_cell=1.67, max_charge_voltage_per_cell=2.35,
+        charger_current_a=20, module_kva=15,
+    )
+    cfg = SizingInput(**base, ups_requirements=requirements(
+        load_kva=10, output_power_factor=.9, input_phases=1, output_phases=1,
+        input_voltage=230, output_voltage=230, redundancy="N", available_frames=[15]))
+    evidence = product(
+        input_phases=1, output_phases=1, input_voltage=230, output_voltage=230,
+        topology="transformerless", operating_points=[UPSOperatingPoint(
+            load_percent=66.66666666666667, efficiency=.97, input_power_factor=.99, input_thdi_percent=4)])
+    results = calculate_sizing(cfg, record, ups_products=[evidence])
+    assert results["ups_selection"]["status"] == "product-backed"
+    assert results["ups"]["efficiency_at_normal_load_pct"] == pytest.approx(97)
+    assert results["ups"]["requirements_based"] is True
+    assert results["battery"]["parallel_strings"] > 0
+    legacy = calculate_sizing(SizingInput(**base), record)
+    assert results["battery"] == legacy["battery"]
+    assert size_ups(cfg.ups_requirements, [evidence])["selected"]["metrics"]["efficiency_pct"] == pytest.approx(97)
+
+
+def test_integrated_requirements_errors_and_legacy_fallback_warnings():
+    record = next(model for model in load_catalog() if model.model == "CSB HR1234W")
+    common = dict(
+        project_name="Integration errors", load_kva=10, output_power_factor=.9,
+        input_phases=1, output_phases=1, input_voltage=230, output_voltage=230,
+        autonomy_hours=0, autonomy_minutes=30, chemistry=record.chemistry,
+        battery_model=record.model, inverter_efficiency=.92, ac_efficiency=.95,
+        input_power_factor=.95, dc_min_voltage=180, dc_max_voltage=480,
+        end_voltage_per_cell=1.67, max_charge_voltage_per_cell=2.35,
+        charger_current_a=20, module_kva=10,
+    )
+    req = requirements(load_kva=100, available_frames=[10], redundancy="N", architecture_preference="monolithic")
+    with pytest.raises(SizingError, match="UPS requirements could not be satisfied"):
+        calculate_sizing(SizingInput(**common, ups_requirements=req), record)
+    legacy = calculate_sizing(SizingInput(**(common | {"load_kva": 10000})), record)
+    assert any("exceeds the bundled frame list" in warning for warning in legacy["warnings"])
+    assert legacy["ups"]["requirements_based"] is False
