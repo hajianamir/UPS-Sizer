@@ -13,8 +13,8 @@ from typing import Any
 import matplotlib
 matplotlib.use("QtAgg", force=True)
 
-from PySide6.QtCore import QSettings, Qt
-from PySide6.QtGui import QIcon
+from PySide6.QtCore import QSettings, Qt, QUrl
+from PySide6.QtGui import QDesktopServices, QIcon
 from PySide6.QtSvgWidgets import QSvgWidget
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog,
@@ -24,11 +24,12 @@ from PySide6.QtWidgets import (
 )
 
 from ..core.battery import BatteryModel, filter_catalog, import_custom_catalog, load_catalog
-from ..core.paths import data_dir
+from ..core.paths import bundled_path, data_dir
 from ..core.project import load_project, save_project
 from ..core.redundancy import modules_needed
 from ..core.sizing import SizingError, SizingInput, calculate_sizing
 from ..core.standards import END_VOLTAGE_PER_CELL, EQUALIZE_VOLTAGE_PER_CELL
+from ..core.ups_sizing import STANDARD_FRAME_KVA, UPSProduct, UPSRequirements, load_ups_catalog, size_ups
 from ..diagrams.curves import (
     efficiency_curve_figure, harmonic_spectrum_figure, modeled_charge_curve_figure,
     modeled_discharge_curve_figure, peukert_curve_figure, redundancy_figure,
@@ -53,8 +54,8 @@ class WelcomeDialog(QDialog):
         title.setObjectName("Title"); layout.addWidget(title)
         text = QLabel(
             "<b>Preliminary engineering screening — not for installation or certification.</b><br><br>"
-            "1. Enter the required output kVA, voltages, topology and redundancy.<br>"
-            "2. Enter backup autonomy in <b>hours and minutes</b>; this drives sizing, runtime and curves.<br>"
+            "1. Enter the protected load, backup autonomy and engineering requirements.<br>"
+            "2. The application derives the UPS frame/module count; import source-identified UPS products for evidence-backed ranking.<br>"
             "3. Select a battery record or import your own CSV/JSON catalog.<br>"
             "4. Click <b>Calculate</b>, review warnings, then export PDF/Excel/BOM.<br><br>"
             "Manufacturer data, DC windows, temperature factors, protection and local code compliance must be verified by a qualified engineer. "
@@ -76,6 +77,14 @@ class MainWindow(QMainWindow):
         self.settings = QSettings("UPS Sizer", "UPS Sizer")
         self.models = load_catalog()
         self.custom_models: list[BatteryModel] = []
+        self.ups_products: list[UPSProduct] = []
+        self._legacy_preferred_module_kva: float | None = None
+        ups_catalog = data_dir() / "ups_products.json"
+        if ups_catalog.exists():
+            try:
+                self.ups_products = load_ups_catalog(ups_catalog)
+            except Exception:
+                self.ups_products = []
         custom_catalog = data_dir() / "custom_catalog.json"
         if custom_catalog.exists():
             try:
@@ -102,15 +111,26 @@ class MainWindow(QMainWindow):
         self.calculate_button = QPushButton("Calculate")
         self.sld_status = QLabel("No diagram calculated yet.")
         root = QWidget(); self.setCentralWidget(root)
-        outer = QVBoxLayout(root)
+        outer = QVBoxLayout(root); outer.setContentsMargins(18, 14, 18, 12); outer.setSpacing(10)
+        header = QHBoxLayout()
+        heading = QLabel("UPS & Battery Sizing Desk"); heading.setObjectName("AppTitle")
+        subtitle = QLabel("Requirements-led UPS selection • evidence-backed screening • unchanged battery engine")
+        subtitle.setObjectName("AppSubtitle"); subtitle.setWordWrap(True)
+        title_box = QVBoxLayout(); title_box.addWidget(heading); title_box.addWidget(subtitle)
+        header.addLayout(title_box); header.addStretch()
+        help_button = QPushButton("Engineering help"); help_button.setObjectName("ToolButton"); help_button.clicked.connect(self.open_help)
+        theme_button = QPushButton("Theme"); theme_button.setObjectName("ToolButton"); theme_button.clicked.connect(self.toggle_theme)
+        header.addWidget(help_button); header.addWidget(theme_button)
+        outer.addLayout(header)
         self.alert = QLabel("PRELIMINARY ENGINEERING SCREEN — verify manufacturer data, protection and local code before use.")
         self.alert.setObjectName("Warning"); self.alert.setWordWrap(True); outer.addWidget(self.alert)
-        self.workspace_tabs = QTabWidget(); outer.addWidget(self.workspace_tabs)
-        self.workspace_tabs.addTab(self._build_design_tab(), "Design & results")
+        self.workspace_tabs = QTabWidget(); self.workspace_tabs.setObjectName("WorkspaceTabs"); outer.addWidget(self.workspace_tabs)
+        self.workspace_tabs.addTab(self._build_design_tab(), "UPS sizing")
         self.workspace_tabs.addTab(self._build_catalog_tab(), "Battery catalog")
+        self.workspace_tabs.addTab(self._build_ups_catalog_tab(), "UPS products")
         self.workspace_tabs.addTab(self._build_duty_tab(), "IEEE 485 duty cycle")
         self.workspace_tabs.addTab(self._build_report_tab(), "Report & project")
-        buttons = QHBoxLayout(); outer.addLayout(buttons)
+        buttons = QHBoxLayout(); buttons.setSpacing(8); outer.addLayout(buttons)
         for label, callback in [
             ("Calculate", self.calculate), ("Save project", self.save_project), ("Open project", self.open_project),
             ("Export PDF", lambda: self.export("pdf")), ("Export Excel", lambda: self.export("xlsx")),
@@ -121,98 +141,135 @@ class MainWindow(QMainWindow):
 
 
     def _build_design_tab(self) -> QWidget:
-        tab = QWidget(); layout = QHBoxLayout(tab)
+        tab = QWidget(); layout = QHBoxLayout(tab); layout.setContentsMargins(0, 0, 0, 0)
         splitter = QSplitter(Qt.Horizontal); layout.addWidget(splitter)
-        scroll = QScrollArea(); scroll.setWidgetResizable(True); scroll.setMinimumWidth(430); scroll.setMaximumWidth(520)
-        form_host = QWidget(); scroll.setWidget(form_host); form = QFormLayout(form_host)
-        splitter.addWidget(scroll)
-        right = QTabWidget(); splitter.addWidget(right); splitter.setStretchFactor(1, 1)
+        scroll = QScrollArea(); scroll.setWidgetResizable(True); scroll.setMinimumWidth(470); scroll.setMaximumWidth(590)
+        scroll.setFrameShape(QScrollArea.NoFrame)
+        form_host = QWidget(); scroll.setWidget(form_host)
+        outer_form = QVBoxLayout(form_host); outer_form.setContentsMargins(4, 4, 10, 4)
+        input_tabs = QTabWidget(); input_tabs.setObjectName("InputTabs"); outer_form.addWidget(input_tabs)
 
-        form.addRow(self._section("Project & load"))
-        self._line(form, "project_name", "Project name", "Untitled UPS project", "Project identifier saved in .upsproj and reports.")
-        self._number(form, "kva", "Required output load", 10, 0.1, 100000, " kVA", 2, "Total protected load in apparent power. Do not enter kW here.")
-        self._number(form, "pf", "Output power factor", 0.9, 0.01, 1, "", 3, "Used to convert kVA to active kW for battery energy and input current.")
-        self._number(form, "frequency_hz", "Output frequency", 50, 1, 400, " Hz", 1, "Nominal output frequency; confirm UPS and load compatibility.")
+        def form_page(title: str) -> QFormLayout:
+            page = QWidget(); form = QFormLayout(page); form.setContentsMargins(14, 14, 14, 14); form.setSpacing(9)
+            input_tabs.addTab(page, title); return form
 
-        form.addRow(self._section("Power path"))
-        self._choice(form, "in_phase", "Input phase", [("1-phase (L-N)", 1), ("3-phase (3P+N)", 3)], 3, "Input supply phase arrangement.")
-        self._choice(form, "in_v_preset", "Input voltage preset", [("120 V", 120), ("230 V", 230), ("400 V", 400), ("480 V", 480), ("Custom", 0)], 400, "Preset writes the numeric input voltage field.")
-        self._number(form, "in_v", "Input voltage", 400, 1, 2000, " V", 1, "Nominal input line-to-line voltage for 3-phase; line-to-neutral for 1-phase.")
-        self._choice(form, "out_phase", "Output phase", [("1-phase", 1), ("3-phase", 3)], 3, "Output phase arrangement; may differ from input if the UPS supports it.")
-        self._number(form, "out_v", "Output voltage", 400, 1, 2000, " V", 1, "Nominal output line-to-line voltage for 3-phase; line-to-neutral for 1-phase.")
-        self._check(form, "industrial", "Industrial environment", False, "Dirty supply, inductive/non-linear loads and galvanic isolation may favor transformer-based topology.")
-        self._choice(form, "load_type", "Load type", [("IT / clean", "it"), ("Mixed", "mixed"), ("High-inductive industrial", "inductive")], "it", "Used for topology warnings; does not prove compatibility.")
-        self._choice(form, "topology", "UPS topology", [("Transformerless", "transformerless"), ("Transformer-based", "transformer-based")], "transformerless", "Transformerless is typically lighter/more efficient; transformer-based provides isolation and robustness.")
-        self._choice(form, "iec_class", "IEC 62040 class", ["VFI", "VI", "VFD"], "VFI", "VFI = voltage/frequency independent; VI = voltage independent; VFD = voltage/frequency dependent. Manufacturer declaration governs.")
-        self._choice(form, "pulses", "Rectifier pulses", [("6-pulse", 6), ("12-pulse", 12), ("18-pulse", 18)], 6, "THDi values are illustrative typical ranges, not product guarantees.")
-        self._choice(form, "redundancy", "Redundancy", ["N", "N+1", "N+2", "2N", "2(N+1)"], "N", "Capacity screen assumes equal load sharing and successful transfer where applicable.")
-        self._number(form, "module_kva", "UPS module rating", 10, 0.1, 100000, " kVA", 1, "Continuous kVA rating of one UPS module.")
-        self._number(form, "ac_eff", "AC efficiency (estimate)", 0.95, 0.01, 1, "", 3, "Illustrative normal-mode efficiency for input current and loss calculations.")
-        self._number(form, "in_pf", "Input power factor (estimate)", 0.95, 0.01, 1, "", 3, "Input PF for current estimate; use manufacturer data for final design.")
-
-        form.addRow(self._section("Backup autonomy — first-class input"))
+        load_form = form_page("Load & backup")
+        load_form.addRow(self._section("Project & protected load"))
+        self._line(load_form, "project_name", "Project name", "Untitled UPS project", "Project identifier saved in .upsproj and reports.")
+        self._number(load_form, "kva", "Protected load", 10, 0.1, 100000, " kVA", 2, "Total protected apparent load. The UPS size is derived; do not enter a desired UPS rating.")
+        self._number(load_form, "pf", "Load power factor", 0.9, 0.01, 1, "", 3, "kW = kVA × power factor. Used for UPS kW capacity and battery energy.")
+        self._number(load_form, "frequency_hz", "Output frequency", 50, 1, 400, " Hz", 1, "Nominal output frequency; confirm UPS and load compatibility.")
+        load_form.addRow(self._section("Supply & output"))
+        self._choice(load_form, "in_phase", "Input phase", [("1-phase (L-N)", 1), ("3-phase (3P+N)", 3)], 3, "Input supply phase arrangement.")
+        self._choice(load_form, "in_v_preset", "Input voltage preset", [("120 V", 120), ("230 V", 230), ("400 V", 400), ("480 V", 480), ("Custom", 0)], 400, "Preset writes the numeric input voltage field.")
+        self._number(load_form, "in_v", "Input voltage", 400, 1, 2000, " V", 1, "Nominal input line-to-line voltage for 3-phase; line-to-neutral for 1-phase.")
+        self._choice(load_form, "out_phase", "Output phase", [("1-phase", 1), ("3-phase", 3)], 3, "Output phase arrangement; may differ from input if the UPS supports it.")
+        self._number(load_form, "out_v", "Output voltage", 400, 1, 2000, " V", 1, "Nominal output line-to-line voltage for 3-phase; line-to-neutral for 1-phase.")
+        load_form.addRow(self._section("Required backup time"))
         autonomy_row = QWidget(); autonomy_layout = QHBoxLayout(autonomy_row); autonomy_layout.setContentsMargins(0, 0, 0, 0)
         self.fields["hours"] = QSpinBox(); self.fields["hours"].setRange(0, 1000); self.fields["hours"].setValue(0); self.fields["hours"].setSuffix(" h")
         self.fields["minutes"] = QSpinBox(); self.fields["minutes"].setRange(0, 59); self.fields["minutes"].setValue(30); self.fields["minutes"].setSuffix(" min")
         autonomy_layout.addWidget(self.fields["hours"]); autonomy_layout.addWidget(self.fields["minutes"])
-        form.addRow("Required backup time", autonomy_row)
-        self.fields["hours"].setToolTip("User-entered backup autonomy hours. Combined with minutes and used by every sizing, runtime, curve and report calculation.")
-        self.fields["minutes"].setToolTip("Optional additional minutes (0–59). Example: 2 h 30 min = 150 minutes.")
-        self.autonomy_preview = QLabel("Autonomy: 0 h 30 min (30 minutes)"); self.autonomy_preview.setWordWrap(True); form.addRow("", self.autonomy_preview)
+        load_form.addRow("Backup autonomy", autonomy_row)
+        self.fields["hours"].setToolTip("Required backup hours. Combined with minutes for battery sizing, runtime and reports.")
+        self.fields["minutes"].setToolTip("Additional minutes (0–59). Example: 2 h 30 min = 150 minutes.")
+        self.autonomy_preview = QLabel("Autonomy: 0 h 30 min (30 minutes)"); self.autonomy_preview.setWordWrap(True); self.autonomy_preview.setObjectName("Muted"); load_form.addRow("", self.autonomy_preview)
 
-        form.addRow(self._section("Battery selection & sizing"))
-        self._choice(form, "chemistry", "Chemistry", CHEMISTRIES, "VRLA/AGM", "DOD limits: VRLA/GEL 80%, LiFePO4 90%, flooded 75%, Ni-Cd 80% screening default.")
-        self._choice(form, "model", "Catalog model", [], None, "Embedded source-linked records. Use the Battery catalog tab to filter or import custom models.")
-        self.battery_info = QLabel(); self.battery_info.setWordWrap(True); form.addRow("Datasheet", self.battery_info)
-        self._choice(form, "sizing_method", "Sizing method", [
+        ups_form = form_page("UPS requirements")
+        ups_form.addRow(self._section("Capacity & duty"))
+        self._number(ups_form, "growth", "Growth margin", 0, 0, 500, " %", 1, "S_design = protected kVA × (1 + growth margin). Applies to UPS capacity, not the unchanged battery engine.")
+        self._number(ups_form, "peak_kva", "Peak load (0 = none)", 0, 0, 100000, " kVA", 2, "Short-duration apparent load such as motor inrush. Must be accompanied by duration.")
+        self._number(ups_form, "peak_duration", "Peak duration", 60, 0.1, 86400, " s", 1, "Required duration of the peak load. Product selection requires an exact published overload point.")
+        self._choice(ups_form, "redundancy", "Redundancy", ["N", "N+1", "N+2", "2N", "2(N+1)"], "N", "N+1/N+2 retain capacity after module failures; 2N/2(N+1) duplicate power paths.")
+        self._choice(ups_form, "architecture", "Architecture", [("Auto", "auto"), ("Modular frame", "modular"), ("Monolithic", "monolithic")], "auto", "Auto prefers a single base module when a bundled mathematical frame can carry the design load.")
+        self._choice(ups_form, "selection_priority", "Product ranking", [("Balanced", "balanced"), ("Efficiency", "efficiency"), ("Footprint", "footprint"), ("Acquisition cost", "cost")], "balanced", "Used only for eligible products with exact manufacturer evidence. Mathematical frame screens use the documented frame rule.")
+        self._check(ups_form, "confirm_conditions", "Imported product conditions match the site", False, "Confirm only after checking manufacturer test conditions, operating mode, voltage, PF, temperature and configuration against the design.")
+        ups_form.addRow(self._section("Power quality & topology"))
+        self._choice(ups_form, "iec_class", "Required IEC 62040-3 class", ["VFI", "VI", "VFD"], "VFI", "VFI = voltage/frequency independent; VI = voltage independent; VFD = voltage/frequency dependent. Manufacturer declaration governs.")
+        self._choice(ups_form, "dynamic_class", "Dynamic class", [("Not specified", None), ("Class 1 (most stringent)", "1"), ("Class 2", "2"), ("Class 3", "3")], None, "IEC 62040-3 dynamic performance class. This is not inferred from topology.")
+        self._choice(ups_form, "topology_preference", "Topology preference", [("Auto — derive from requirements", "auto"), ("Transformerless", "transformerless"), ("Transformer-based", "transformer-based"), ("Line-interactive", "line-interactive"), ("Offline", "offline")], "auto", "A preference is not an IEC classification. Product claims require manufacturer evidence.")
+        self._check(ups_form, "requires_isolation", "Galvanic isolation required", False, "Transformer-based topology is screened when isolation is required; verify the actual product construction.")
+        self._check(ups_form, "industrial", "Industrial environment", False, "Dirty supply, inductive/non-linear loads and isolation may favor transformer-based topology.")
+        self._choice(ups_form, "load_type", "Load character", [("IT / clean", "it"), ("Mixed", "mixed"), ("High-inductive industrial", "inductive")], "it", "Used for topology screening; does not prove load compatibility.")
+        self._choice(ups_form, "pulses_preference", "Rectifier pulse preference", [("Auto / evidence required", "auto"), ("6-pulse", "6"), ("12-pulse", "12"), ("18-pulse", "18")], "auto", "Pulse count alone does not establish THDi or IEEE 519 compliance.")
+        ups_form.addRow(self._section("Efficiency, harmonics & environment"))
+        self._number(ups_form, "min_eff", "Minimum efficiency", 0, 0, 99.9, " %", 1, "Compared only with an exact manufacturer operating point at calculated normal loading.")
+        self._number(ups_form, "max_thdi", "Maximum input THDi", 100, 0.1, 100, " %", 1, "UPS terminal screen limit. IEEE 519 applies TDD and individual harmonic limits at the PCC, not this terminal THDi value.")
+        self._number(ups_form, "max_ambient", "Maximum UPS ambient", 40, -50, 80, " °C", 1, "Product must be rated for the site maximum ambient; no generic derating is invented.")
+        self._number(ups_form, "altitude", "Site altitude", 0, 0, 10000, " m", 0, "Product must be rated for the site altitude or supported by manufacturer derating data.")
+        self._number(ups_form, "pcc_voltage", "PCC voltage (0 = N/A)", 0, 0, 200000, " V", 0, "IEEE 519-2022 Table 2 screen is implemented from 120 V through 69 kV.")
+        self._number(ups_form, "pcc_sc", "PCC short-circuit current (0 = N/A)", 0, 0, 10000000, " A", 0, "Isc at the point of common coupling.")
+        self._number(ups_form, "pcc_demand", "PCC maximum demand current (0 = N/A)", 0, 0, 10000000, " A", 1, "IL used for Isc/IL and TDD. Supply all three PCC fields together.")
+
+        battery_form = form_page("Battery")
+        battery_form.addRow(self._section("Battery selection & sizing — unchanged engine"))
+        self._choice(battery_form, "chemistry", "Chemistry", CHEMISTRIES, "VRLA/AGM", "DOD limits: VRLA/GEL 80%, LiFePO4 90%, flooded 75%, Ni-Cd 80% screening default.")
+        self._choice(battery_form, "model", "Catalog model", [], None, "Embedded source-linked records. Use the Battery catalog tab to filter or import custom models.")
+        self.battery_info = QLabel(); self.battery_info.setWordWrap(True); self.battery_info.setObjectName("Muted"); battery_form.addRow("Datasheet", self.battery_info)
+        self._choice(battery_form, "sizing_method", "Sizing method", [
             ("Auto — best available", "auto"), ("Manufacturer constant power", "manufacturer-power"),
             ("Energy + Peukert", "energy-peukert"), ("Linear energy cross-check", "energy-linear"),
             ("IEEE 485 duty cycle", "ieee485-duty-cycle"),
         ], "auto", "Auto uses manufacturer power data when the runtime is bracketed; otherwise it falls back to energy/Peukert with a warning.")
-        self._integer(form, "series_blocks", "Series blocks (0 = auto)", 0, 0, 1000, " blocks")
-        self._number(form, "custom_block_voltage", "Custom block voltage (0 = catalog)", 0, 0, 2000, " V", 2, "Override only when importing or designing a custom pack; verify chemistry and BMS compatibility.")
-        self._number(form, "custom_block_ah", "Custom block Ah (0 = catalog)", 0, 0, 100000, " Ah", 2, "Override only with verified manufacturer data.")
-        self._number(form, "inv_eff", "Inverter efficiency", 0.92, 0.01, 1, "", 3, "Battery DC power = output active power / inverter efficiency.")
-        self._number(form, "end_v", "End voltage per cell", 1.67, 0.1, 10, " V/cell", 3, "Manufacturer UPS cutoff; must keep string voltage above inverter DC minimum.")
-        self._number(form, "max_charge", "Maximum charge voltage/cell", 2.35, 0.1, 10, " V/cell", 3, "Must keep string voltage below inverter DC maximum. No equalize charge for GEL/Li-ion unless manufacturer permits.")
-        self._check(form, "dc_auto", "Auto DC window for phase/voltage", True, "Sets a preliminary DC window when input phase changes; always replace with manufacturer limits.")
-        self._number(form, "dc_min", "Inverter minimum DC", 300, 1, 2000, " V", 1, "Minimum permitted DC bus voltage from UPS manufacturer.")
-        self._number(form, "dc_max", "Inverter maximum DC", 600, 1, 3000, " V", 1, "Maximum permitted DC bus voltage from UPS manufacturer.")
-        self._number(form, "aging", "Aging factor", 1.25, 1, 3, "", 3, "IEEE 485 lead-acid end-of-life allowance is commonly 1.25; use chemistry/manufacturer data.")
-        self._number(form, "margin", "Design margin", 1.10, 1, 3, "", 3, "Additional load-growth/uncertainty multiplier; 1.10 = 10%.")
-        self._number(form, "temp", "Minimum ambient temperature", 25, -50, 80, " °C", 1, "Lowest expected battery temperature; capacity falls in cold conditions.")
-        self._check(form, "temp_override", "Override temperature factor", False, "Use only a manufacturer-approved chemistry-specific factor.")
-        self._number(form, "temp_factor", "Temperature factor", 1.0, 0.1, 10, "", 3, "Capacity multiplier; values above 1 increase required Ah.")
-        self._check(form, "peukert_override", "Override Peukert exponent", False, "Peukert is a constant-current approximation, not a UPS runtime guarantee.")
-        self._number(form, "peukert", "Peukert exponent", 1.15, 1, 2, "", 3, "Lead-acid commonly 1.1–1.3; LiFePO4 near 1.0–1.05. Verify selected product.")
+        self._integer(battery_form, "series_blocks", "Series blocks (0 = auto)", 0, 0, 1000, " blocks")
+        self._number(battery_form, "custom_block_voltage", "Custom block voltage (0 = catalog)", 0, 0, 2000, " V", 2, "Override only when importing or designing a custom pack; verify chemistry and BMS compatibility.")
+        self._number(battery_form, "custom_block_ah", "Custom block Ah (0 = catalog)", 0, 0, 100000, " Ah", 2, "Override only with verified manufacturer data.")
+        self._number(battery_form, "inv_eff", "Inverter efficiency", 0.92, 0.01, 1, "", 3, "Battery DC power = output active power / inverter efficiency.")
+        self._number(battery_form, "end_v", "End voltage per cell", 1.67, 0.1, 10, " V/cell", 3, "Manufacturer UPS cutoff; must keep string voltage above inverter DC minimum.")
+        self._number(battery_form, "max_charge", "Maximum charge voltage/cell", 2.35, 0.1, 10, " V/cell", 3, "Must keep string voltage below inverter DC maximum. No equalize charge for GEL/Li-ion unless manufacturer permits.")
+        self._check(battery_form, "dc_auto", "Auto DC window for phase/voltage", True, "Sets a preliminary DC window when input phase changes; always replace with manufacturer limits.")
+        self._number(battery_form, "dc_min", "Inverter minimum DC", 300, 1, 2000, " V", 1, "Minimum permitted DC bus voltage from UPS manufacturer.")
+        self._number(battery_form, "dc_max", "Inverter maximum DC", 600, 1, 3000, " V", 1, "Maximum permitted DC bus voltage from UPS manufacturer.")
+        self._number(battery_form, "aging", "Aging factor", 1.25, 1, 3, "", 3, "IEEE 485 lead-acid end-of-life allowance is commonly 1.25; use chemistry/manufacturer data.")
+        self._number(battery_form, "margin", "Battery design margin", 1.10, 1, 3, "", 3, "Additional battery capacity uncertainty multiplier; 1.10 = 10%. Separate from UPS growth margin.")
+        self._number(battery_form, "temp", "Minimum battery ambient", 25, -50, 80, " °C", 1, "Lowest expected battery temperature; capacity falls in cold conditions.")
+        self._check(battery_form, "temp_override", "Override temperature factor", False, "Use only a manufacturer-approved chemistry-specific factor.")
+        self._number(battery_form, "temp_factor", "Temperature factor", 1.0, 0.1, 10, "", 3, "Capacity multiplier; values above 1 increase required Ah.")
+        self._check(battery_form, "peukert_override", "Override Peukert exponent", False, "Peukert is a constant-current approximation, not a UPS runtime guarantee.")
+        self._number(battery_form, "peukert", "Peukert exponent", 1.15, 1, 2, "", 3, "Lead-acid commonly 1.1–1.3; LiFePO4 near 1.0–1.05. Verify selected product.")
 
-        form.addRow(self._section("Charger, room & annual energy"))
-        self._number(form, "charger", "Charger current", 20, 0.1, 100000, " A", 1, "Total available DC charger current after simultaneous DC loads.")
-        self._number(form, "downtime", "Available recharge time", 24, 0.1, 1000, " h", 1, "Required time to restore backup after an outage.")
-        self._number(form, "room_volume", "Battery room volume (0 = N/A)", 0, 0, 100000, " m³", 1, "Optional; used to report air changes per hour, not to certify ventilation.")
-        self._check(form, "gas_override", "Override gassing current", False, "Manufacturer gas-producing current in mA per Ah; otherwise chemistry screening defaults are used.")
-        self._number(form, "gas_current", "Gassing current", 8, 0, 1000, " mA/Ah", 2, "IEC 62485-2 screening input for boost/equalize charging.")
-        self._number(form, "annual_hours", "Annual operating hours", 8760, 1, 8784, " h/year", 0, "Used for illustrative annual energy-loss estimate.")
+        service_form = form_page("Site & energy")
+        service_form.addRow(self._section("Charger, room & annual energy"))
+        self._number(service_form, "charger", "Charger current", 20, 0.1, 100000, " A", 1, "Total available DC charger current after simultaneous DC loads.")
+        self._number(service_form, "downtime", "Available recharge time", 24, 0.1, 1000, " h", 1, "Required time to restore backup after an outage.")
+        self._number(service_form, "room_volume", "Battery room volume (0 = N/A)", 0, 0, 100000, " m³", 1, "Optional; used to report air changes per hour, not to certify ventilation.")
+        self._check(service_form, "gas_override", "Override gassing current", False, "Manufacturer gas-producing current in mA per Ah; otherwise chemistry screening defaults are used.")
+        self._number(service_form, "gas_current", "Gassing current", 8, 0, 1000, " mA/Ah", 2, "IEC 62485-2 screening input for boost/equalize charging.")
+        self._number(service_form, "annual_hours", "Annual operating hours", 8760, 1, 8784, " h/year", 0, "Used for illustrative annual energy-loss estimate.")
+        self._number(service_form, "ac_eff", "AC efficiency estimate", 0.95, 0.01, 1, "", 3, "Fallback normal-mode efficiency for current/loss calculations. Exact product data overrides it when available.")
+        self._number(service_form, "in_pf", "Input power factor estimate", 0.95, 0.01, 1, "", 3, "Fallback input PF for current estimate; exact product data is shown in UPS candidates when available.")
+        service_form.addRow(self._section("Selection status"))
+        self.ups_preview = QLabel("Enter load and requirements to derive a UPS frame screen."); self.ups_preview.setWordWrap(True); self.ups_preview.setObjectName("Card"); service_form.addRow("", self.ups_preview)
+        splitter.addWidget(scroll)
 
-        # Results / diagrams
-        results_tab = QWidget(); results_layout = QVBoxLayout(results_tab)
-        self.summary = QLabel("No calculation yet."); self.summary.setWordWrap(True); self.summary.setObjectName("Section")
-        results_layout.addWidget(self.summary)
-        self.validation_label = QLabel(); self.validation_label.setWordWrap(True); results_layout.addWidget(self.validation_label)
-        self.output = QPlainTextEdit(); self.output.setReadOnly(True); results_layout.addWidget(self.output)
-        right.addTab(results_tab, "Results")
+        right = QTabWidget(); right.setObjectName("ResultTabs"); splitter.addWidget(right); splitter.setStretchFactor(1, 1)
+        overview_tab = QWidget(); overview_layout = QVBoxLayout(overview_tab); overview_layout.setContentsMargins(16, 16, 16, 16); overview_layout.setSpacing(10)
+        self.ups_summary = QLabel("No UPS selection yet."); self.ups_summary.setWordWrap(True); self.ups_summary.setObjectName("Card")
+        self.summary = QLabel("No battery calculation yet."); self.summary.setWordWrap(True); self.summary.setObjectName("Card")
+        self.validation_label = QLabel(); self.validation_label.setWordWrap(True); self.validation_label.setObjectName("OK")
+        overview_layout.addWidget(self.ups_summary); overview_layout.addWidget(self.summary); overview_layout.addWidget(self.validation_label)
+        self.calculate_button = QPushButton("Calculate UPS & battery"); self.calculate_button.setObjectName("PrimaryButton"); overview_layout.addWidget(self.calculate_button)
+        overview_layout.addStretch(); right.addTab(overview_tab, "Overview")
 
-        sld_tab = QWidget(); sld_layout = QVBoxLayout(sld_tab)
+        candidates_tab = QWidget(); candidates_layout = QVBoxLayout(candidates_tab); candidates_layout.setContentsMargins(12, 12, 12, 12)
+        candidates_note = QLabel("Product-backed ranking appears only after importing source-identified UPS records. Rejected candidates include explicit reasons; no manufacturer values are fabricated.")
+        candidates_note.setWordWrap(True); candidates_note.setObjectName("Muted"); candidates_layout.addWidget(candidates_note)
+        self.ups_candidates = QTableWidget(0, 7); self.ups_candidates.setHorizontalHeaderLabels(["Rank", "Manufacturer / model", "Modules", "Load %", "Efficiency %", "THDi %", "Eligibility / reason"])
+        self.ups_candidates.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch); self.ups_candidates.setSelectionBehavior(QTableWidget.SelectRows)
+        candidates_layout.addWidget(self.ups_candidates); right.addTab(candidates_tab, "UPS candidates")
+
+        results_tab = QWidget(); results_layout = QVBoxLayout(results_tab); results_layout.setContentsMargins(12, 12, 12, 12)
+        self.output = QPlainTextEdit(); self.output.setReadOnly(True); results_layout.addWidget(self.output); right.addTab(results_tab, "Calculation detail")
+
+        sld_tab = QWidget(); sld_layout = QVBoxLayout(sld_tab); sld_layout.setContentsMargins(12, 12, 12, 12)
         sld_controls = QHBoxLayout(); sld_layout.addLayout(sld_controls)
         self.sld_backend = QComboBox(); self.sld_backend.addItems(["Auto (uniwire → Graphviz → built-in)", "uniwire", "Graphviz", "Built-in SVG"])
         sld_controls.addWidget(self.sld_backend)
         for label, callback in [("Regenerate SLD", self.regenerate_sld), ("Save SVG", lambda: self.export_sld("svg")), ("Save PNG", lambda: self.export_sld("png"))]:
             button = QPushButton(label); button.clicked.connect(callback); sld_controls.addWidget(button)
-        self.sld = QSvgWidget(); sld_layout.addWidget(self.sld)
-        sld_layout.addWidget(self.sld_status)
-        right.addTab(sld_tab, "Single-line diagram")
+        self.sld = QSvgWidget(); sld_layout.addWidget(self.sld); sld_layout.addWidget(self.sld_status); right.addTab(sld_tab, "Single-line diagram")
 
-        curves_tab = QWidget(); curves_layout = QVBoxLayout(curves_tab)
+        curves_tab = QWidget(); curves_layout = QVBoxLayout(curves_tab); curves_layout.setContentsMargins(12, 12, 12, 12)
         curve_controls = QHBoxLayout(); curves_layout.addLayout(curve_controls)
         export_curves = QPushButton("Export all curves PNG"); export_curves.clicked.connect(self.export_curves); curve_controls.addWidget(export_curves)
         self.curve_tabs = QTabWidget(); curves_layout.addWidget(self.curve_tabs)
@@ -223,9 +280,7 @@ class MainWindow(QMainWindow):
             canvas = PlotCanvas(); self.plots[key] = canvas; self.curve_tabs.addTab(canvas, label)
         right.addTab(curves_tab, "Curves")
 
-        # Signals after all widgets exist
         self.calculate_button.clicked.connect(self.calculate)
-        results_layout.addWidget(self.calculate_button)
         for key, widget in self.fields.items():
             if isinstance(widget, QLineEdit):
                 continue
@@ -238,7 +293,7 @@ class MainWindow(QMainWindow):
         self.fields["in_phase"].currentIndexChanged.connect(self._auto_dc_window)
         self.fields["hours"].valueChanged.connect(self._update_autonomy_preview)
         self.fields["minutes"].valueChanged.connect(self._update_autonomy_preview)
-        self._update_autonomy_preview()
+        self._update_autonomy_preview(); self._update_ups_preview()
         return tab
 
     def _build_catalog_tab(self) -> QWidget:
@@ -261,6 +316,29 @@ class MainWindow(QMainWindow):
         for widget in (self.catalog_brand, self.catalog_chemistry, self.catalog_voltage, self.catalog_min_ah, self.catalog_max_ah):
             signal = widget.currentIndexChanged if isinstance(widget, QComboBox) else widget.valueChanged
             signal.connect(self._refresh_catalog)
+        return tab
+
+    def _build_ups_catalog_tab(self) -> QWidget:
+        tab = QWidget(); layout = QVBoxLayout(tab); layout.setContentsMargins(18, 18, 18, 18)
+        title = QLabel("Evidence-backed UPS products"); title.setObjectName("Title"); layout.addWidget(title)
+        note = QLabel(
+            "No UPS product performance is bundled or invented. Import a JSON catalog containing source-identified manufacturer records. "
+            "Only exact operating and overload points are used; missing evidence makes a product ineligible rather than assumed."
+        )
+        note.setWordWrap(True); note.setObjectName("Muted"); layout.addWidget(note)
+        controls = QHBoxLayout()
+        import_button = QPushButton("Import UPS product JSON"); import_button.clicked.connect(self.import_ups_catalog); controls.addWidget(import_button)
+        clear_button = QPushButton("Clear imported products"); clear_button.clicked.connect(self.clear_ups_catalog); controls.addWidget(clear_button)
+        controls.addStretch(); layout.addLayout(controls)
+        self.ups_catalog_status = QLabel("No UPS products imported — calculations return a mathematical frame screen.")
+        self.ups_catalog_status.setWordWrap(True); self.ups_catalog_status.setObjectName("Card"); layout.addWidget(self.ups_catalog_status)
+        self.ups_catalog_table = QTableWidget(0, 8)
+        self.ups_catalog_table.setHorizontalHeaderLabels(["Manufacturer", "Model", "kVA / kW", "IEC class", "Topology", "Pulses", "Ambient / altitude", "Evidence"])
+        self.ups_catalog_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch); self.ups_catalog_table.setSelectionBehavior(QTableWidget.SelectRows)
+        self.ups_catalog_table.doubleClicked.connect(self._show_ups_product_details)
+        layout.addWidget(self.ups_catalog_table)
+        self.ups_catalog_details = QPlainTextEdit(); self.ups_catalog_details.setReadOnly(True); self.ups_catalog_details.setMaximumHeight(190); layout.addWidget(self.ups_catalog_details)
+        self._refresh_ups_catalog()
         return tab
 
     def _build_duty_tab(self) -> QWidget:
@@ -338,6 +416,7 @@ class MainWindow(QMainWindow):
         self.summary.setText("Inputs changed — recalculate before exporting.")
         self.statusBar().showMessage("Inputs changed — recalculate before exporting.")
         self._update_validation()
+        self._update_ups_preview()
         self._update_report_preview()
 
     def _update_autonomy_preview(self, *_: Any) -> None:
@@ -345,6 +424,22 @@ class MainWindow(QMainWindow):
             return
         total = self.fields["hours"].value() * 60 + self.fields["minutes"].value()
         self.autonomy_preview.setText(f"Autonomy: {self.fields['hours'].value()} h {self.fields['minutes'].value():02d} min ({total} minutes)")
+
+    def _update_ups_preview(self, *_: Any) -> None:
+        if not hasattr(self, "ups_preview"):
+            return
+        try:
+            selection = size_ups(self.ups_requirements(), self.ups_products)
+            selected = selection["selected"]
+            status = "Product-backed candidate" if selection["product_backed"] else "Mathematical frame screen"
+            self.ups_preview.setText(
+                f"<b>{status}</b><br>{selected['total_modules']} × {selected['module_kva']:g} kVA "
+                f"({selected['installed_kva']:g} kVA installed) • {self.fields['redundancy'].currentText()}<br>"
+                f"Design load {selection['demand']['design_load_kva']:.2f} kVA / {selection['demand']['design_load_kw']:.2f} kW • "
+                f"normal loading {selected['normal_load_pct']:.1f}%"
+            )
+        except Exception as exc:
+            self.ups_preview.setText(f"<b>UPS requirements need attention</b><br>{exc}")
 
     def _voltage_preset_changed(self, *_: Any) -> None:
         value = self.fields["in_v_preset"].currentData()
@@ -441,6 +536,51 @@ class MainWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "Import failed", str(exc))
 
+    def import_ups_catalog(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(self, "Import UPS product catalog", "", "UPS product catalog (*.json)")
+        if not path:
+            return
+        try:
+            imported = load_ups_catalog(path)
+            if not imported:
+                raise ValueError("No UPS products found")
+            self.ups_products = imported
+            target = data_dir() / "ups_products.json"
+            target.write_text(json.dumps({"products": [row.model_dump(mode="json") for row in imported]}, indent=2, ensure_ascii=False), encoding="utf-8")
+            self._refresh_ups_catalog(); self._on_field_changed()
+            QMessageBox.information(self, "UPS catalog imported", f"Imported {len(imported)} source-identified product record(s).")
+        except Exception as exc:
+            QMessageBox.warning(self, "UPS catalog import failed", str(exc))
+
+    def clear_ups_catalog(self) -> None:
+        self.ups_products = []; self._refresh_ups_catalog(); self._on_field_changed()
+        target = data_dir() / "ups_products.json"
+        if target.exists():
+            target.unlink()
+
+    def _refresh_ups_catalog(self) -> None:
+        if not hasattr(self, "ups_catalog_table"):
+            return
+        self.ups_catalog_table.setRowCount(0)
+        for product in self.ups_products:
+            row = self.ups_catalog_table.rowCount(); self.ups_catalog_table.insertRow(row)
+            values = [product.manufacturer, product.model, f"{product.rating_kva:g} / {product.rating_kw:g}",
+                      f"{product.iec_class}-{product.iec_dynamic_class}", product.topology, str(product.pulses),
+                      f"{product.max_ambient_c:g} C / {product.max_altitude_m:g} m", product.evidence]
+            for column, value in enumerate(values):
+                self.ups_catalog_table.setItem(row, column, QTableWidgetItem(value))
+        count = len(self.ups_products)
+        self.ups_catalog_status.setText(f"{count} source-identified UPS product record(s) imported." if count else "No UPS products imported — calculations return a mathematical frame screen.")
+        self.ups_catalog_details.setPlainText(
+            "Select a row to inspect its exact manufacturer operating and overload points." if count else
+            "Expected JSON: an object with a 'products' list. Each product requires manufacturer, model, evidence, conditions, IEC class, topology, ratings, site limits, and exact operating_points. See docs/ups-product-catalog.md."
+        )
+
+    def _show_ups_product_details(self, index: Any) -> None:
+        row = index.row() if hasattr(index, "row") else int(index)
+        if 0 <= row < len(self.ups_products):
+            self.ups_catalog_details.setPlainText(json.dumps(self.ups_products[row].model_dump(mode="json"), indent=2, ensure_ascii=False))
+
     # -------------------------------------------------------------- duty
     def _add_duty_row(self, load_kva: float = 10, duration_min: float = 30) -> None:
         row = self.duty_table.rowCount(); self.duty_table.insertRow(row)
@@ -470,10 +610,47 @@ class MainWindow(QMainWindow):
         return sections
 
     # -------------------------------------------------------------- inputs
+    def ups_requirements(self) -> UPSRequirements:
+        peak_kva = self.fields["peak_kva"].value()
+        pcc_voltage = self.fields["pcc_voltage"].value()
+        pcc_sc = self.fields["pcc_sc"].value()
+        pcc_demand = self.fields["pcc_demand"].value()
+        values = dict(
+            project_name=self.fields["project_name"].text().strip() or "Untitled UPS project",
+            load_kva=self.fields["kva"].value(), output_power_factor=self.fields["pf"].value(),
+            autonomy_hours=self.fields["hours"].value(), autonomy_minutes=self.fields["minutes"].value(),
+            growth_margin_pct=self.fields["growth"].value(),
+            peak_kva=peak_kva or None, peak_duration_s=self.fields["peak_duration"].value() if peak_kva else None,
+            redundancy=self.fields["redundancy"].currentText(),
+            required_iec_class=self.fields["iec_class"].currentText(),
+            required_dynamic_class=self.fields["dynamic_class"].currentData(),
+            topology_preference=self.fields["topology_preference"].currentData(),
+            requires_isolation=self.fields["requires_isolation"].isChecked(),
+            input_phases=int(self.fields["in_phase"].currentData()), output_phases=int(self.fields["out_phase"].currentData()),
+            input_voltage=self.fields["in_v"].value(), output_voltage=self.fields["out_v"].value(),
+            frequency_hz=self.fields["frequency_hz"].value(), industrial=self.fields["industrial"].isChecked(),
+            load_type=self.fields["load_type"].currentData(), pulses_preference=self.fields["pulses_preference"].currentData(),
+            min_efficiency_pct=self.fields["min_eff"].value(), max_input_thdi_pct=self.fields["max_thdi"].value(),
+            max_ambient_c=self.fields["max_ambient"].value(), altitude_m=self.fields["altitude"].value(),
+            pcc_voltage_v=pcc_voltage or None, pcc_short_circuit_current_a=pcc_sc or None,
+            pcc_max_demand_current_a=pcc_demand or None,
+            selection_priority=self.fields["selection_priority"].currentData(),
+            confirm_product_conditions=self.fields["confirm_conditions"].isChecked(),
+            architecture_preference=self.fields["architecture"].currentData(),
+            dc_min_voltage=self.fields["dc_min"].value(), dc_max_voltage=self.fields["dc_max"].value(),
+        )
+        if self._legacy_preferred_module_kva is not None:
+            values["preferred_module_kva"] = self._legacy_preferred_module_kva
+            values["available_frames"] = sorted(set(STANDARD_FRAME_KVA) | {self._legacy_preferred_module_kva})
+        return UPSRequirements(**values)
+
     def inputs(self) -> dict[str, Any]:
         model = self._selected_model()
         if model is None:
             raise ValueError("Select a battery model")
+        requirements = self.ups_requirements()
+        selection = size_ups(requirements, self.ups_products)
+        selected = selection["selected"]
         try:
             kt = json.loads(self.kt_factors.toPlainText() or "{}")
             if not isinstance(kt, dict):
@@ -481,15 +658,18 @@ class MainWindow(QMainWindow):
         except json.JSONDecodeError as exc:
             raise ValueError(f"Invalid Kt-factor JSON: {exc}") from exc
         return {
-            "project_name": self.fields["project_name"].text().strip() or "Untitled UPS project",
-            "load_kva": self.fields["kva"].value(), "output_power_factor": self.fields["pf"].value(),
-            "input_phases": int(self.fields["in_phase"].currentData()), "output_phases": int(self.fields["out_phase"].currentData()),
-            "input_voltage": self.fields["in_v"].value(), "output_voltage": self.fields["out_v"].value(),
-            "frequency_hz": self.fields["frequency_hz"].value(), "industrial": self.fields["industrial"].isChecked(),
-            "load_type": self.fields["load_type"].currentData(), "topology": self.fields["topology"].currentData(),
-            "iec_class": self.fields["iec_class"].currentText(), "pulses": int(self.fields["pulses"].currentData()),
-            "redundancy": self.fields["redundancy"].currentText(), "module_kva": self.fields["module_kva"].value(),
-            "autonomy_hours": self.fields["hours"].value(), "autonomy_minutes": self.fields["minutes"].value(),
+            "project_name": requirements.project_name,
+            "load_kva": requirements.load_kva, "output_power_factor": requirements.output_power_factor,
+            "input_phases": requirements.input_phases, "output_phases": requirements.output_phases,
+            "input_voltage": requirements.input_voltage, "output_voltage": requirements.output_voltage,
+            "frequency_hz": requirements.frequency_hz, "industrial": requirements.industrial,
+            "load_type": requirements.load_type,
+            "topology": selected.get("topology", selection["suggested_topology"]),
+            "iec_class": selected.get("iec_class", requirements.required_iec_class),
+            "pulses": int(selected.get("pulses", selection["suggested_pulses"])),
+            "redundancy": requirements.redundancy, "module_kva": float(selected["module_kva"]),
+            "ups_requirements": requirements.model_dump(mode="json"),
+            "autonomy_hours": requirements.autonomy_hours, "autonomy_minutes": requirements.autonomy_minutes,
             "chemistry": self.fields["chemistry"].currentText(), "battery_model": model.model,
             "custom_block_voltage": self.fields["custom_block_voltage"].value() or None,
             "custom_block_ah": self.fields["custom_block_ah"].value() or None,
@@ -512,12 +692,31 @@ class MainWindow(QMainWindow):
 
     def _apply_inputs(self, inputs: dict) -> None:
         """Restore a validated SizingInput snapshot into the workspace widgets."""
+        restored = dict(inputs)
+        nested = inputs.get("ups_requirements")
+        if nested:
+            self._legacy_preferred_module_kva = None
+            restored.update(nested)
+        elif inputs.get("module_kva"):
+            # Version-2 projects stored an explicit module.  Keep it as a
+            # legacy preference while migrating the UI to derived sizing.
+            self._legacy_preferred_module_kva = float(inputs["module_kva"])
+            restored.setdefault("topology_preference", inputs.get("topology", "auto"))
+            restored.setdefault("pulses_preference", str(inputs.get("pulses", "auto")))
         field_map = {
             "project_name": "project_name", "load_kva": "kva", "output_power_factor": "pf",
             "input_phases": "in_phase", "output_phases": "out_phase", "input_voltage": "in_v",
             "output_voltage": "out_v", "frequency_hz": "frequency_hz", "industrial": "industrial",
-            "load_type": "load_type", "topology": "topology", "iec_class": "iec_class", "pulses": "pulses",
-            "redundancy": "redundancy", "module_kva": "module_kva", "autonomy_hours": "hours",
+            "load_type": "load_type", "required_iec_class": "iec_class",
+            "required_dynamic_class": "dynamic_class", "topology_preference": "topology_preference",
+            "requires_isolation": "requires_isolation", "pulses_preference": "pulses_preference",
+            "growth_margin_pct": "growth", "peak_kva": "peak_kva", "peak_duration_s": "peak_duration",
+            "redundancy": "redundancy", "architecture_preference": "architecture",
+            "selection_priority": "selection_priority", "confirm_product_conditions": "confirm_conditions",
+            "min_efficiency_pct": "min_eff",
+            "max_input_thdi_pct": "max_thdi", "max_ambient_c": "max_ambient", "altitude_m": "altitude",
+            "pcc_voltage_v": "pcc_voltage", "pcc_short_circuit_current_a": "pcc_sc",
+            "pcc_max_demand_current_a": "pcc_demand", "autonomy_hours": "hours",
             "autonomy_minutes": "minutes", "chemistry": "chemistry", "custom_block_voltage": "custom_block_voltage",
             "custom_block_ah": "custom_block_ah", "series_blocks": "series_blocks", "sizing_method": "sizing_method",
             "inverter_efficiency": "inv_eff", "ac_efficiency": "ac_eff", "input_power_factor": "in_pf",
@@ -529,9 +728,9 @@ class MainWindow(QMainWindow):
         self._loading = True
         try:
             for input_key, field_key in field_map.items():
-                if input_key not in inputs:
+                if input_key not in restored:
                     continue
-                value = inputs[input_key]
+                value = restored[input_key]
                 widget = self.fields[field_key]
                 if isinstance(widget, QComboBox):
                     index = widget.findData(value)
@@ -580,7 +779,7 @@ class MainWindow(QMainWindow):
         preset_index = self.fields["in_v_preset"].findData(float(inputs.get("input_voltage", 0)))
         if preset_index >= 0:
             self.fields["in_v_preset"].setCurrentIndex(preset_index)
-        self._update_model(); self._update_autonomy_preview(); self._update_validation()
+        self._update_model(); self._update_autonomy_preview(); self._update_ups_preview(); self._update_validation()
 
     # -------------------------------------------------------------- validate
     def _validation_config(self) -> dict:
@@ -589,12 +788,14 @@ class MainWindow(QMainWindow):
         except Exception:
             return {}
         model = self._selected_model()
+        req = raw.get("ups_requirements", {})
+        design_kva = raw["load_kva"] * (1 + float(req.get("growth_margin_pct", 0)) / 100.0)
         raw.update({
             "battery_string_voltage": raw["series_blocks"] * (raw["custom_block_voltage"] or model.nominal_voltage) if raw["series_blocks"] else 0,
             "dc_window": [raw["dc_min_voltage"], raw["dc_max_voltage"]],
             "transformer_based": raw["topology"] == "transformer-based",
             "battery_capacity_ah": raw["custom_block_ah"] or model.rated_ah,
-            "post_failure_load_pct": modules_needed(raw["load_kva"], raw["module_kva"], raw["redundancy"])["post_failure_load_pct"],
+            "post_failure_load_pct": modules_needed(design_kva, raw["module_kva"], raw["redundancy"])["post_failure_load_pct"],
         })
         return raw
 
@@ -610,16 +811,42 @@ class MainWindow(QMainWindow):
             self.validation_label.setObjectName("OK"); self.validation_label.setText("Basic validation passed. Calculate for full checks.")
         self.validation_label.style().unpolish(self.validation_label); self.validation_label.style().polish(self.validation_label)
 
+    def _populate_ups_candidates(self, selection: dict) -> None:
+        self.ups_candidates.setRowCount(0)
+        for candidate in selection.get("ranked_products", []):
+            row = self.ups_candidates.rowCount(); self.ups_candidates.insertRow(row)
+            metrics = candidate.get("metrics", {})
+            efficiency = metrics.get("efficiency_pct")
+            thdi = metrics.get("input_thdi_percent")
+            reason = "Eligible" if candidate.get("eligible") else "; ".join(candidate.get("rejection_reasons", []))
+            values = [str(candidate.get("rank", "—")),
+                      f"{candidate.get('manufacturer', '')} {candidate.get('model', '')}",
+                      str(candidate.get("total_modules", "")), f"{candidate.get('normal_load_pct', 0):.1f}",
+                      "Unknown" if efficiency is None else f"{efficiency:.1f}",
+                      "Unknown" if thdi is None else f"{thdi:.1f}", reason]
+            for column, value in enumerate(values):
+                self.ups_candidates.setItem(row, column, QTableWidgetItem(value))
+
     # -------------------------------------------------------------- calculate
     def calculate(self) -> None:
         self.results = None
         try:
             config = self._input_model()
             model = self._selected_model()
-            results = calculate_sizing(config, model)
+            results = calculate_sizing(config, model, self.ups_products)
             self.results = results
             battery = results["battery"]
             autonomy = results["autonomy"]
+            ups = results["ups_selection"]
+            selected = ups["selected"]
+            status_label = "Product-backed screening candidate" if ups["product_backed"] else "Mathematical UPS frame screen — manufacturer evidence still required"
+            self.ups_summary.setText(
+                f"<b>{status_label}</b><br>{selected['total_modules']} × {selected['module_kva']:g} kVA "
+                f"({selected['installed_kva']:g} kVA installed) • {ups['requirements']['redundancy']}<br>"
+                f"Design demand {ups['demand']['design_load_kva']:.2f} kVA / {ups['demand']['design_load_kw']:.2f} kW • "
+                f"normal loading {selected['normal_load_pct']:.1f}% • post-failure {selected['post_failure_load_pct']:.1f}%"
+            )
+            self._populate_ups_candidates(ups)
             self.summary.setText(
                 f"<b>{autonomy['label']}</b> backup | {battery['series_blocks']}s × {battery['parallel_strings']}p "
                 f"({battery['total_blocks']} blocks) | {battery['installed_ah_per_string']:g} Ah/string | "
@@ -631,6 +858,12 @@ class MainWindow(QMainWindow):
                 f"Load: {config.load_kva:g} kVA at PF {config.output_power_factor:g}",
                 f"Power path: {config.input_phases}ph {config.input_voltage:g} V → {config.output_phases}ph {config.output_voltage:g} V",
                 f"Topology: {config.topology}; IEC {config.iec_class}; {config.pulses}-pulse; {config.redundancy}", "",
+                "UPS requirements-based selection:",
+                f"  Status: {ups['status']} ({'manufacturer evidence' if ups['product_backed'] else 'mathematical frame screen only'})",
+                f"  Design load: {ups['demand']['design_load_kva']:.3f} kVA / {ups['demand']['design_load_kw']:.3f} kW",
+                f"  Selected: {selected['total_modules']} × {selected['module_kva']:g} kVA = {selected['installed_kva']:g} kVA installed",
+                f"  Normal loading: {selected['normal_load_pct']:.2f}%; post-failure: {selected['post_failure_load_pct']:.2f}%",
+                f"  Selection basis: {ups.get('selection_basis', selected.get('basis', 'See candidate table'))}", "",
                 f"Battery: {model.display_name}", f"Configuration: {battery['series_blocks']} series × {battery['parallel_strings']} parallel = {battery['total_blocks']} blocks",
                 f"String: {battery['string_voltage_v']:g} V nominal; {battery['installed_ah_per_string']:g} Ah installed",
                 f"End-discharge: {battery['end_string_voltage_v']:g} V; max charge: {battery['max_charge_string_voltage_v']:g} V; DC window {battery['dc_window_v'][0]:g}–{battery['dc_window_v'][1]:g} V",
@@ -656,6 +889,7 @@ class MainWindow(QMainWindow):
             self.results = None
             self.output.setPlainText(f"Calculation blocked: {exc}\n\nCorrect the highlighted inputs and verify manufacturer DC limits, chemistry and autonomy.")
             self.summary.setText("Calculation blocked.")
+            self.ups_summary.setText("Calculation blocked — review the detail message.")
             self.statusBar().showMessage("Calculation blocked.")
             self._update_report_preview()
 
@@ -710,13 +944,23 @@ class MainWindow(QMainWindow):
             self.report_preview.setPlainText("Calculate a configuration to populate the report preview.")
             return
         r = self.results
+        ups = r.get("ups_selection")
         text = [
             "UPS & BATTERY SIZING REPORT — PRELIMINARY", f"Project: {r['inputs']['project_name']}",
             f"Autonomy: {r['autonomy']['label']} ({r['autonomy']['total_minutes']:g} min)",
+        ]
+        if ups:
+            selected = ups["selected"]
+            text.extend([
+                f"UPS status: {ups['status']}",
+                f"UPS selection: {selected['total_modules']} × {selected['module_kva']:g} kVA ({selected['installed_kva']:g} kVA installed)",
+                f"UPS design demand: {ups['demand']['design_load_kva']:.3f} kVA / {ups['demand']['design_load_kw']:.3f} kW",
+            ])
+        text.extend([
             f"Battery: {r['battery']['selected']['brand']} {r['battery']['selected']['model']}",
             f"Configuration: {r['battery']['series_blocks']}s × {r['battery']['parallel_strings']}p",
             f"Method: {r['battery']['sizing_method']}", "", "WARNINGS",
-        ]
+        ])
         text.extend(f"• {warning}" for warning in r["warnings"])
         text.extend(["", "BOM"])
         text.extend(f"• {row['qty']} × {row['item']} — {row['spec']}" for row in r["bom"])
@@ -811,7 +1055,22 @@ class MainWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "Curve export failed", str(exc))
 
-    # -------------------------------------------------------------- settings
+    # -------------------------------------------------------------- help & settings
+    def open_help(self) -> None:
+        chm = bundled_path("ups_sizer", "help", "UPS_Sizer_Help.chm")
+        html = bundled_path("ups_sizer", "help", "index.html")
+        if chm.exists():
+            if sys.platform == "win32":
+                os.startfile(str(chm))  # type: ignore[attr-defined]
+            else:
+                QDesktopServices.openUrl(QUrl.fromLocalFile(str(chm)))
+            return
+        if html.exists():
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(html)))
+            self.statusBar().showMessage("Opened HTML help source; compile UPS_Sizer_Help.chm for native Windows help.")
+            return
+        QMessageBox.information(self, "Engineering help", "Help files were not found in this installation.")
+
     def toggle_theme(self) -> None:
         self._dark = not self._dark; self.settings.setValue("dark_theme", self._dark); self._apply_theme()
 

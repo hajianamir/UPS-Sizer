@@ -1,0 +1,43 @@
+name: Build CHM engineering help
+
+on:
+  push:
+    paths:
+      - "ups_sizer/help/**"
+      - "packaging/build_help.ps1"
+      - ".github/workflows/help-build.yml"
+  pull_request:
+    paths:
+      - "ups_sizer/help/**"
+      - "packaging/build_help.ps1"
+      - ".github/workflows/help-build.yml"
+  workflow_dispatch:
+
+jobs:
+  build-help:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install HTML Help Workshop
+        shell: pwsh
+        run: |
+          choco install html-help-workshop --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { throw "HTML Help Workshop installation failed" }
+      - name: Compile CHM
+        shell: pwsh
+        run: .\packaging\build_help.ps1
+      - name: Validate CHM container
+        shell: pwsh
+        run: |
+          $path = "ups_sizer\help\UPS_Sizer_Help.chm"
+          if (-not (Test-Path $path)) { throw "CHM was not created" }
+          $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $path))
+          if ($bytes.Length -lt 1024) { throw "CHM is unexpectedly small" }
+          $signature = [System.Text.Encoding]::ASCII.GetString($bytes, 0, 4)
+          if ($signature -ne "ITSF") { throw "Invalid CHM/ITSF signature: $signature" }
+          Write-Host "Validated $path ($($bytes.Length) bytes)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: UPS-Sizer-CHM-help
+          path: ups_sizer/help/UPS_Sizer_Help.chm
+          if-no-files-found: error

@@ -17,6 +17,23 @@ def test_calculate_and_invalidate(qtbot):
     assert "1 h 30 min" in window.output.toPlainText()
 
 
+def test_ups_size_is_derived_from_requirements_not_user_module_input(qtbot):
+    window = MainWindow(); qtbot.addWidget(window)
+    assert "module_kva" not in window.fields
+    window.fields["growth"].setValue(25)
+    window.fields["redundancy"].setCurrentText("N+1")
+    window.calculate()
+    assert window.results is not None
+    selection = window.results["ups_selection"]
+    assert selection["status"] == "frame-screen-only"
+    assert selection["demand"]["design_load_kva"] == 12.5
+    assert selection["selected"]["module_kva"] == 15
+    assert selection["selected"]["total_modules"] == 2
+    assert window.results["inputs"]["module_kva"] == 15
+    assert window.results["inputs"]["ups_requirements"]["growth_margin_pct"] == 25
+    assert "UPS requirements-based selection" in window.output.toPlainText()
+
+
 def test_theme_and_catalog_filter(qtbot):
     window = MainWindow(); qtbot.addWidget(window)
     window.catalog_brand.setCurrentText("CSB")

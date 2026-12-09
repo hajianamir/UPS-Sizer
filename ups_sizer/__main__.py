@@ -71,6 +71,13 @@ def run_smoke_test(output_dir: Path) -> int:
         "uniwire": _package_version("uniwire"), "platform": sys.platform,
         "sld_renderer": window.sld_renderer, "autonomy": window.results["autonomy"],
         "battery_configuration": {key: window.results["battery"][key] for key in ("series_blocks", "parallel_strings", "total_blocks", "sizing_method")},
+        "ups_selection": {
+            "status": window.results["ups_selection"]["status"],
+            "product_backed": window.results["ups_selection"]["product_backed"],
+            "module_kva": window.results["ups_selection"]["selected"]["module_kva"],
+            "total_modules": window.results["ups_selection"]["selected"]["total_modules"],
+        },
+        "help_chm_present": (Path(__file__).parent / "help" / "UPS_Sizer_Help.chm").is_file(),
         "runtime_minutes": window.results["runtime"]["minutes_by_load_percent"],
         "artifacts": artifacts,
     }

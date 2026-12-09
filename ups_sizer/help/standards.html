@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Standards and Limitations — UPS Sizer Help</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header><p class="eyebrow">Engineering Reference</p><h1>Standards &amp; limitations</h1><p class="lead">How the application uses standards context without claiming certification or inventing product performance.</p></header>
+<nav><a href="index.html">Start</a><a href="ups-parameters.html">UPS parameters</a><a href="battery-parameters.html">Battery parameters</a><a href="product-evidence.html">Product evidence</a></nav>
+<main>
+<section>
+<h2>IEC 62040-3 — UPS performance classification</h2>
+<p>IEC 62040-3 classifies UPS output performance. The first part of the code describes input dependency: VFI (voltage and frequency independent), VI (voltage independent, frequency dependent), or VFD (voltage and frequency dependent). Further characters describe output waveform and dynamic performance.</p>
+<div class="formula">Example structure: VFI–SS–11 &nbsp;&nbsp; (input dependency – waveform – dynamic performance)</div>
+<p>The application requires an explicit manufacturer declaration for both the VFI/VI/VFD class and the dynamic class. It does not infer IEC classification from marketing terms such as “online”, “line-interactive” or “double conversion”.</p>
+<div class="callout warning">IEC classification describes tested output performance under specified conditions. It does not by itself prove battery runtime, availability, redundancy, harmonic compliance, or suitability for a particular load.</div>
+
+<h2>IEEE 519-2022 — harmonic control at the PCC</h2>
+<p>IEEE 519 addresses harmonic control at the point of common coupling. Current-distortion limits are based on the ratio of available short-circuit current to maximum demand load current, I<sub>sc</sub>/I<sub>L</sub>, and use total demand distortion (TDD) rather than terminal THDi.</p>
+<div class="formula">TDD = 100 × √(Σ<sub>h=2…50</sub> I<sub>h</sub>²) / I<sub>L</sub></div>
+<p>The application implements the IEEE 519-2022 Table 2 screening values for systems from 120 V through 69 kV. It also displays the voltage-distortion context in the standard, but it does not calculate a harmonic spectrum or certify compliance.</p>
+<table><tr><th>PCC bus voltage</th><th>Individual harmonic voltage</th><th>THD voltage</th></tr>
+<tr><td>V ≤ 1.0 kV</td><td>5.0%</td><td>8.0%</td></tr>
+<tr><td>1 kV &lt; V ≤ 69 kV</td><td>3.0%</td><td>5.0%</td></tr>
+<tr><td>69 kV &lt; V ≤ 161 kV</td><td>1.5%</td><td>2.5%</td></tr>
+<tr><td>V &gt; 161 kV</td><td>1.0%</td><td>1.5%</td></tr></table>
+<p>For other PCC voltages, or where generation, inverter-based resources, utility agreements or special standards apply, use the applicable table and a complete harmonic study. Even-harmonic restrictions and individual current limits must also be checked.</p>
+
+<h2>IEEE 485 — stationary battery sizing</h2>
+<p>IEEE 485 provides methods for sizing stationary lead-acid batteries for DC duty, including section-by-section sizing with manufacturer capacity-rate factors. The application can use user-supplied Kt factors keyed by cumulative duration.</p>
+<div class="formula">Required capacity is governed by the maximum section requirement after temperature, aging and design margins.</div>
+<p>Without manufacturer Kt factors, the application performs only a section-energy screen. IEEE 485 lead-acid methods do not establish lithium-ion or Ni-Cd capability.</p>
+
+<h2>IEC 62485-2 — battery installation safety</h2>
+<p>IEC 62485-2 is relevant to the safety of stationary battery installations. The application uses gassing-current and room-volume inputs only for a preliminary ventilation screen. It does not calculate hydrogen concentration, ventilation code compliance, electrical protection, arc-flash energy or separation distances.</p>
+
+<h2>Other design work still required</h2>
+<ul>
+<li>Short-circuit, protection coordination, DC arc-flash and earthing studies.</li>
+<li>Bypass, maintenance-bypass, static-switch and transfer-capability verification.</li>
+<li>Battery interconnect, fuse/CB, cable voltage-drop and mechanical design.</li>
+<li>Room cooling, ventilation, fire detection and chemical compatibility.</li>
+<li>Load step, inrush, nonlinear load, neutral current and harmonic studies.</li>
+<li>Manufacturer confirmation of current datasheet revisions and site conditions.</li>
+<li>Local electrical codes, utility interconnection requirements and authority approval.</li>
+</ul>
+<div class="callout info"><strong>Transparent screening is the objective.</strong> Every result should identify whether it is a mathematical screen, a manufacturer-data comparison, or an engineering assumption. Unknown values remain unknown.</div>
+</section>
+</main>
+<footer>UPS Sizer · Preliminary engineering screening · This help is not a substitute for the standards themselves.</footer>
+</body>
+</html>

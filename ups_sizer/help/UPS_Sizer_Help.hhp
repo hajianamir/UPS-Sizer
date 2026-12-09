@@ -1,0 +1,23 @@
+[OPTIONS]
+Compiled file=UPS_Sizer_Help.chm
+Contents file=UPS_Sizer_Help.hhc
+Index file=UPS_Sizer_Help.hhk
+Default topic=index.html
+Title=UPS Sizer Engineering Help
+Auto Index=Yes
+Auto TOC=Yes
+Binary TOC=No
+Binary Index=No
+Default Window=main
+Language=0x409 English (United States)
+
+[WINDOWS]
+main=,"UPS Sizer Engineering Help","UPS_Sizer_Help.hhc","UPS_Sizer_Help.hhk","index.html",,,,,0x420,180,0x184,[40,40,900,650],0xB0D0,,,0
+
+[FILES]
+index.html
+ups-parameters.html
+battery-parameters.html
+standards.html
+product-evidence.html
+styles.css

@@ -24,6 +24,7 @@ from .standards import (
     temperature_assessment,
 )
 from .ups import input_current, output_current, pulse_characteristics, suggest_frame_size, validate_topology
+from .ups_sizing import UPSProduct, UPSRequirements, size_ups
 from .ventilation import ventilation_screen
 
 
@@ -46,11 +47,14 @@ class SizingInput(BaseModel):
     frequency_hz: float = Field(default=50, gt=0, le=400)
     industrial: bool = False
     load_type: Literal["it", "mixed", "inductive"] = "it"
-    topology: Literal["transformerless", "transformer-based"] = "transformerless"
+    topology: Literal["transformerless", "transformer-based", "line-interactive", "offline"] = "transformerless"
     iec_class: Literal["VFI", "VI", "VFD"] = "VFI"
     pulses: Literal[6, 12, 18] = 6
     redundancy: Literal["N", "N+1", "N+2", "2N", "2(N+1)"] = "N"
     module_kva: float = Field(gt=0)
+    # Optional requirements-based UPS selection.  None preserves the legacy
+    # explicit-module workflow used by existing project files and API callers.
+    ups_requirements: UPSRequirements | None = None
     autonomy_hours: int = Field(default=0, ge=0, le=1000)
     autonomy_minutes: int = Field(default=30, ge=0, le=59)
     chemistry: str
@@ -189,8 +193,14 @@ def estimate_charge_curve(*, string_voltage: float, cells: int, chemistry: str,
     return [{"hours": hour, "voltage_v": voltage} for hour, voltage in stages]
 
 
-def calculate_sizing(config: SizingInput, battery: BatteryModel) -> dict[str, Any]:
-    """Run the complete screening calculation and return JSON-safe results."""
+def calculate_sizing(config: SizingInput, battery: BatteryModel,
+                     ups_products: list[UPSProduct] | None = None) -> dict[str, Any]:
+    """Run the complete screening calculation and return JSON-safe results.
+
+    Battery calculations intentionally use the original protected load.  The
+    optional requirements model governs the UPS power path only, so adding UPS
+    growth or redundancy cannot silently change the completed battery engine.
+    """
     if battery.chemistry != config.chemistry:
         raise SizingError(f"Selected battery is {battery.chemistry}, but configuration chemistry is {config.chemistry}")
     block_voltage = config.custom_block_voltage or battery.nominal_voltage
@@ -390,31 +400,71 @@ def calculate_sizing(config: SizingInput, battery: BatteryModel) -> dict[str, An
     if ventilation["warning"]:
         warnings.append(ventilation["warning"])
 
-    redundancy = modules_needed(config.load_kva, config.module_kva, config.redundancy)
-    if config.redundancy != "N" and redundancy["overload"]:
-        raise SizingError("Post-failure load exceeds continuous module capacity; increase module rating or redundancy")
-    if config.redundancy == "N":
+    ups_selection: dict[str, Any] | None = None
+    if config.ups_requirements is not None:
+        try:
+            ups_selection = size_ups(config.ups_requirements, ups_products)
+        except ValueError as exc:
+            raise SizingError(f"UPS requirements could not be satisfied: {exc}") from exc
+        selected = ups_selection["selected"]
+        # Loading is based on required design demand, not installed nameplate.
+        ups_load_kva = config.ups_requirements.design_kva
+        module_kva = float(selected["module_kva"])
+        redundancy_scheme = config.ups_requirements.redundancy
+        topology = selected.get("topology", ups_selection["suggested_topology"])
+        iec_class = config.ups_requirements.required_iec_class
+        pulses = int(ups_selection["suggested_pulses"])
+        frame = module_kva
+        redundancy = modules_needed(ups_load_kva, module_kva, redundancy_scheme)
+        if redundancy_scheme != "N" and redundancy["overload"]:
+            raise SizingError("Post-failure design load exceeds continuous module capacity")
+        warnings.extend(ups_selection["warnings"])
+        calculations_prefix = [
+            {"item": "UPS design apparent power", "formula": "S_design = S_load × (1 + growth margin)", "value": config.ups_requirements.design_kva, "unit": "kVA"},
+            {"item": "UPS design active power", "formula": "P_design = S_design × output power factor", "value": config.ups_requirements.design_kw, "unit": "kW"},
+            {"item": "Selected UPS module", "formula": "requirements-based frame/product screen", "value": module_kva, "unit": "kVA"},
+            {"item": "Installed UPS capacity", "formula": "total modules × module kVA", "value": redundancy["total_modules"] * module_kva, "unit": "kVA"},
+        ]
+    else:
+        module_kva = config.module_kva
+        ups_load_kva = config.load_kva
+        redundancy_scheme = config.redundancy
+        topology = config.topology
+        iec_class = config.iec_class
+        pulses = config.pulses
+        redundancy = modules_needed(config.load_kva, config.module_kva, config.redundancy)
+        if config.redundancy != "N" and redundancy["overload"]:
+            raise SizingError("Post-failure load exceeds continuous module capacity; increase module rating or redundancy")
+        try:
+            frame = suggest_frame_size(config.load_kva)
+        except ValueError:
+            frame = None
+            warnings.append("Load exceeds the bundled frame list; enter a manufacturer frame rating.")
+        calculations_prefix = []
+    if redundancy_scheme == "N":
         warnings.append("N has no redundant UPS capacity: a single module failure is an outage; post-failure survival is not provided.")
-    try:
-        frame = suggest_frame_size(config.load_kva)
-    except ValueError:
-        frame = None
-        warnings.append("Load exceeds the bundled frame list; enter a manufacturer frame rating.")
 
-    out_current = output_current(config.load_kva, config.output_voltage, config.output_phases)
-    in_current = input_current(config.load_kva, config.input_voltage, config.input_phases,
+    out_current = output_current(ups_load_kva, config.output_voltage, config.output_phases)
+    in_current = input_current(ups_load_kva, config.input_voltage, config.input_phases,
                                config.input_power_factor, output_pf=config.output_power_factor,
                                efficiency=config.ac_efficiency)
-    pulse = pulse_characteristics(config.pulses)
-    load_fraction = config.load_kva / (redundancy["total_modules"] * config.module_kva)
-    efficiency = efficiency_at_load(load_fraction, config.topology == "transformer-based", config.industrial)
-    input_kw = output_power_w / 1000 / efficiency
-    loss_kw = input_kw - output_power_w / 1000
+    pulse = pulse_characteristics(pulses)
+    load_fraction = ups_load_kva / (redundancy["total_modules"] * module_kva)
+    efficiency = efficiency_at_load(load_fraction, topology == "transformer-based", config.industrial)
+    # A product-backed selection may expose an exact manufacturer efficiency
+    # point; otherwise retain the explicitly labelled screening estimate.
+    if ups_selection and ups_selection.get("product_backed"):
+        exact_efficiency = ups_selection["selected"].get("metrics", {}).get("efficiency_pct")
+        if exact_efficiency is not None:
+            efficiency = float(exact_efficiency) / 100.0
+    ups_output_kw = ups_load_kva * config.output_power_factor
+    input_kw = ups_output_kw / efficiency
+    loss_kw = input_kw - ups_output_kw
     annual_loss_kwh = loss_kw * config.annual_operating_hours
 
     total_weight = total_blocks * (battery.weight_kg or 0)
     bom = [
-        {"item": "UPS modules", "qty": redundancy["total_modules"], "spec": f"{config.module_kva:g} kVA each, {config.topology}, {config.iec_class}, {config.pulses}-pulse", "unit_price": "", "total": ""},
+        {"item": "UPS modules", "qty": redundancy["total_modules"], "spec": f"{module_kva:g} kVA each, {topology}, {iec_class}, {pulses}-pulse", "unit_price": "", "total": ""},
         {"item": "Battery blocks", "qty": total_blocks, "spec": f"{battery.display_name}; {n_series}s × {n_parallel}p; {installed_ah:g} Ah/string", "unit_price": "", "total": ""},
         {"item": "Battery racks/cabinets", "qty": max(1, n_parallel), "spec": f"Total battery mass approximately {total_weight:.1f} kg; engineer to verify floor loading and access", "unit_price": "", "total": ""},
         {"item": "DC string fuse/CB", "qty": n_parallel, "spec": "Rating, DC poles, interrupting rating and selectivity to be engineered", "unit_price": "", "total": ""},
@@ -426,7 +476,7 @@ def calculate_sizing(config: SizingInput, battery: BatteryModel) -> dict[str, An
         {"item": "Ventilation provision", "qty": 1, "spec": f"Screening airflow {ventilation['airflow_m3h']:.2f} m³/h; final design by engineer", "unit_price": "", "total": ""},
     ]
 
-    calculations = [
+    calculations = calculations_prefix + [
         {"item": "Output active power", "formula": "P_out = kVA × 1000 × output PF", "value": output_power_w, "unit": "W"},
         {"item": "Battery DC power", "formula": "P_dc = P_out / inverter efficiency", "value": battery_power_w, "unit": "W"},
         {"item": "Autonomy", "formula": "t = hours × 60 + minutes", "value": config.autonomy_total_minutes, "unit": "min"},
@@ -476,7 +526,10 @@ def calculate_sizing(config: SizingInput, battery: BatteryModel) -> dict[str, An
             "pulse": pulse, "efficiency_at_normal_load_pct": efficiency * 100,
             "normal_module_load_pct": redundancy["normal_load_pct"],
             "annual_loss_kwh": annual_loss_kwh, "input_current_note": "Excludes battery recharge; balanced supply assumed.",
+            "requirements_based": ups_selection is not None,
+            "selection_status": None if ups_selection is None else ups_selection["status"],
         },
+        "ups_selection": ups_selection,
         "redundancy": redundancy,
         "runtime": {"minutes_by_load_percent": runtimes_min,
                     "meets_requested_autonomy": runtimes_min["100"] >= config.autonomy_total_minutes,

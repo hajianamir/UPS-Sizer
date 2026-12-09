@@ -4,7 +4,10 @@
 
 UPS Sizer is a local PySide6 desktop application for exploring UPS/battery configurations, documenting assumptions, and exporting reviewable calculations. It integrates:
 
-- constant-power, duty-cycle, and battery engineering screens;
+- requirements-led UPS frame/module sizing from protected load, autonomy, growth, redundancy and duty;
+- evidence-backed UPS product ranking with exact manufacturer operating and overload points;
+- academic formula-based engineering help packaged as Microsoft CHM;
+- constant-power, duty-cycle, and battery engineering screens (battery engine unchanged);
 - VRLA, lithium, and Ni-Cd screening defaults with explicit overrides;
 - C8/C10/C20 catalog capacity selection and an independent Peukert runtime check;
 - source-linked, curated battery catalogs plus user-imported JSON catalogs;
@@ -39,7 +42,9 @@ A successful run writes `smoke_result.json` with `"status": "PASS"`, the selecte
 
 ## Calculation model
 
-The integrated engine screens the requested load, UPS frame/module count, battery string, charger, ventilation, redundancy, and estimated runtime. Battery capacity selection uses an energy/Peukert estimate with C8 → C10 → C20 catalog preference, then increases parallel strings until an independent runtime cross-check satisfies the requested autonomy. Series blocks are constrained by the inverter DC window.
+The UPS workflow asks for the protected load, required backup time and engineering requirements, then derives the UPS frame/module count. The user is not asked to choose the UPS size. The mathematical screen applies growth, peak duty, kVA/kW limits, redundancy, IEC 62040-3 requirements, topology/isolation, environment, DC-window compatibility and explicit ranking rules. With no product catalog it returns a clearly labeled frame screen. With imported source-identified products it ranks only candidates that satisfy every requirement using exact manufacturer operating and overload points; missing evidence remains unknown and makes a product ineligible.
+
+The existing battery engine then sizes the battery string, charger, ventilation and estimated runtime from the original protected load and requested autonomy. Battery capacity selection uses an energy/Peukert estimate with C8 → C10 → C20 catalog preference, then increases parallel strings until an independent runtime cross-check satisfies the requested autonomy. Series blocks are constrained by the inverter DC window. UPS growth and redundancy do not silently alter battery results.
 
 Duty-cycle periods use explicitly supplied manufacturer Kt factors. IEEE 485 is a lead-acid reference, not a general lithium or Ni-Cd standard. Temperature factors and voltage limits must be appropriate for the selected battery and UPS.
 
@@ -61,10 +66,24 @@ Detailed calculations and warnings appear in the GUI and are included in exports
 
 Use the GUI catalog controls to filter models and import a user JSON catalog. Custom records are persisted through the project file and portable/per-user data directory. Imported data does not become manufacturer-approved data merely because the application accepts it.
 
+UPS products are intentionally not bundled. Use **UPS products → Import UPS product JSON** to load source-identified manufacturer records. The required schema and evidence rules are documented in [docs/ups-product-catalog.md](docs/ups-product-catalog.md). The application never interpolates efficiency/THDi or assumes overload capability; exact published points are required.
+
+## Engineering help (CHM)
+
+The **Engineering help** button opens the packaged Microsoft Compiled HTML Help file, `ups_sizer/help/UPS_Sizer_Help.chm`, on Windows. Source HTML remains available as a fallback on other platforms. The help explains each UPS and battery parameter, its physical meaning, sizing effect, formulas, evidence requirements and standards limitations.
+
+To rebuild the CHM on Windows with HTML Help Workshop or Free Pascal:
+
+```powershell
+.\packaging\build_help.ps1
+```
+
+The dedicated `Build CHM engineering help` GitHub Actions workflow compiles and validates the CHM container. The CHM and HTML sources are bundled by the PyInstaller specifications.
+
 ## Reports and diagrams
 
-- PDF includes inputs, results, warnings, auditable equations, the SLD, and available curves.
-- Excel provides structured inputs, calculations, and catalog context.
+- PDF includes inputs, requirements-based UPS selection, battery results, warnings, auditable equations, the SLD, and available curves.
+- Excel provides structured inputs, calculations, UPS selection/candidates, and catalog context.
 - BOM CSV is a screening list, not a purchasing specification.
 - SLD output is conceptual only. Static/maintenance bypass, DC protection, conductor sizing, grounding, ratings, and selectivity require engineering design.
 - `.upsproj` files store validated inputs, selected models, custom models, results, diagram, and metadata as deterministic JSON.
@@ -76,7 +95,7 @@ python -m pip install -e ".[dev]"
 QT_QPA_PLATFORM=offscreen python -m pytest
 ```
 
-The test suite covers battery engineering, power/redundancy, catalog validation, charts, SLD rendering, exports/projects, packaging configuration, and GUI workflows. Core coverage is configured with a 90% gate. The latest Linux verification passed **133 tests** with **94.03% calculation-module coverage**. A nonfatal Matplotlib figure-retention warning appears in the GUI export test; close figures after use to avoid unnecessary memory growth. A NumPy ABI warning may appear if a plotting/binary dependency was built against NumPy 1.x; treat that as a dependency compatibility issue and pin a supported NumPy 1.x line or rebuild the affected dependency against NumPy 2 before release.
+The test suite covers requirements-led UPS selection, battery engineering, power/redundancy, catalog validation, charts, SLD rendering, exports/projects, CHM help sources, packaging configuration, and GUI workflows. Core coverage is configured with a 90% gate. A nonfatal Matplotlib figure-retention warning can appear in GUI tests; close figures after use to avoid unnecessary memory growth. A NumPy ABI warning can appear if a plotting/binary dependency was built against NumPy 1.x; treat that as a dependency compatibility issue and pin a supported NumPy 1.x line or rebuild the affected dependency against NumPy 2 before release.
 
 ## Windows package
 

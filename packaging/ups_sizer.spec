@@ -8,6 +8,7 @@ root = Path(SPECPATH).parent
 datas = [
     (str(root / "ups_sizer" / "catalogs"), "ups_sizer/catalogs"),
     (str(root / "ups_sizer" / "gui" / "resources"), "ups_sizer/gui/resources"),
+    (str(root / "ups_sizer" / "help"), "ups_sizer/help"),
     (str(root / "assets" / "app.ico"), "assets"),
 ] + collect_data_files("resvg_py") + collect_data_files("matplotlib") + collect_data_files("uniwire")
 

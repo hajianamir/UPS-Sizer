@@ -19,7 +19,7 @@ def validate_configuration(cfg: dict) -> tuple[list[str], list[str]]:
     """Return (errors, warnings). Errors block report generation."""
     errors: list[str] = []
     warnings: list[str] = []
-    if _number(cfg.get("kva")) <= 0:
+    if _number(cfg.get("kva", cfg.get("load_kva"))) <= 0:
         errors.append("Output kVA must be > 0.")
     if _number(cfg.get("input_voltage")) <= 0:
         errors.append("Input voltage must be > 0.")

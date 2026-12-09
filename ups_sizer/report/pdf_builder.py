@@ -110,12 +110,45 @@ def build_pdf_report(output_path: Path | str, project: dict, results: dict,
         "end_voltage_per_cell": "V/cell", "max_charge_voltage_per_cell": "V/cell",
     }
     for key, value in project.get("inputs", {}).items():
-        if key in ("duty_cycle", "kt_factors"):
+        if key in ("duty_cycle", "kt_factors", "ups_requirements"):
             continue
         input_rows.append([key.replace("_", " ").title(), value, unit_map.get(key, "")])
     story.append(_table(input_rows, [62 * mm, 62 * mm, 56 * mm], small))
 
-    story.append(Paragraph("2. Selected Battery and Sizing Calculations", heading))
+    story.append(Paragraph("2. Requirements-Based UPS Selection", heading))
+    ups_selection = results.get("ups_selection")
+    if ups_selection:
+        selected_ups = ups_selection.get("selected", {})
+        demand = ups_selection.get("demand", {})
+        ups_rows = [
+            ["Item", "Result"],
+            ["Selection status", ups_selection.get("status", "")],
+            ["Product-backed", "Yes" if ups_selection.get("product_backed") else "No — mathematical frame screen only"],
+            ["Design apparent power", f"{demand.get('design_load_kva', 0):.3f} kVA"],
+            ["Design active power", f"{demand.get('design_load_kw', 0):.3f} kW"],
+            ["Selected module", f"{selected_ups.get('module_kva', 0):g} kVA"],
+            ["Total modules", selected_ups.get("total_modules", "")],
+            ["Installed capacity", f"{selected_ups.get('installed_kva', 0):g} kVA"],
+            ["Normal loading", f"{selected_ups.get('normal_load_pct', 0):.2f}%"],
+            ["Post-failure loading", f"{selected_ups.get('post_failure_load_pct', 0):.2f}%"],
+            ["Topology screen", selected_ups.get("topology", ups_selection.get("suggested_topology", ""))],
+            ["IEC class screen", selected_ups.get("iec_class", ups_selection.get("requirements", {}).get("required_iec_class", ""))],
+            ["Selection basis", ups_selection.get("selection_basis", selected_ups.get("basis", ""))],
+        ]
+        if ups_selection.get("product_backed"):
+            ups_rows.extend([
+                ["Manufacturer", selected_ups.get("manufacturer", "")],
+                ["Model", selected_ups.get("model", "")],
+                ["Evidence", selected_ups.get("evidence", "")],
+                ["Manufacturer conditions", selected_ups.get("conditions", "")],
+            ])
+        story.append(_table(ups_rows, [62 * mm, 118 * mm], small))
+        story.append(Spacer(1, 6))
+        story.append(Paragraph("Manufacturer evidence still required: " + "; ".join(ups_selection.get("required_manufacturer_data", [])), small))
+    else:
+        story.append(Paragraph("Legacy explicit-module calculation; no requirements-based UPS selection was stored.", normal))
+
+    story.append(Paragraph("3. Selected Battery and Sizing Calculations", heading))
     battery = results.get("battery", {})
     selected = battery.get("selected", {})
     battery_rows = [
@@ -141,7 +174,7 @@ def build_pdf_report(output_path: Path | str, project: dict, results: dict,
     story.append(_table(calc_rows, [42 * mm, 78 * mm, 32 * mm, 28 * mm], small))
 
     story.append(PageBreak())
-    story.append(Paragraph("3. Runtime, Charger and Ventilation", heading))
+    story.append(Paragraph("4. Runtime, Charger and Ventilation", heading))
     runtime_rows = [["Load", "Estimated runtime (min)", "Meets requested autonomy?"]]
     for load, minutes in results.get("runtime", {}).get("minutes_by_load_percent", {}).items():
         runtime_rows.append([f"{load}%", f"{minutes:.1f}", "Yes" if minutes >= autonomy.get("total_minutes", 0) else "No"])
@@ -160,7 +193,7 @@ def build_pdf_report(output_path: Path | str, project: dict, results: dict,
     ]
     story.append(_table(service_rows, [62 * mm, 118 * mm], small))
 
-    story.append(Paragraph("4. Redundancy", heading))
+    story.append(Paragraph("5. Redundancy", heading))
     red = results.get("redundancy", {})
     red_rows = [["State", "Available modules", "Load on remaining capacity"]]
     for state in red.get("states", []):
@@ -170,7 +203,7 @@ def build_pdf_report(output_path: Path | str, project: dict, results: dict,
     story.append(Paragraph(red.get("warning", ""), small))
 
     story.append(PageBreak())
-    story.append(Paragraph("5. Conceptual Single-Line Diagram", heading))
+    story.append(Paragraph("6. Conceptual Single-Line Diagram", heading))
     story.append(Paragraph("Not a wiring or construction document. All ratings and protection require engineering.", warning_style))
     with tempfile.TemporaryDirectory() as tmp:
         sld_image = None
@@ -186,22 +219,22 @@ def build_pdf_report(output_path: Path | str, project: dict, results: dict,
             story.append(Paragraph("SLD image was not supplied.", normal))
 
     story.append(PageBreak())
-    story.append(Paragraph("6. Curves", heading))
+    story.append(Paragraph("7. Curves", heading))
     for index, curve_path in enumerate(curve_pngs or [], start=1):
         image = _image(Path(curve_path), width_mm=170, max_height_mm=100)
         if image:
-            story.append(Paragraph(f"6.{index} Curve", heading))
+            story.append(Paragraph(f"7.{index} Curve", heading))
             story.append(image)
             story.append(Spacer(1, 6))
 
     story.append(PageBreak())
-    story.append(Paragraph("7. Bill of Materials", heading))
+    story.append(Paragraph("8. Bill of Materials", heading))
     bom_rows = [["Item", "Qty", "Specification", "Unit price", "Total"]]
     for row in results.get("bom", []):
         bom_rows.append([row.get("item", ""), row.get("qty", ""), row.get("spec", ""), row.get("unit_price", ""), row.get("total", "")])
     story.append(_table(bom_rows, [38 * mm, 15 * mm, 82 * mm, 22 * mm, 23 * mm], small))
 
-    story.append(Paragraph("8. Warnings and Engineering Review", heading))
+    story.append(Paragraph("9. Warnings and Engineering Review", heading))
     for warning in results.get("warnings", []):
         story.append(Paragraph(f"• {warning}", normal))
         story.append(Spacer(1, 2))
@@ -237,6 +270,12 @@ def build_excel_report(output_path: Path | str, project: dict, results: dict) ->
     summary["A6"] = "Battery"; summary["B6"] = results.get("battery", {}).get("selected", {}).get("display_name", "")
     summary["A7"] = "Configuration"; summary["B7"] = f"{results.get('battery', {}).get('series_blocks', 0)}s × {results.get('battery', {}).get('parallel_strings', 0)}p"
     summary["A8"] = "Sizing method"; summary["B8"] = results.get("battery", {}).get("sizing_method", "")
+    ups_selection = results.get("ups_selection")
+    if ups_selection:
+        selected_ups = ups_selection.get("selected", {})
+        summary["A9"] = "UPS status"; summary["B9"] = ups_selection.get("status", "")
+        summary["A10"] = "UPS selection"; summary["B10"] = f"{selected_ups.get('total_modules', '')} × {selected_ups.get('module_kva', '')} kVA ({selected_ups.get('installed_kva', '')} kVA installed)"
+        summary["A11"] = "UPS design load"; summary["B11"] = f"{ups_selection.get('demand', {}).get('design_load_kva', 0):.3f} kVA / {ups_selection.get('demand', {}).get('design_load_kw', 0):.3f} kW"
     summary.column_dimensions["A"].width = 24; summary.column_dimensions["B"].width = 85
 
     def sheet(name: str, headers: list[str], rows: list[list[Any]], widths: list[int] | None = None) -> None:
@@ -259,6 +298,24 @@ def build_excel_report(output_path: Path | str, project: dict, results: dict) ->
     sheet("Inputs", ["Parameter", "Value", "Unit"], [[k, excel_value(v), ""] for k, v in project.get("inputs", {}).items()], [34, 60, 16])
     sheet("Calculations", ["Item", "Formula / basis", "Value", "Unit"],
           [[r.get("item"), r.get("formula"), r.get("value"), r.get("unit")] for r in results.get("calculations", [])], [34, 75, 20, 16])
+    if ups_selection:
+        selected_ups = ups_selection.get("selected", {})
+        sheet("UPS Selection", ["Property", "Value"], [
+            ["status", ups_selection.get("status")], ["product_backed", ups_selection.get("product_backed")],
+            ["design_load_kva", ups_selection.get("demand", {}).get("design_load_kva")],
+            ["design_load_kw", ups_selection.get("demand", {}).get("design_load_kw")],
+            ["module_kva", selected_ups.get("module_kva")], ["total_modules", selected_ups.get("total_modules")],
+            ["installed_kva", selected_ups.get("installed_kva")], ["normal_load_pct", selected_ups.get("normal_load_pct")],
+            ["post_failure_load_pct", selected_ups.get("post_failure_load_pct")],
+            ["selection_basis", ups_selection.get("selection_basis", selected_ups.get("basis"))],
+            ["manufacturer", selected_ups.get("manufacturer")], ["model", selected_ups.get("model")],
+            ["evidence", selected_ups.get("evidence")], ["conditions", selected_ups.get("conditions")],
+        ], [34, 100])
+        sheet("UPS Candidates", ["Rank", "Manufacturer", "Model", "Modules", "Installed kVA", "Efficiency %", "THDi %", "Eligible", "Reasons"],
+              [[c.get("rank"), c.get("manufacturer"), c.get("model"), c.get("total_modules"), c.get("installed_kva"),
+                c.get("metrics", {}).get("efficiency_pct"), c.get("metrics", {}).get("input_thdi_percent"),
+                c.get("eligible"), "; ".join(c.get("rejection_reasons", []))] for c in ups_selection.get("ranked_products", [])],
+              [10, 24, 28, 12, 16, 16, 14, 12, 90])
     battery = results.get("battery", {})
     sheet("Battery", ["Property", "Value"], [[k, v] for k, v in battery.items() if k != "selected"], [34, 90])
     sheet("Selected catalog row", ["Property", "Value"], [[k, v] for k, v in battery.get("selected", {}).items()], [34, 90])
