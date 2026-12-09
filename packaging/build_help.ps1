@@ -17,7 +17,7 @@ if (-not $CompilerPath) {
     $CompilerPath = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 }
 if (-not $CompilerPath) {
-    $command = Get-Command chmcmd -ErrorAction SilentlyContinue
+    $command = Get-Command hhc.exe, chmcmd -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($command) { $CompilerPath = $command.Source }
 }
 if (-not $CompilerPath) { throw "No CHM compiler found. Install HTML Help Workshop (hhc.exe) or Free Pascal (chmcmd), or pass -CompilerPath." }
@@ -32,7 +32,10 @@ $compilerOutput | Set-Content (Join-Path $HelpSource "chm-build.log") -Encoding 
 if ($compilerExit -ne 0) {
     Write-Warning "CHM compiler returned exit code $compilerExit; validating whether a fresh CHM was produced."
 }
-if (-not (Test-Path $compiled)) { throw "Compiler did not create $compiled (exit code $compilerExit)" }
+if (-not (Test-Path $compiled)) {
+    $details = ($compilerOutput | Out-String).Trim()
+    throw "Compiler did not create $compiled (exit code $compilerExit).`n$details"
+}
 $fullOutput = [System.IO.Path]::GetFullPath($OutputPath)
 New-Item -ItemType Directory -Force -Path (Split-Path $fullOutput) | Out-Null
 Copy-Item $compiled $fullOutput -Force
