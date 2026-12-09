@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: read
+  checks: write
 
 concurrency:
   group: windows-portable-${{ github.ref }}
@@ -73,6 +74,7 @@ jobs:
         shell: pwsh
         run: ./packaging/create_shortcut.ps1 -Executable (Resolve-Path packaging-output/UPSSizer/UPSSizer.exe).Path -ShortcutPath (Join-Path (Resolve-Path packaging-output/UPSSizer).Path "UPSSizer.lnk")
       - name: Verify packaged executable, GUI, and shortcut
+        id: verify
         shell: pwsh
         run: |
           $transcript = Join-Path (Resolve-Path packaging-output).Path "verification-transcript.log"
@@ -83,6 +85,31 @@ jobs:
           finally {
             Stop-Transcript | Out-Null
           }
+      - name: Publish failure diagnostics as a check run
+        if: always() && steps.verify.outcome == 'failure'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const sections = [];
+            for (const file of [
+              'packaging-output/verification-transcript.log',
+              'packaging-output/smoke/smoke_error.txt',
+              'packaging-output/smoke/smoke_result.json'
+            ]) {
+              if (fs.existsSync(file)) {
+                sections.push(`## ${file}\n\n\`\`\`text\n${fs.readFileSync(file, 'utf8')}\n\`\`\``);
+              }
+            }
+            const summary = sections.join('\n\n').slice(0, 65000) || 'Verification failed without diagnostic files.';
+            await github.rest.checks.create({
+              ...context.repo,
+              name: 'Windows verification diagnostics',
+              head_sha: context.sha,
+              status: 'completed',
+              conclusion: 'failure',
+              output: { title: 'Windows packaged-app verification failed', summary }
+            });
       - name: Copy verification evidence into portable folder
         shell: pwsh
         run: Copy-Item packaging-output/smoke/windows_verification.json packaging-output/UPSSizer/windows_verification.json
