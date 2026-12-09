@@ -74,14 +74,23 @@ jobs:
         run: ./packaging/create_shortcut.ps1 -Executable (Resolve-Path packaging-output/UPSSizer/UPSSizer.exe).Path -ShortcutPath (Join-Path (Resolve-Path packaging-output/UPSSizer).Path "UPSSizer.lnk")
       - name: Verify packaged executable, GUI, and shortcut
         shell: pwsh
-        run: ./packaging/verify_windows.ps1 -Executable packaging-output/UPSSizer/UPSSizer.exe -ShortcutPath packaging-output/UPSSizer/UPSSizer.lnk -OutputDirectory packaging-output
+        run: |
+          $transcript = Join-Path (Resolve-Path packaging-output).Path "verification-transcript.log"
+          try {
+            Start-Transcript -Path $transcript | Out-Null
+            ./packaging/verify_windows.ps1 -Executable packaging-output/UPSSizer/UPSSizer.exe -ShortcutPath packaging-output/UPSSizer/UPSSizer.lnk -OutputDirectory packaging-output
+          }
+          finally {
+            Stop-Transcript | Out-Null
+          }
       - name: Copy verification evidence into portable folder
         shell: pwsh
         run: Copy-Item packaging-output/smoke/windows_verification.json packaging-output/UPSSizer/windows_verification.json
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: UPSSizer-Windows-x64
-          path: packaging-output/UPSSizer/
+          path: packaging-output/
           retention-days: 30
 
   windows-clean-vm:
@@ -95,7 +104,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: UPSSizer-Windows-x64
-          path: clean-vm/UPSSizer
+          path: clean-vm
       - name: Recreate shortcut for clean-VM path and verify without Python
         shell: pwsh
         run: |

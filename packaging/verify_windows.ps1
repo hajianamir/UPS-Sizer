@@ -35,15 +35,22 @@ try {
             throw "Python command '$commandName' is still resolvable on the isolated PATH"
         }
     }
+    Write-Host "VERIFY_STAGE smoke"
+    $smokeOutput = Join-Path $OutputDirectory "smoke"
     $env:QT_QPA_PLATFORM = "offscreen"
-    $smoke = Start-Process -FilePath $exe -ArgumentList @("--smoke-test", "--output-dir", "`"$OutputDirectory\smoke`"") -Wait -PassThru -NoNewWindow
-    if ($smoke.ExitCode -ne 0) { throw "Packaged smoke test failed with exit code $($smoke.ExitCode)" }
+    $smoke = Start-Process -FilePath $exe -ArgumentList @("--smoke-test", "--output-dir", "`"$smokeOutput`"") -Wait -PassThru -NoNewWindow
+    if ($smoke.ExitCode -ne 0) {
+        $errorPath = Join-Path $smokeOutput "smoke_error.txt"
+        $detail = if (Test-Path $errorPath) { Get-Content $errorPath -Raw } else { "No smoke_error.txt was produced" }
+        throw "Packaged smoke test failed with exit code $($smoke.ExitCode): $detail"
+    }
     $result = Get-Content (Join-Path $OutputDirectory "smoke\smoke_result.json") -Raw | ConvertFrom-Json
     if ($result.status -ne "PASS") { throw "Packaged smoke result was not PASS" }
     $missingArtifacts = @($result.artifacts.PSObject.Properties | Where-Object { $_.Value -le 0 })
     if ($missingArtifacts.Count -gt 0) { throw "Packaged smoke reported empty artifacts" }
 
     # Normal desktop launch uses the Windows platform plugin rather than offscreen.
+    Write-Host "VERIFY_STAGE gui"
     Remove-Item Env:QT_QPA_PLATFORM -ErrorAction SilentlyContinue
     $process = Start-Process -FilePath $exe -PassThru
     $window = Assert-MainWindow -Process $process -Label "Packaged GUI"
@@ -55,6 +62,7 @@ try {
 
     $shortcutResult = "NOT_REQUESTED"
     if ($ShortcutPath) {
+        Write-Host "VERIFY_STAGE shortcut"
         $shortcutFile = (Resolve-Path $ShortcutPath).Path
         $shell = New-Object -ComObject WScript.Shell
         $shortcut = $shell.CreateShortcut($shortcutFile)

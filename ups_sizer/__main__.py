@@ -6,6 +6,7 @@ import json
 import multiprocessing
 import os
 import sys
+import traceback
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
@@ -85,7 +86,15 @@ def main() -> int:
     parser.add_argument("--output-dir", default="smoke-output")
     args, _ = parser.parse_known_args()
     if args.smoke_test:
-        return run_smoke_test(Path(args.output_dir).resolve())
+        output_dir = Path(args.output_dir).resolve()
+        try:
+            return run_smoke_test(output_dir)
+        except Exception:
+            # Windowed PyInstaller builds have no console. Preserve the failure
+            # beside the requested artifacts so CI can report the real cause.
+            output_dir.mkdir(parents=True, exist_ok=True)
+            (output_dir / "smoke_error.txt").write_text(traceback.format_exc(), encoding="utf-8")
+            raise
     QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
     app = QApplication(sys.argv)
     app.setApplicationName("UPS Sizer")
