@@ -57,23 +57,23 @@ The local sandbox uses temporary Qt runtime shims and reports a nonfatal NumPy 1
 
 ## Verified on GitHub Actions Windows runners
 
-- Successful packaging workflow run: https://github.com/hajianamir/UPS-Sizer/actions/runs/48380484305
-- Run commit: `5e8ea4338e2ccb70e536a0ff9f5efaad692ac67d`
-- Completed: 2026-12-09 19:04 UTC
+- Successful packaging workflow run: https://github.com/hajianamir/UPS-Sizer/actions/runs/48425950673
+- Run commit: `f2e35a79438756d401937ccdd02724a0b28931ee`
+- Completed: 2026-12-09 23:04 UTC
 
 | Job | Result | Evidence |
 |---|---|---|
 | `test` | **PASS** | Linux full suite, ≥90% core coverage gate, and source smoke test |
-| `windows-build` | **PASS** | Windows full suite, one-file windowed `UPSSizer.exe`, packaged smoke test, native Windows GUI readiness, shortcut creation/property/target verification |
+| `windows-build` | **PASS** | Windows full suite, one-file windowed `UPSSizer.exe`, packaged smoke test with required `help_chm_present: true`, native Windows GUI readiness, shortcut creation/property/target verification |
 | `windows-clean-vm` | **PASS** | Fresh `windows-2022` runner; artifact-only download; no checkout or Python setup; empty dedicated `PATH`; repeated packaged smoke, native GUI, and shortcut-target checks |
 
 Published artifacts:
 
-- `UPSSizer-Windows-x64` — 86,732,473 bytes; executable, `.lnk`, documentation, build/verification scripts, and build verification evidence;
-- `UPSSizer-clean-Windows-verification` — 577,686 bytes; clean-VM verification evidence;
-- `test-and-smoke-results` — 604,964 bytes; Linux coverage and source smoke output.
+- `UPSSizer-Windows-x64` — 86,812,866 bytes; executable, `.lnk`, documentation, build/verification scripts, and build verification evidence;
+- `UPSSizer-clean-Windows-verification` — 583,778 bytes; clean-VM verification evidence;
+- `test-and-smoke-results` — 611,886 bytes; Linux coverage and source smoke output.
 
-The packaged Windows smoke test produced `smoke_result.json` with `"status": "PASS"`. The native GUI launch test reported `platform_name: "windows"`, `main_window_created: true`, and `visible: true`. Verification recorded Python environment clearing, PATH isolation, shortcut target/icon/working-directory checks, and normal target startup.
+The packaged Windows smoke test produced `smoke_result.json` with `"status": "PASS"` and `"help_chm_present": true`; the verification script fails the build if the CHM is absent. The native GUI launch test reported `platform_name: "windows"`, `main_window_created: true`, and `visible: true`. Verification recorded Python environment clearing, PATH isolation, shortcut target/icon/working-directory checks, and normal target startup.
 
 **Shortcut scope:** the headless runner cannot reliably activate a `.lnk` through interactive ShellExecute. CI validates the serialized shortcut target, working directory, icon, and arguments, then launches that exact target to confirm normal startup. Native GUI readiness is verified separately with `--gui-launch-test`. Interactive physical-desktop double-click testing remains recommended.
 
