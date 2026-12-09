@@ -1,130 +1,279 @@
-"""PDF / Excel / BOM report builder (ReportLab + openpyxl)."""
+"""Multi-page PDF, Excel and BOM exports."""
 from __future__ import annotations
-import csv
-from pathlib import Path
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.units import mm
-from reportlab.lib import colors
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image, PageBreak
-from reportlab.lib.styles import getSampleStyleSheet
 
-def build_pdf_report(output_path: Path | str, project: dict, results: dict, sld_svg_path: Path | str | None = None,
+import csv
+import json
+import tempfile
+from pathlib import Path
+from typing import Any
+
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.units import mm
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.platypus import (
+    Image, KeepTogether, LongTable, PageBreak, Paragraph, SimpleDocTemplate,
+    Spacer, Table, TableStyle,
+)
+
+DISCLAIMER = "PRELIMINARY ENGINEERING SCREEN — NOT FOR INSTALLATION, PROCUREMENT OR CERTIFICATION."
+
+
+def _register_fonts() -> None:
+    try:
+        from matplotlib import get_data_path
+        regular = Path(get_data_path()) / "fonts" / "ttf" / "DejaVuSans.ttf"
+        bold = Path(get_data_path()) / "fonts" / "ttf" / "DejaVuSansBold.ttf"
+        if regular.exists() and bold.exists() and "DejaVuSans" not in pdfmetrics.getRegisteredFontNames():
+            pdfmetrics.registerFont(TTFont("DejaVuSans", str(regular)))
+            pdfmetrics.registerFont(TTFont("DejaVuSans-Bold", str(bold)))
+    except Exception:
+        pass
+
+
+def _font() -> str:
+    return "DejaVuSans" if "DejaVuSans" in pdfmetrics.getRegisteredFontNames() else "Helvetica"
+
+
+def _para(value: Any, style: ParagraphStyle) -> Paragraph:
+    text = str(value).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return Paragraph(text, style)
+
+
+def _table(rows: list[list[Any]], widths: list[float], styles: ParagraphStyle, header: bool = True) -> LongTable:
+    converted = [[_para(cell, styles) for cell in row] for row in rows]
+    table = LongTable(converted, colWidths=widths, repeatRows=1 if header else 0, hAlign="LEFT")
+    commands = [
+        ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#bdc3c7")),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 5), ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+        ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+        ("FONTSIZE", (0, 0), (-1, -1), 8),
+    ]
+    if header:
+        commands += [("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#2c3e50")),
+                     ("TEXTCOLOR", (0, 0), (-1, 0), colors.white)]
+    table.setStyle(TableStyle(commands))
+    return table
+
+
+def _image(path: Path, width_mm: float = 170, max_height_mm: float = 110) -> Image | None:
+    if not path.exists():
+        return None
+    try:
+        from PIL import Image as PILImage
+        with PILImage.open(path) as image:
+            pw, ph = image.size
+        width = width_mm * mm
+        height = width * ph / pw
+        if height > max_height_mm * mm:
+            height = max_height_mm * mm
+            width = height * pw / ph
+        return Image(str(path), width=width, height=height)
+    except Exception:
+        return None
+
+
+def build_pdf_report(output_path: Path | str, project: dict, results: dict,
+                     sld_svg_path: Path | str | None = None,
                      curve_pngs: list[Path | str] | None = None) -> str:
+    _register_fonts()
     output_path = Path(output_path)
     styles = getSampleStyleSheet()
-    doc = SimpleDocTemplate(str(output_path), pagesize=A4, topMargin=15*mm, bottomMargin=15*mm)
-    story = []
-    story.append(Paragraph("PRELIMINARY — NOT FOR ENGINEERING USE", styles["Title"]))
-    story.append(Paragraph("UPS &amp; Battery Sizing Report", styles["Heading1"]))
-    story.append(Spacer(1, 6))
-    story.append(Paragraph(f"Project: {project.get('name','Untitled')} | Date: {project.get('date','')}", styles["Normal"]))
-    story.append(Spacer(1, 10))
+    normal = ParagraphStyle("UPSNormal", parent=styles["Normal"], fontName=_font(), fontSize=8.5, leading=12)
+    small = ParagraphStyle("UPSSmall", parent=normal, fontSize=7, leading=9)
+    title = ParagraphStyle("UPSTitle", parent=styles["Title"], fontName=_font() + "-Bold" if _font() == "DejaVuSans" else "Helvetica-Bold", fontSize=21, leading=25, textColor=colors.HexColor("#1f618d"))
+    heading = ParagraphStyle("UPSHeading", parent=styles["Heading2"], fontName=_font(), fontSize=13, leading=17, textColor=colors.HexColor("#2471a3"), spaceBefore=10, spaceAfter=6)
+    warning_style = ParagraphStyle("UPSWarning", parent=normal, textColor=colors.HexColor("#a93226"), backColor=colors.HexColor("#fdedec"), borderPadding=7, spaceAfter=8)
+    centered = ParagraphStyle("UPSCentered", parent=normal, alignment=TA_CENTER)
 
-    # Inputs table
-    story.append(Paragraph("1. Input Parameters", styles["Heading2"]))
-    inputs = project.get("inputs", {})
-    data = [["Parameter", "Value"]]
-    for k, v in inputs.items():
-        data.append([str(k), str(v)])
-    t = Table(data, colWidths=[70*mm, 100*mm])
-    t.setStyle(TableStyle([("BACKGROUND", (0,0), (-1,0), colors.HexColor("#2c3e50")),
-                           ("TEXTCOLOR", (0,0), (-1,0), colors.white),
-                           ("GRID", (0,0), (-1,-1), 0.5, colors.grey),
-                           ("FONTSIZE", (0,0), (-1,-1), 8)]))
-    story.append(t)
-    story.append(Spacer(1, 10))
+    doc = SimpleDocTemplate(str(output_path), pagesize=A4, topMargin=15 * mm, bottomMargin=16 * mm,
+                            leftMargin=15 * mm, rightMargin=15 * mm, title="UPS & Battery Sizing Report")
+    story: list[Any] = [Paragraph("UPS &amp; Battery Sizing Report", title), Spacer(1, 5)]
+    story.append(Paragraph(DISCLAIMER, warning_style))
+    story.append(Paragraph(f"<b>Project:</b> {project.get('name', 'Untitled')} &nbsp;&nbsp; <b>Date:</b> {project.get('date', '')}", normal))
+    autonomy = results.get("autonomy", {})
+    story.append(Paragraph(f"<b>User-entered backup autonomy: {autonomy.get('label', 'Not stated')}</b> ({autonomy.get('total_minutes', 0):g} minutes)", normal))
+    story.append(Spacer(1, 8))
 
-    # Calculations
-    story.append(Paragraph("2. Preliminary Sizing Calculations (unverified)", styles["Heading2"]))
-    calc = results.get("battery_sizing", {})
-    cdata = [["Item", "Value"]]
-    for k, v in calc.items():
-        cdata.append([str(k), f"{v:.2f}" if isinstance(v, float) else str(v)])
-    # Add string config
-    sc = results.get("string_config", {})
-    for k, v in sc.items():
-        cdata.append([f"String: {k}", str(v)])
-    # UPS
-    ups = results.get("ups", {})
-    for k, v in ups.items():
-        cdata.append([f"UPS: {k}", str(v)])
-    # Redundancy
+    story.append(Paragraph("1. Design Inputs", heading))
+    input_rows = [["Parameter", "Value", "Unit / note"]]
+    unit_map = {
+        "load_kva": "kVA", "output_power_factor": "ratio", "input_voltage": "V", "output_voltage": "V",
+        "autonomy_hours": "h", "autonomy_minutes": "min", "module_kva": "kVA", "ambient_temp_c": "°C",
+        "charger_current_a": "A", "recharge_downtime_h": "h", "aging_factor": "multiplier",
+        "design_margin": "multiplier", "inverter_efficiency": "ratio", "ac_efficiency": "ratio",
+        "input_power_factor": "ratio", "dc_min_voltage": "V", "dc_max_voltage": "V",
+        "end_voltage_per_cell": "V/cell", "max_charge_voltage_per_cell": "V/cell",
+    }
+    for key, value in project.get("inputs", {}).items():
+        if key in ("duty_cycle", "kt_factors"):
+            continue
+        input_rows.append([key.replace("_", " ").title(), value, unit_map.get(key, "")])
+    story.append(_table(input_rows, [62 * mm, 62 * mm, 56 * mm], small))
+
+    story.append(Paragraph("2. Selected Battery and Sizing Calculations", heading))
+    battery = results.get("battery", {})
+    selected = battery.get("selected", {})
+    battery_rows = [
+        ["Item", "Value"], ["Brand", selected.get("brand", "")], ["Model", selected.get("model", "")],
+        ["Chemistry", selected.get("chemistry", "")], ["Data status", selected.get("data_status", "")],
+        ["Source", selected.get("source_url", "Not stated")], ["Revision", selected.get("source_revision", "")],
+        ["Series blocks", battery.get("series_blocks", "")], ["Parallel strings", battery.get("parallel_strings", "")],
+        ["Total blocks", battery.get("total_blocks", "")], ["String voltage", f"{battery.get('string_voltage_v', 0):g} V"],
+        ["Installed capacity", f"{battery.get('installed_ah_per_string', 0):g} Ah/string"],
+        ["End-discharge voltage", f"{battery.get('end_string_voltage_v', 0):g} V"],
+        ["Maximum charge voltage", f"{battery.get('max_charge_string_voltage_v', 0):g} V"],
+        ["Inverter DC window", " – ".join(f"{v:g} V" for v in battery.get("dc_window_v", []))],
+        ["Sizing method", battery.get("sizing_method", "")],
+    ]
+    story.append(_table(battery_rows, [62 * mm, 118 * mm], small))
+    story.append(Spacer(1, 8))
+    calc_rows = [["Calculation", "Formula / basis", "Value", "Unit"]]
+    for row in results.get("calculations", []):
+        value = row.get("value", "")
+        if isinstance(value, float):
+            value = f"{value:,.3f}"
+        calc_rows.append([row.get("item", ""), row.get("formula", ""), value, row.get("unit", "")])
+    story.append(_table(calc_rows, [42 * mm, 78 * mm, 32 * mm, 28 * mm], small))
+
+    story.append(PageBreak())
+    story.append(Paragraph("3. Runtime, Charger and Ventilation", heading))
+    runtime_rows = [["Load", "Estimated runtime (min)", "Meets requested autonomy?"]]
+    for load, minutes in results.get("runtime", {}).get("minutes_by_load_percent", {}).items():
+        runtime_rows.append([f"{load}%", f"{minutes:.1f}", "Yes" if minutes >= autonomy.get("total_minutes", 0) else "No"])
+    story.append(_table(runtime_rows, [35 * mm, 55 * mm, 90 * mm], normal))
+    story.append(Spacer(1, 8))
+    charger = results.get("charger", {})
+    vent = results.get("ventilation", {})
+    service_rows = [
+        ["Item", "Result"], ["Minimum charger current", f"{charger.get('min_charger_current_a', 0):.1f} A"],
+        ["Charger current", f"{charger.get('charger_current_a', 0):.1f} A"],
+        ["1.2C/I recharge estimate", f"{charger.get('recharge_time_h', 0):.1f} h"],
+        ["Actual recharge time", charger.get("actual_recharge_time", "Unknown")],
+        ["Ventilation screening airflow", f"{vent.get('airflow_m3h', 0):.2f} m³/h"],
+        ["Natural opening each", f"{vent.get('natural_opening_each_cm2', 0):.1f} cm²"],
+        ["Ventilation basis", vent.get("basis", "")],
+    ]
+    story.append(_table(service_rows, [62 * mm, 118 * mm], small))
+
+    story.append(Paragraph("4. Redundancy", heading))
     red = results.get("redundancy", {})
-    for k, v in red.items():
-        cdata.append([f"Redundancy: {k}", str(v)])
-    t2 = Table(cdata, colWidths=[70*mm, 100*mm])
-    t2.setStyle(TableStyle([("BACKGROUND", (0,0), (-1,0), colors.HexColor("#2c3e50")),
-                            ("TEXTCOLOR", (0,0), (-1,0), colors.white),
-                            ("GRID", (0,0), (-1,-1), 0.5, colors.grey),
-                            ("FONTSIZE", (0,0), (-1,-1), 8)]))
-    story.append(t2)
-    story.append(Spacer(1, 10))
+    red_rows = [["State", "Available modules", "Load on remaining capacity"]]
+    for state in red.get("states", []):
+        load_pct = state.get("load_pct")
+        red_rows.append([state.get("state", ""), state.get("available_modules", ""), "N/A" if load_pct is None else f"{load_pct:.1f}%"])
+    story.append(_table(red_rows, [85 * mm, 40 * mm, 55 * mm], normal))
+    story.append(Paragraph(red.get("warning", ""), small))
 
-    # BOM
-    story.append(Paragraph("3. Bill of Materials", styles["Heading2"]))
-    bom = results.get("bom", [])
-    bdata = [["Item", "Qty", "Spec"]]
-    for row in bom:
-        bdata.append([str(row.get("item","")), str(row.get("qty","")), str(row.get("spec",""))])
-    t3 = Table(bdata, colWidths=[60*mm, 20*mm, 90*mm])
-    t3.setStyle(TableStyle([("BACKGROUND", (0,0), (-1,0), colors.HexColor("#27ae60")),
-                            ("TEXTCOLOR", (0,0), (-1,0), colors.white),
-                            ("GRID", (0,0), (-1,-1), 0.5, colors.grey),
-                            ("FONTSIZE", (0,0), (-1,-1), 8)]))
-    story.append(t3)
-    story.append(Spacer(1, 10))
+    story.append(PageBreak())
+    story.append(Paragraph("5. Conceptual Single-Line Diagram", heading))
+    story.append(Paragraph("Not a wiring or construction document. All ratings and protection require engineering.", warning_style))
+    with tempfile.TemporaryDirectory() as tmp:
+        sld_image = None
+        if sld_svg_path:
+            source = Path(sld_svg_path)
+            if source.suffix.lower() == ".svg":
+                from ..diagrams.sld import svg_to_png
+                source = Path(svg_to_png(source.read_text(encoding="utf-8"), Path(tmp) / "sld.png"))
+            sld_image = _image(source, width_mm=175, max_height_mm=125)
+        if sld_image:
+            story.append(sld_image)
+        else:
+            story.append(Paragraph("SLD image was not supplied.", normal))
 
-    if sld_svg_path:
-        diagram = Path(sld_svg_path)
-        if diagram.suffix.lower() not in ('.png', '.jpg', '.jpeg'):
-            raise ValueError("Diagram must be supplied as a PNG or JPEG")
-        story.append(Paragraph("Concept diagram — not a wiring design", styles["Heading2"]))
-        story.append(Image(str(diagram), width=170*mm, height=100*mm, kind='proportional'))
-        story.append(Spacer(1, 10))
+    story.append(PageBreak())
+    story.append(Paragraph("6. Curves", heading))
+    for index, curve_path in enumerate(curve_pngs or [], start=1):
+        image = _image(Path(curve_path), width_mm=170, max_height_mm=100)
+        if image:
+            story.append(Paragraph(f"6.{index} Curve", heading))
+            story.append(image)
+            story.append(Spacer(1, 6))
 
-    # Curves
-    if curve_pngs:
-        story.append(Paragraph("4. Curves", styles["Heading2"]))
-        for p in curve_pngs:
-            try:
-                story.append(Image(str(p), width=170*mm, height=95*mm))
-                story.append(Spacer(1, 6))
-            except Exception:
-                pass
-    story.append(Paragraph("UNVERIFIED PROTOTYPE — NOT FOR ENGINEERING USE. Verify all data and calculations independently.", styles["Normal"]))
-    doc.build(story)
+    story.append(PageBreak())
+    story.append(Paragraph("7. Bill of Materials", heading))
+    bom_rows = [["Item", "Qty", "Specification", "Unit price", "Total"]]
+    for row in results.get("bom", []):
+        bom_rows.append([row.get("item", ""), row.get("qty", ""), row.get("spec", ""), row.get("unit_price", ""), row.get("total", "")])
+    story.append(_table(bom_rows, [38 * mm, 15 * mm, 82 * mm, 22 * mm, 23 * mm], small))
+
+    story.append(Paragraph("8. Warnings and Engineering Review", heading))
+    for warning in results.get("warnings", []):
+        story.append(Paragraph(f"• {warning}", normal))
+        story.append(Spacer(1, 2))
+    story.append(Spacer(1, 8))
+    story.append(Paragraph(DISCLAIMER, warning_style))
+    story.append(Paragraph("Verify current manufacturer data, IEEE 485 manufacturer Kt factors where applicable, IEC 62040-3 classification, DC protection, fault levels, ventilation, earthing, cables, overload capability and local installation rules. Lithium-ion and Ni-Cd require chemistry-specific manufacturer data and are not covered by IEEE 485 lead-acid sizing.", small))
+
+    def footer(canvas, document):
+        canvas.saveState()
+        canvas.setFont(_font(), 7)
+        canvas.setFillColor(colors.HexColor("#666666"))
+        canvas.drawString(15 * mm, 9 * mm, "UPS Sizer — preliminary engineering screen")
+        canvas.drawRightString(195 * mm, 9 * mm, f"Page {document.page}")
+        canvas.restoreState()
+
+    doc.build(story, onFirstPage=footer, onLaterPages=footer)
     return str(output_path)
+
 
 def build_excel_report(output_path: Path | str, project: dict, results: dict) -> str:
     from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill
+    from openpyxl.utils import get_column_letter
+
     wb = Workbook()
-    ws = wb.active
-    ws.title = "Sizing"
-    ws["A1"] = "PRELIMINARY — NOT FOR ENGINEERING USE"
-    ws["A2"] = f"Project: {project.get('name','')}"
-    row = 4
-    ws.cell(row=row, column=1, value="Parameter"); ws.cell(row=row, column=2, value="Value")
-    row += 1
-    for k, v in project.get("inputs", {}).items():
-        ws.cell(row=row, column=1, value=str(k)); ws.cell(row=row, column=2, value=str(v)); row += 1
-    row += 1
-    ws.cell(row=row, column=1, value="Calculation"); ws.cell(row=row, column=2, value="Value"); row += 1
-    for section in ["battery_sizing", "string_config", "ups", "redundancy"]:
-        for k, v in results.get(section, {}).items():
-            ws.cell(row=row, column=1, value=f"{section}.{k}"); ws.cell(row=row, column=2, value=str(v)); row += 1
-    # BOM sheet
-    ws2 = wb.create_sheet("BOM")
-    ws2.cell(row=1, column=1, value="Item"); ws2.cell(row=1, column=2, value="Qty"); ws2.cell(row=1, column=3, value="Spec")
-    r = 2
-    for b in results.get("bom", []):
-        ws2.cell(row=r, column=1, value=b.get("item","")); ws2.cell(row=r, column=2, value=b.get("qty","")); ws2.cell(row=r, column=3, value=b.get("spec","")); r += 1
+    summary = wb.active
+    summary.title = "Summary"
+    summary["A1"] = DISCLAIMER
+    summary["A1"].font = Font(bold=True, color="A93226")
+    summary["A3"] = "Project"; summary["B3"] = project.get("name", "")
+    summary["A4"] = "Date"; summary["B4"] = project.get("date", "")
+    summary["A5"] = "Autonomy"; summary["B5"] = results.get("autonomy", {}).get("label", "")
+    summary["A6"] = "Battery"; summary["B6"] = results.get("battery", {}).get("selected", {}).get("display_name", "")
+    summary["A7"] = "Configuration"; summary["B7"] = f"{results.get('battery', {}).get('series_blocks', 0)}s × {results.get('battery', {}).get('parallel_strings', 0)}p"
+    summary["A8"] = "Sizing method"; summary["B8"] = results.get("battery", {}).get("sizing_method", "")
+    summary.column_dimensions["A"].width = 24; summary.column_dimensions["B"].width = 85
+
+    def sheet(name: str, headers: list[str], rows: list[list[Any]], widths: list[int] | None = None) -> None:
+        ws = wb.create_sheet(name)
+        ws.append(headers)
+        for row in rows:
+            ws.append([json.dumps(v, ensure_ascii=False, sort_keys=True) if isinstance(v, (dict, list)) else v for v in row])
+        for cell in ws[1]:
+            cell.font = Font(bold=True, color="FFFFFF")
+            cell.fill = PatternFill("solid", fgColor="2C3E50")
+        ws.freeze_panes = "A2"
+        ws.auto_filter.ref = ws.dimensions
+        for index, width in enumerate(widths or [30] * len(headers), start=1):
+            ws.column_dimensions[get_column_letter(index)].width = width
+
+    def excel_value(value):
+        if isinstance(value, (dict, list)):
+            return json.dumps(value, ensure_ascii=False, sort_keys=True)
+        return value
+    sheet("Inputs", ["Parameter", "Value", "Unit"], [[k, excel_value(v), ""] for k, v in project.get("inputs", {}).items()], [34, 60, 16])
+    sheet("Calculations", ["Item", "Formula / basis", "Value", "Unit"],
+          [[r.get("item"), r.get("formula"), r.get("value"), r.get("unit")] for r in results.get("calculations", [])], [34, 75, 20, 16])
+    battery = results.get("battery", {})
+    sheet("Battery", ["Property", "Value"], [[k, v] for k, v in battery.items() if k != "selected"], [34, 90])
+    sheet("Selected catalog row", ["Property", "Value"], [[k, v] for k, v in battery.get("selected", {}).items()], [34, 90])
+    sheet("Runtime", ["Load %", "Estimated minutes"], [[k, v] for k, v in results.get("runtime", {}).get("minutes_by_load_percent", {}).items()], [20, 24])
+    sheet("Redundancy", ["State", "Available modules", "Load %"], [[s.get("state"), s.get("available_modules"), s.get("load_pct")] for s in results.get("redundancy", {}).get("states", [])], [50, 22, 18])
+    sheet("BOM", ["Item", "Qty", "Specification", "Unit price", "Total"], [[r.get("item"), r.get("qty"), r.get("spec"), r.get("unit_price"), r.get("total")] for r in results.get("bom", [])], [32, 12, 90, 16, 16])
+    sheet("Warnings", ["Warning"], [[w] for w in results.get("warnings", [])], [140])
     wb.save(str(output_path))
     return str(output_path)
 
+
 def build_bom_csv(output_path: Path | str, bom: list[dict]) -> str:
-    with open(output_path, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=["item", "qty", "spec", "unit_price", "total"])
-        w.writeheader()
+    with open(output_path, "w", newline="", encoding="utf-8-sig") as handle:
+        writer = csv.DictWriter(handle, fieldnames=["item", "qty", "spec", "unit_price", "total"])
+        writer.writeheader()
         for row in bom:
-            w.writerow({k: row.get(k, "") for k in ["item", "qty", "spec", "unit_price", "total"]})
+            writer.writerow({key: row.get(key, "") for key in writer.fieldnames})
     return str(output_path)

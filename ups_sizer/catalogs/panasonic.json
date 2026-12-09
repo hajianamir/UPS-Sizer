@@ -1,10 +1,225 @@
 [
-  {"model": "Panasonic LC-P12100", "brand": "Panasonic", "chemistry": "VRLA/AGM", "nominal_voltage": 12, "capacity_c10_ah": 100, "capacity_c20_ah": 108, "peukert_exponent": 1.15, "internal_resistance_mohm": 4, "length_mm": 330, "width_mm": 172, "height_mm": 212, "weight_kg": 30, "terminal": "M6", "design_life_years": 10, "float_voltage_per_cell": 2.27, "equalize_voltage_per_cell": 2.35},
-  {"model": "Panasonic LC-P1275", "brand": "Panasonic", "chemistry": "VRLA/AGM", "nominal_voltage": 12, "capacity_c10_ah": 75, "capacity_c20_ah": 81, "peukert_exponent": 1.15, "internal_resistance_mohm": 5, "length_mm": 260, "width_mm": 168, "height_mm": 210, "weight_kg": 24, "terminal": "M6", "design_life_years": 10, "float_voltage_per_cell": 2.27, "equalize_voltage_per_cell": 2.35},
-  {"model": "Panasonic LC-P1240", "brand": "Panasonic", "chemistry": "VRLA/AGM", "nominal_voltage": 12, "capacity_c10_ah": 40, "capacity_c20_ah": 43, "peukert_exponent": 1.15, "internal_resistance_mohm": 8, "length_mm": 197, "width_mm": 165, "height_mm": 170, "weight_kg": 13.5, "terminal": "M6", "design_life_years": 10, "float_voltage_per_cell": 2.27, "equalize_voltage_per_cell": 2.35},
-  {"model": "Panasonic LC-P12150", "brand": "Panasonic", "chemistry": "VRLA/AGM", "nominal_voltage": 12, "capacity_c10_ah": 150, "capacity_c20_ah": 162, "peukert_exponent": 1.15, "internal_resistance_mohm": 2.8, "length_mm": 484, "width_mm": 172, "height_mm": 240, "weight_kg": 45, "terminal": "M8", "design_life_years": 10, "float_voltage_per_cell": 2.27, "equalize_voltage_per_cell": 2.35},
-  {"model": "Panasonic LC-R127R2", "brand": "Panasonic", "chemistry": "VRLA/AGM", "nominal_voltage": 12, "capacity_c10_ah": 7.2, "capacity_c20_ah": 7.5, "peukert_exponent": 1.15, "internal_resistance_mohm": 18, "length_mm": 151, "width_mm": 65, "height_mm": 94, "weight_kg": 2.3, "terminal": "F2", "design_life_years": 5, "float_voltage_per_cell": 2.27, "equalize_voltage_per_cell": 2.35},
-  {"model": "Panasonic LC-P12200", "brand": "Panasonic", "chemistry": "VRLA/AGM", "nominal_voltage": 12, "capacity_c10_ah": 200, "capacity_c20_ah": 216, "peukert_exponent": 1.15, "internal_resistance_mohm": 2, "length_mm": 522, "width_mm": 240, "height_mm": 218, "weight_kg": 60, "terminal": "M8", "design_life_years": 10, "float_voltage_per_cell": 2.27, "equalize_voltage_per_cell": 2.35},
-  {"model": "Panasonic LC-P1238", "brand": "Panasonic", "chemistry": "VRLA/AGM", "nominal_voltage": 12, "capacity_c10_ah": 38, "capacity_c20_ah": 41, "peukert_exponent": 1.15, "internal_resistance_mohm": 8.5, "length_mm": 197, "width_mm": 165, "height_mm": 170, "weight_kg": 13, "terminal": "M6", "design_life_years": 10, "float_voltage_per_cell": 2.27, "equalize_voltage_per_cell": 2.35},
-  {"model": "Panasonic LC-P1265", "brand": "Panasonic", "chemistry": "VRLA/AGM", "nominal_voltage": 12, "capacity_c10_ah": 65, "capacity_c20_ah": 70, "peukert_exponent": 1.15, "internal_resistance_mohm": 5.5, "length_mm": 260, "width_mm": 168, "height_mm": 210, "weight_kg": 22, "terminal": "M6", "design_life_years": 10, "float_voltage_per_cell": 2.27, "equalize_voltage_per_cell": 2.35}
+  {
+    "model": "Panasonic LC-P127R2P",
+    "brand": "Panasonic",
+    "chemistry": "VRLA/AGM",
+    "nominal_voltage": 12,
+    "capacity_c8_ah": null,
+    "capacity_c10_ah": 6.6,
+    "capacity_c20_ah": 7.2,
+    "peukert_exponent": 1.15,
+    "internal_resistance_mohm": 24,
+    "length_mm": 151,
+    "width_mm": 64.5,
+    "height_mm": 100,
+    "weight_kg": 2.3,
+    "terminal": "Faston 187/250",
+    "design_life_years": 12,
+    "float_voltage_per_cell": 2.27,
+    "equalize_voltage_per_cell": 2.35,
+    "cells_per_block": 6,
+    "reference_temperature_c": 25,
+    "max_charge_current_a": null,
+    "short_circuit_current_a": null,
+    "source_url": "https://mediap.industry.panasonic.eu/assets/imported/industrial.panasonic.com/cdbs/www-data/pdf2/ACD4000/ACD4000C39.pdf",
+    "source_revision": "Individual datasheet, August 2005",
+    "data_status": "manufacturer-transcribed",
+    "notes": "Legacy/discontinued in some markets. 20 h 7.2 Ah; 10 h 6.6 Ah; 25 C. Constant-current rows at 10.5 V cutoff.",
+    "constant_power_rows": [],
+    "discharge_current_rows": [
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 11.3
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 8.7
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 4.9
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 2.52
+      },
+      {
+        "runtime_minutes": 240,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 1.5
+      }
+    ]
+  },
+  {
+    "model": "Panasonic LC-P12200BP",
+    "brand": "Panasonic",
+    "chemistry": "VRLA/AGM",
+    "nominal_voltage": 12,
+    "capacity_c8_ah": null,
+    "capacity_c10_ah": 187,
+    "capacity_c20_ah": 200,
+    "peukert_exponent": 1.15,
+    "internal_resistance_mohm": 2.5,
+    "length_mm": 533,
+    "width_mm": 237,
+    "height_mm": 216,
+    "weight_kg": 57,
+    "terminal": "M8 insert",
+    "design_life_years": 12,
+    "float_voltage_per_cell": 2.27,
+    "equalize_voltage_per_cell": 2.35,
+    "cells_per_block": 6,
+    "reference_temperature_c": 25,
+    "max_charge_current_a": null,
+    "short_circuit_current_a": null,
+    "source_url": "https://api.pim.na.industrial.panasonic.com/file_stream/main/fileversion/3551",
+    "source_revision": "LC-P12200BP individual datasheet",
+    "data_status": "manufacturer-transcribed",
+    "notes": "Legacy/discontinued at end of 2021 in some markets. 20 h 200 Ah, 10 h 187 Ah, 25 C. Current and power rows at 10.5 V cutoff.",
+    "constant_power_rows": [
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 336
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 206
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 118
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 81.5
+      },
+      {
+        "runtime_minutes": 240,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 56.4
+      }
+    ],
+    "discharge_current_rows": [
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 273
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 206
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 118
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 84.1
+      },
+      {
+        "runtime_minutes": 240,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 56.4
+      }
+    ]
+  },
+  {
+    "model": "Panasonic LC-P12120",
+    "brand": "Panasonic",
+    "chemistry": "VRLA/AGM",
+    "nominal_voltage": 12,
+    "capacity_c8_ah": null,
+    "capacity_c10_ah": 109,
+    "capacity_c20_ah": 120,
+    "peukert_exponent": 1.15,
+    "internal_resistance_mohm": 4.5,
+    "length_mm": 407,
+    "width_mm": 173,
+    "height_mm": 236,
+    "weight_kg": 34.5,
+    "terminal": "M8 threaded post",
+    "design_life_years": 10,
+    "float_voltage_per_cell": 2.27,
+    "equalize_voltage_per_cell": 2.35,
+    "cells_per_block": 6,
+    "reference_temperature_c": 25,
+    "max_charge_current_a": null,
+    "short_circuit_current_a": null,
+    "source_url": "https://www.upsbatteriesindia.com/pdf/panasonic-battery-120ah-lcp12120.pdf",
+    "source_revision": "Individual datasheet",
+    "data_status": "manufacturer-transcribed",
+    "notes": "20 h 120 Ah; 10 h 109 Ah; 25 C. Verify current Panasonic publication.",
+    "constant_power_rows": [],
+    "discharge_current_rows": []
+  },
+  {
+    "model": "Panasonic LC-P1220AP",
+    "brand": "Panasonic",
+    "chemistry": "VRLA/AGM",
+    "nominal_voltage": 12,
+    "capacity_c8_ah": null,
+    "capacity_c10_ah": 18,
+    "capacity_c20_ah": 20,
+    "peukert_exponent": 1.15,
+    "internal_resistance_mohm": 10,
+    "length_mm": 181,
+    "width_mm": 76,
+    "height_mm": 167,
+    "weight_kg": 6.6,
+    "terminal": "M5 threaded post",
+    "design_life_years": 10,
+    "float_voltage_per_cell": 2.27,
+    "equalize_voltage_per_cell": 2.35,
+    "cells_per_block": 6,
+    "reference_temperature_c": 25,
+    "max_charge_current_a": null,
+    "short_circuit_current_a": null,
+    "source_url": "https://www.aeroelectric.com/Mfgr_Data/Batteries/Panasonic/lc-x1220p.pdf",
+    "source_revision": "LC-X1220P/AP individual specifications",
+    "data_status": "manufacturer-transcribed",
+    "notes": "20 h 20 Ah; 10 h 18 Ah; 25 C. Legacy product; confirm availability.",
+    "constant_power_rows": [],
+    "discharge_current_rows": []
+  },
+  {
+    "model": "Panasonic LC-P0612P",
+    "brand": "Panasonic",
+    "chemistry": "VRLA/AGM",
+    "nominal_voltage": 6,
+    "capacity_c8_ah": null,
+    "capacity_c10_ah": 11.3,
+    "capacity_c20_ah": 12,
+    "peukert_exponent": 1.15,
+    "internal_resistance_mohm": 15,
+    "length_mm": 151,
+    "width_mm": 50,
+    "height_mm": 100,
+    "weight_kg": 2.0,
+    "terminal": "Faston 250",
+    "design_life_years": 10,
+    "float_voltage_per_cell": 2.27,
+    "equalize_voltage_per_cell": 2.35,
+    "cells_per_block": 6,
+    "reference_temperature_c": 25,
+    "max_charge_current_a": null,
+    "short_circuit_current_a": null,
+    "source_url": "https://api.pim.na.industrial.panasonic.com/file_stream/main/fileversion/3546",
+    "source_revision": "LC-P0612P individual datasheet, August 2005",
+    "data_status": "manufacturer-transcribed",
+    "notes": "6 V monobloc; 20 h 12 Ah; 10 h 11.3 Ah; 25 C.",
+    "constant_power_rows": [],
+    "discharge_current_rows": []
+  }
 ]

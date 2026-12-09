@@ -1,12 +1,105 @@
-import sys
-from PySide6.QtWidgets import QApplication
-from .gui.main_window import MainWindow
+"""Application entry point, first-run welcome and packaged smoke test."""
+from __future__ import annotations
 
-def main():
+import argparse
+import json
+import multiprocessing
+import os
+import sys
+from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
+
+from PySide6.QtCore import QSettings, Qt
+from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import QApplication, QDialog
+
+from .gui.main_window import APP_VERSION, MainWindow, WelcomeDialog
+from .core.project import load_project, save_project
+from .diagrams.sld import svg_to_png
+from .report.pdf_builder import build_bom_csv, build_excel_report, build_pdf_report
+
+
+def _package_version(name: str) -> str:
+    try:
+        return version(name)
+    except PackageNotFoundError:
+        return "not installed"
+
+
+def run_smoke_test(output_dir: Path) -> int:
+    """Exercise the real GUI/engine/export paths without a human at the screen."""
+    os.environ["QT_QPA_PLATFORM"] = "offscreen"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    app = QApplication.instance() or QApplication([sys.argv[0]])
+    app.setApplicationName("UPS Sizer")
+    app.setOrganizationName("UPS Sizer")
+    # A completed smoke run also seeds first-run state so the subsequent normal
+    # launch test opens the workspace rather than the welcome dialog.
+    settings = QSettings("UPS Sizer", "UPS Sizer")
+    settings.setValue("welcome_ok", True)
+    settings.sync()
+    window = MainWindow()
+    window.calculate()
+    if window.results is None:
+        raise RuntimeError("Smoke calculation failed: " + window.output.toPlainText())
+    if not window.sld_svg:
+        raise RuntimeError("Smoke SLD render failed")
+    svg_to_png(window.sld_svg, output_dir / "sld.png")
+    (output_dir / "sld.svg").write_text(window.sld_svg, encoding="utf-8")
+    curve_paths = []
+    for name, figure in window.curve_figures.items():
+        path = output_dir / f"curve_{name}.png"
+        figure.savefig(path, dpi=120, bbox_inches="tight")
+        curve_paths.append(path)
+    project = {"name": window.results["inputs"]["project_name"], "date": "smoke-test", "inputs": window.results["inputs"]}
+    build_pdf_report(output_dir / "report.pdf", project, window.results, sld_svg_path=output_dir / "sld.png", curve_pngs=curve_paths)
+    build_excel_report(output_dir / "report.xlsx", project, window.results)
+    build_bom_csv(output_dir / "bom.csv", window.results["bom"])
+    project_path = output_dir / "sample.upsproj"
+    save_project(project_path, inputs=window.results["inputs"], custom_models=window.custom_models,
+                 results=window.results, sld_svg=window.sld_svg, metadata={"smoke_test": True})
+    reloaded = load_project(project_path)
+    if reloaded["inputs"].model_dump(mode="json") != window.results["inputs"]:
+        raise RuntimeError("Project round-trip mismatch")
+    artifacts = {path.name: path.stat().st_size for path in output_dir.iterdir() if path.is_file()}
+    if any(size <= 0 for size in artifacts.values()):
+        raise RuntimeError("One or more smoke artifacts are empty")
+    manifest = {
+        "status": "PASS", "app_version": APP_VERSION, "python": sys.version.split()[0],
+        "pyside6": _package_version("PySide6"), "pyinstaller": _package_version("PyInstaller"),
+        "uniwire": _package_version("uniwire"), "platform": sys.platform,
+        "sld_renderer": window.sld_renderer, "autonomy": window.results["autonomy"],
+        "battery_configuration": {key: window.results["battery"][key] for key in ("series_blocks", "parallel_strings", "total_blocks", "sizing_method")},
+        "runtime_minutes": window.results["runtime"]["minutes_by_load_percent"],
+        "artifacts": artifacts,
+    }
+    (output_dir / "smoke_result.json").write_text(json.dumps(manifest, indent=2, sort_keys=True), encoding="utf-8")
+    window.close()
+    return 0
+
+
+def main() -> int:
+    multiprocessing.freeze_support()
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("--smoke-test", action="store_true")
+    parser.add_argument("--output-dir", default="smoke-output")
+    args, _ = parser.parse_known_args()
+    if args.smoke_test:
+        return run_smoke_test(Path(args.output_dir).resolve())
+    QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
     app = QApplication(sys.argv)
+    app.setApplicationName("UPS Sizer")
+    app.setOrganizationName("UPS Sizer")
+    app.setWindowIcon(QIcon(str(Path(__file__).parent / "gui" / "resources" / "app.ico")))
+    settings = QSettings("UPS Sizer", "UPS Sizer")
+    if not settings.value("welcome_ok", False):
+        welcome = WelcomeDialog()
+        if welcome.exec() == QDialog.Accepted:
+            settings.setValue("welcome_ok", not welcome.show_again.isChecked())
     window = MainWindow()
     window.show()
     return app.exec()
 
-if __name__ == '__main__':
-    sys.exit(main())
+
+if __name__ == "__main__":
+    raise SystemExit(main())

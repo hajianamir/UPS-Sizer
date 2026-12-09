@@ -1,12 +1,14 @@
-"""Discharge / charge / efficiency / Peukert plots (matplotlib)."""
+"""Matplotlib figures for measured data and clearly labelled model estimates."""
 from __future__ import annotations
-import numpy as np
-import matplotlib.pyplot as plt
+
 from pathlib import Path
+
+import numpy as np
+from matplotlib import pyplot as plt
+
 
 def _measured_voltage_figure(points, *, source: str, title: str, x_label: str,
                              autonomy_minutes: float | None = None):
-    """Plot actual supplied data without inventing a voltage or runtime curve."""
     if not isinstance(source, str) or not source.strip():
         raise ValueError("A source for the supplied voltage points is required")
     data = np.asarray(points, dtype=float)
@@ -17,16 +19,12 @@ def _measured_voltage_figure(points, *, source: str, title: str, x_label: str,
     if autonomy_minutes is not None and (not np.isfinite(autonomy_minutes) or autonomy_minutes <= 0):
         raise ValueError("Autonomy must be finite and positive")
     fig, ax = plt.subplots(figsize=(8, 4.5))
-    ax.plot(data[:, 0], data[:, 1], marker="o", label="Supplied points (lines between points are visual guides)")
+    ax.plot(data[:, 0], data[:, 1], marker="o", label="Supplied points (lines are visual guides)")
     if autonomy_minutes is not None:
         ax.axvline(autonomy_minutes, linestyle=":", color="green", label=f"Required autonomy {autonomy_minutes:g} min")
-    ax.set_xlabel(x_label)
-    ax.set_ylabel("Voltage (V)")
-    ax.set_title(title)
+    ax.set_xlabel(x_label); ax.set_ylabel("Voltage (V)"); ax.set_title(title)
     ax.text(0, -0.27, f"Source: {source}", transform=ax.transAxes, fontsize=8, wrap=True)
-    ax.grid(True, alpha=0.3)
-    ax.legend(fontsize=8)
-    fig.tight_layout()
+    ax.grid(True, alpha=0.3); ax.legend(fontsize=8); fig.tight_layout()
     return fig
 
 
@@ -34,7 +32,7 @@ def discharge_curve_figure(load_w: float, string_voltage: float, autonomy_h: flo
                            chemistry: str = "VRLA/AGM", peukert: float = 1.15,
                            installed_ah: float = 100.0, end_voltage_per_cell: float = 1.67,
                            *, voltage_points=None, source: str = ""):
-    """Plot supplied (minutes, string V) data. No synthetic runtime prediction."""
+    """Plot supplied data only; this API never fabricates a runtime prediction."""
     if voltage_points is None:
         raise ValueError("Manufacturer or measured discharge voltage points are required")
     return _measured_voltage_figure(voltage_points, source=source,
@@ -44,65 +42,115 @@ def discharge_curve_figure(load_w: float, string_voltage: float, autonomy_h: flo
 
 def charge_curve_figure(string_voltage: float, float_v_per_cell: float = 2.27,
                         equalize_v_per_cell: float = 2.35, *, voltage_points=None, source: str = ""):
-    """Plot supplied (hours, string V) data. No assumed charge profile."""
     if voltage_points is None:
         raise ValueError("Manufacturer or measured charge voltage points are required")
     return _measured_voltage_figure(voltage_points, source=source,
-                                    title="Supplied charge data — confirm test conditions",
-                                    x_label="Time (hours)")
+                                    title="Supplied charge data — confirm test conditions", x_label="Time (hours)")
+
+
+def modeled_discharge_curve_figure(curve: list[dict], autonomy_minutes: float, chemistry: str) -> plt.Figure:
+    data = np.asarray([[p["minutes"], p["voltage_v"]] for p in curve], dtype=float)
+    if data.ndim != 2 or len(data) < 2 or not np.isfinite(data).all():
+        raise ValueError("A valid modeled discharge curve is required")
+    fig, ax = plt.subplots(figsize=(8, 4.5))
+    ax.plot(data[:, 0], data[:, 1], color="#2980b9", linewidth=2, label="Conceptual voltage estimate")
+    ax.axvline(autonomy_minutes, color="#27ae60", linestyle=":", label=f"User autonomy {autonomy_minutes:g} min")
+    ax.axhline(data[-1, 1], color="#c0392b", linestyle="--", alpha=0.6, label="Modeled end voltage")
+    ax.set_xlabel("Time (minutes)"); ax.set_ylabel("String voltage (V)")
+    ax.set_title(f"Discharge Curve — {chemistry} — MODEL ESTIMATE, NOT MANUFACTURER DATA")
+    ax.grid(True, alpha=0.3); ax.legend(fontsize=8); fig.tight_layout()
+    return fig
+
+
+def modeled_charge_curve_figure(curve: list[dict], chemistry: str) -> plt.Figure:
+    data = np.asarray([[p["hours"], p["voltage_v"]] for p in curve], dtype=float)
+    if data.ndim != 2 or len(data) < 2 or not np.isfinite(data).all():
+        raise ValueError("A valid modeled charge curve is required")
+    fig, ax = plt.subplots(figsize=(8, 4.5))
+    ax.plot(data[:, 0], data[:, 1], color="#8e44ad", linewidth=2, marker="o")
+    ax.set_xlabel("Time (hours)"); ax.set_ylabel("String voltage (V)")
+    ax.set_title(f"Charge Profile — {chemistry} — CONCEPTUAL, VERIFY MANUFACTURER/BMS")
+    ax.grid(True, alpha=0.3); fig.tight_layout()
+    return fig
+
 
 def efficiency_curve_figure(transformer_based: bool, industrial: bool):
     from ..core.ups import ups_efficiency_curve
     curve = ups_efficiency_curve(transformer_based, industrial)
-    loads = [c[0] for c in curve]
-    effs = [c[1] for c in curve]
+    loads, effs = zip(*curve)
     fig, ax = plt.subplots(figsize=(8, 4.5))
     ax.plot(loads, effs, linewidth=2)
-    ax.axvspan(30, 50, alpha=0.2, label="Sweet spot 30-50%")
-    ax.set_xlabel("Load (%)")
-    ax.set_ylabel("Efficiency (%)")
-    ax.set_title(f"UPS Efficiency — {'Transformer-based' if transformer_based else 'Transformerless'} / {'Industrial' if industrial else 'Commercial'}")
-    ax.grid(True, alpha=0.3)
-    ax.legend()
-    fig.tight_layout()
+    ax.axvspan(30, 50, alpha=0.2, label="Typical sweet spot 30–50%")
+    ax.set_xlabel("Load (%)"); ax.set_ylabel("Efficiency (%)")
+    ax.set_title(f"UPS Efficiency — {'Transformer-based' if transformer_based else 'Transformerless'} / {'Industrial' if industrial else 'Commercial'} — ILLUSTRATIVE")
+    ax.grid(True, alpha=0.3); ax.legend(); fig.tight_layout()
     return fig
+
 
 def peukert_curve_figure(rated_ah: float, rated_hours: float, exponent: float):
     from ..core.battery import peukert_effective_capacity
-    times = np.logspace(-1, 2, 100)  # 0.1h to 100h
-    eff = [peukert_effective_capacity(rated_ah, rated_hours, float(t), exponent) for t in times]
+    times = np.logspace(-1, 2, 100)
+    effective = [peukert_effective_capacity(rated_ah, rated_hours, float(t), exponent) for t in times]
     fig, ax = plt.subplots(figsize=(8, 4.5))
-    ax.plot(times, eff, linewidth=2)
-    ax.set_xscale("log")
-    ax.set_xlabel("Discharge time (hours, log scale)")
-    ax.set_ylabel("Effective capacity (Ah)")
-    ax.set_title(f"Peukert Effective Capacity — k={exponent}, rated {rated_ah} Ah @ {rated_hours}h")
-    ax.grid(True, alpha=0.3, which="both")
-    fig.tight_layout()
+    ax.plot(times, effective, linewidth=2)
+    ax.set_xscale("log"); ax.set_xlabel("Discharge time (hours, log scale)"); ax.set_ylabel("Effective capacity (Ah)")
+    ax.set_title(f"Peukert Effective Capacity — k={exponent}, rated {rated_ah:g} Ah @ {rated_hours:g}h — APPROXIMATION")
+    ax.grid(True, alpha=0.3, which="both"); fig.tight_layout()
     return fig
 
-def thdi_bar_figure():
-    fig, ax = plt.subplots(figsize=(6, 4))
-    pulses = ["6-pulse", "12-pulse", "18-pulse"]
-    thdi = [30, 10, 5]
-    ax.bar(pulses, thdi, color=["#c0392b", "#e67e22", "#27ae60"])
-    # Values are illustrative; IEEE 519 current limits depend on conditions.
-    ax.set_ylabel("THDi (%)")
-    ax.set_title("Illustrative THDi assumptions — verify manufacturer data")
-    fig.tight_layout()
+
+def thdi_bar_figure(selected_pulses: int | None = None):
+    from ..core.ups import pulse_characteristics
+    pulses = [6, 12, 18]
+    values = [pulse_characteristics(p)["thdi_pct"] for p in pulses]
+    low = [pulse_characteristics(p)["thdi_min_pct"] for p in pulses]
+    high = [pulse_characteristics(p)["thdi_max_pct"] for p in pulses]
+    fig, ax = plt.subplots(figsize=(7, 4.5))
+    colors = ["#c0392b", "#e67e22", "#27ae60"]
+    if selected_pulses in pulses:
+        colors[pulses.index(selected_pulses)] = "#2980b9"
+    bars = ax.bar([f"{p}-pulse" for p in pulses], values, color=colors, yerr=[np.array(values)-np.array(low), np.array(high)-np.array(values)], capsize=5)
+    ax.bar_label(bars, fmt="%.1f%%"); ax.set_ylabel("Typical input THDi (%)")
+    ax.set_title("Rectifier THDi — ILLUSTRATIVE RANGES, NOT A PRODUCT GUARANTEE")
+    ax.grid(True, axis="y", alpha=0.3); fig.tight_layout()
     return fig
+
+
+def harmonic_spectrum_figure(pulses: int):
+    from ..core.ups import harmonic_spectrum
+    spectrum = harmonic_spectrum(pulses)
+    fig, ax = plt.subplots(figsize=(8, 4.5))
+    ax.bar([str(h) for h in spectrum], list(spectrum.values()), color="#2980b9")
+    ax.set_xlabel("Harmonic order"); ax.set_ylabel("Current (% of fundamental)")
+    ax.set_title(f"{pulses}-pulse Illustrative Harmonic Spectrum — VERIFY WITH MANUFACTURER/SITE STUDY")
+    ax.grid(True, axis="y", alpha=0.3); fig.tight_layout()
+    return fig
+
 
 def runtime_bar_figure(runtimes_min: dict):
-    fig, ax = plt.subplots(figsize=(8, 4))
-    labels = list(runtimes_min.keys())
+    labels = [f"{key}% load" for key in runtimes_min]
     vals = list(runtimes_min.values())
-    ax.bar(labels, vals, color="#2980b9")
-    ax.set_ylabel("Runtime (minutes)")
-    ax.set_title("Supplied runtime values — not independently verified")
-    for i, v in enumerate(vals):
-        ax.text(i, v + max(vals)*0.02, f"{v:.0f} min", ha="center")
-    fig.tight_layout()
+    fig, ax = plt.subplots(figsize=(8, 4.5))
+    bars = ax.bar(labels, vals, color="#2980b9")
+    ax.bar_label(bars, fmt="%.1f min"); ax.set_ylabel("Estimated runtime (minutes)")
+    ax.set_title("Runtime vs Load — MODEL ESTIMATE, NOT A RUNTIME GUARANTEE")
+    ax.grid(True, axis="y", alpha=0.3); fig.tight_layout()
     return fig
+
+
+def redundancy_figure(result: dict):
+    states = result["states"]
+    labels = [s["state"] for s in states]
+    values = [min(s["load_pct"], 200) if s.get("load_pct") is not None else 0 for s in states]
+    fig, ax = plt.subplots(figsize=(8, 4.5))
+    colors = ["#27ae60" if v <= 100 else "#c0392b" for v in values]
+    bars = ax.barh(labels, values, color=colors)
+    ax.axvline(100, color="#c0392b", linestyle="--", label="Continuous rating")
+    ax.bar_label(bars, fmt="%.1f%%"); ax.set_xlabel("Load on remaining capacity (%)")
+    ax.set_title(f"Redundancy {result['scheme']} — CAPACITY SCREEN ONLY")
+    ax.legend(); ax.grid(True, axis="x", alpha=0.3); fig.tight_layout()
+    return fig
+
 
 def save_figure(fig, path: Path | str):
     fig.savefig(str(path), dpi=150, bbox_inches="tight")

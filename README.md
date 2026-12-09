@@ -1,82 +1,100 @@
-# UPS Sizer — incomplete prototype, not for engineering use
+# UPS Sizer
 
-This repository is an unfinished prototype. It now has a limited GUI, an application entry point and tests, but no packaged executable or complete verified manufacturer catalog data. It must not be used to size, select, install, or certify UPS or battery systems.
+**Preliminary engineering screen — not for installation, procurement, protection settings, or certification.**
 
-## Critical open engineering issues
+UPS Sizer is a local PySide6 desktop application for exploring UPS/battery configurations, documenting assumptions, and exporting reviewable calculations. It integrates:
 
-- The simple energy-based capacity calculation is not the complete IEEE 485 duty-cycle method. The duty-cycle implementation now calculates governing sections using explicitly supplied manufacturer Kt factors; those factors and the temperature correction must be independently verified. The simplified energy estimate does not establish runtime.
-- Temperature values labeled as IEEE tables are unverified; manufacturer- and chemistry-specific data must be checked against applicable standards. IEEE 485 is for lead-acid, not a general sizing standard for lithium or Ni-Cd.
-- Catalog records and default values have not been verified against datasheets. Do not use them for procurement or engineering.
-- Peukert approximation, voltage windows, battery charge assumptions, ventilation, rectifier harmonics, redundancy, plots, and reports need independent engineering review and verification against manufacturer specifications. Pulse THDi is an assumed value, not a guarantee.
-- The report builder does not currently embed the SLD even though it accepts a path.
-- A small battery-engineering regression suite exists; the rest of the application remains unverified.
+- constant-power, duty-cycle, and battery engineering screens;
+- VRLA, lithium, and Ni-Cd screening defaults with explicit overrides;
+- C8/C10/C20 catalog capacity selection and an independent Peukert runtime check;
+- source-linked, curated battery catalogs plus user-imported JSON catalogs;
+- conceptual SLD generation with uniwire, built-in SVG fallback, and optional Graphviz;
+- discharge, charge, efficiency, runtime, Peukert, THDi, and redundancy plots;
+- PDF, Excel, BOM CSV, and deterministic `.upsproj` save/load;
+- portable/per-user data directories, light/dark themes, and a packaged smoke-test entry point.
 
-## Deployment status
+The software identifies blocking conditions and engineering review items. A successful calculation is **not** evidence of product compatibility, code compliance, fault protection, ventilation adequacy, or installed autonomy.
 
-No Windows executable or shortcut has been built; no Windows or clean-machine testing was performed. PyInstaller builds are platform-specific and a Windows build and clean Windows test environment are required.
+## Run from source
 
-Useful research starting points (not a substitute for the actual standards and manufacturer data):
-- https://web.engr.oregonstate.edu/~webbky/ESE471_files/Section%206%20Battery%20Sizing.pdf — section-by-section and discharge factor explanation.
-- https://github.com/pyinstaller/pyinstaller — PyInstaller is not a cross-compiler.
+Python 3.11 or later is required. Use a virtual environment:
 
-## Engineering work started
+```bash
+python -m venv .venv
+. .venv/bin/activate          # Windows: .venv\Scripts\activate
+python -m pip install --upgrade pip
+python -m pip install -e .
+python -m ups_sizer
+```
 
-The duty-cycle calculation accepts constant-current periods and explicit manufacturer capacity factors (Kt = rated Ah / discharge A) for every cumulative period duration. It calculates current increments, each section, and the maximum section, then applies supplied corrections. It rejects missing factors instead of guessing. It does not select a battery, convert constant-power duty profiles, validate end-voltage, or demonstrate standards compliance. Factor units are hours and temperatures must use a suitable manufacturer-provided factor.
+The PySide6 GUI requires the normal Qt runtime libraries for the host platform. On a minimal Linux installation, install your distribution's Qt/EGL/GL/XKB and D-Bus runtime dependencies. CI uses Ubuntu and Windows with the required system packages. `resvg-py` supplies a bundled native SVG rasterizer; Graphviz is optional and only enables the DOT SLD fallback.
 
-The Peukert calculation uses the constant-current equation to derive capacity at a specified discharge duration. It remains an approximation, especially for short UPS discharge times.
+First launch shows a disclaimer. To run the same GUI, engine, diagram, report, and project round-trip path without a person at the screen:
 
-Run regression tests from the project root with `python -m pytest`.
+```bash
+python -m ups_sizer --smoke-test --output-dir smoke-output
+```
 
-## Additional engineering progress
+A successful run writes `smoke_result.json` with `"status": "PASS"`, the selected battery configuration, runtime estimates, environment versions, and artifact sizes. It does not test Windows installation, shortcut creation, or clean-machine behavior.
 
-`core/discharge.py` sizes a constant-power string against an explicitly supplied, exact manufacturer table row, checks both end-of-discharge and maximum charging string voltages against user-supplied inverter limits, and reports assumptions. Correction factors used on power are screening assumptions requiring manufacturer approval. No interpolation is performed and no end-of-life runtime is guaranteed.
+## Calculation model
 
-Output kVA current and input power-factor handling were corrected; undersized frame selection now fails rather than silently returning the largest frame. A redundancy overload window is not inferred from generic topology. Ventilation current is no longer guessed from Ah, and its preliminary arithmetic is not labeled a compliant design. Reference information and gaps are documented in `research/engineering_notes.md`.
+The integrated engine screens the requested load, UPS frame/module count, battery string, charger, ventilation, redundancy, and estimated runtime. Battery capacity selection uses an energy/Peukert estimate with C8 → C10 → C20 catalog preference, then increases parallel strings until an independent runtime cross-check satisfies the requested autonomy. Series blocks are constrained by the inverter DC window.
 
-## Latest engineering progress
+Duty-cycle periods use explicitly supplied manufacturer Kt factors. IEEE 485 is a lead-acid reference, not a general lithium or Ni-Cd standard. Temperature factors and voltage limits must be appropriate for the selected battery and UPS.
 
-A partial, source-linked datasheet extract contains CSB HR1234W, GS Yuasa SWL750, EnerSys 12HX1000F-FR and Panasonic LC-P127R2P. These are not full catalogs. The new Pydantic-validated loader preserves the reference temperature and source revision; the Panasonic entry has no extracted power table and therefore cannot be used for constant-power sizing. Archived datasheets may no longer describe currently available products. Existing legacy catalog files are unverified and raise a warning when loaded.
+The engine reports assumptions and warnings, including:
 
-The preliminary energy estimate now requires an explicitly supplied manufacturer temperature factor instead of applying the unverified table. Dual-bus screening accounts for uneven load sharing and records transfer capability as unknown without evidence. Transfer timing, device ratings and protection coordination are still not verified.
+- bundled chemistry limits require manufacturer confirmation;
+- VRLA temperature screening uses a documented Panasonic LC-P/LC-X basis and can be overridden;
+- Peukert/energy sizing is an approximation, not a runtime guarantee;
+- the 1.2C/I charger result is a simplified screen, not a verified recharge time;
+- ventilation uses a preliminary IEC 62485-2 screening basis and is not a room design;
+- `N` provides no redundant survival after a module failure;
+- pulse THDi is an assumed screening value, not an IEEE 519 compliance verdict.
 
-## DC protection and recharge screening
+Detailed calculations and warnings appear in the GUI and are included in exports. See [research/engineering_notes.md](research/engineering_notes.md) for formulas, limitations, and sources.
 
-`core/protection.py` compares supplied, installation-specific DC device voltage,
-continuous current, interrupting and equipment SCCR ratings with supplied system
-values. It records minimum-fault clearing, pole/polarity suitability, and
-selectivity as unknown unless supported by evidence. A screened result is not a
-design approval; fault contributions, current/time curves, conductor thermal
-withstand, installation rules and product listings require a qualified engineer.
+## Catalogs and engineering data
 
-`core/recharge.py` computes an optimistic charge-time lower bound after
-simultaneous DC loads and charge-current limits; it reports actual time as
-unknown without matching manufacturer evidence. `core/charger.py` is an older,
-simplified estimate and must not be mistaken for vendor data. The two screening
-modules are not yet integrated into the GUI or reports.
+`ups_sizer/catalogs/` contains curated CSB, GS Yuasa, EnerSys, and Panasonic records with source references and revisions. They are **not complete manufacturer databases**. Some referenced products may be legacy or discontinued, and every record must be checked against the current datasheet before procurement. `engineering_templates.json` contains clearly labeled non-manufacturer templates.
 
-## Manufacturer UPS operating-point screening
+Use the GUI catalog controls to filter models and import a user JSON catalog. Custom records are persisted through the project file and portable/per-user data directory. Imported data does not become manufacturer-approved data merely because the application accepts it.
 
-`core/performance.py` compares continuous operating and overload conditions
-against explicitly supplied, source-identified product data. It does not
-interpolate or extrapolate and rejects unmatched steady-state load points or
-unconfirmed conditions. Harmonic compliance remains a site-level study; an
-input THDi figure is not itself an IEEE 519 compliance verdict. Data in tests
-is synthetic and does not represent a vendor product.
+## Reports and diagrams
 
-Discharge and charge plots now require supplied voltage/time points and a
-source, rather than fabricating voltage traces from autonomy. A plotted
-requirement marker does not verify that runtime is achieved. The legacy
-simulated efficiency and pulse charts remain illustrative and are not product
-ratings. Topology alone no longer yields an overload capability. Configuration
-validation requires an explicit DC window and blocks post-failure operation
-above continuous rating; it does not yet incorporate the product overload
-screen. These performance modules remain unintegrated with the GUI and reports.
+- PDF includes inputs, results, warnings, auditable equations, the SLD, and available curves.
+- Excel provides structured inputs, calculations, and catalog context.
+- BOM CSV is a screening list, not a purchasing specification.
+- SLD output is conceptual only. Static/maintenance bypass, DC protection, conductor sizing, grounding, ratings, and selectivity require engineering design.
+- `.upsproj` files store validated inputs, selected models, custom models, results, diagram, and metadata as deterministic JSON.
 
-## GUI prototype status
+## Tests
 
-A PySide6 prototype integrates the sourced, constant-power screening for exact
-available datasheet points, a conceptual diagram, PDF/Excel/CSV export, themes,
-and project save/load. It does not implement the complete requested feature
-set. Diagram is conceptual and its topology is not validated for wiring.
-The packaged Windows executable and shortcut have not been built or tested.
-`packaging/ups_sizer.spec` is an unverified Windows build specification.
+```bash
+python -m pip install -e ".[dev]"
+QT_QPA_PLATFORM=offscreen python -m pytest
+```
+
+The test suite covers battery engineering, power/redundancy, catalog validation, charts, SLD rendering, exports/projects, packaging configuration, and GUI workflows. Core coverage is configured with a 90% gate. The latest Linux verification passed **133 tests** with **94.03% calculation-module coverage**. A nonfatal Matplotlib figure-retention warning appears in the GUI export test; close figures after use to avoid unnecessary memory growth. A NumPy ABI warning may appear if a plotting/binary dependency was built against NumPy 1.x; treat that as a dependency compatibility issue and pin a supported NumPy 1.x line or rebuild the affected dependency against NumPy 2 before release.
+
+## Windows package
+
+PyInstaller is platform-specific and cannot produce a Windows executable from Linux. Build and verification must run on Windows or the Windows CI runner.
+
+```powershell
+py -m pip install -e ".[dev,packaging]"
+py -m PyInstaller --noconfirm --clean build/ups_sizer.spec
+.\packaging\create_shortcut.ps1 -Executable .\dist\UPSSizer.exe -ShortcutPath .\UPSSizer.lnk
+.\packaging\verify_windows.ps1 -Executable .\dist\UPSSizer.exe -OutputDirectory .\windows-verification
+```
+
+The one-file windowed executable writes user data to `%LOCALAPPDATA%\UPS Sizer` by default. For portable operation, place an empty `data` directory beside the executable. The verification script checks the packaged smoke test, GUI/main-window launch, and operation with a PATH that excludes Python. Shortcut and clean-VM evidence still require execution on Windows.
+
+CI workflow: `.github/workflows/windows-build.yml`. Build specifications: `packaging/ups_sizer.spec` and the legacy `build/ups_sizer.spec`.
+
+## Required professional review
+
+Before any real installation, a qualified engineer must verify manufacturer operating points, battery duty/end-of-life performance, DC voltage and current limits, fault current and interrupting/SCCR ratings, protection coordination, conductor thermal withstand, recharge profiles, ventilation, gassing, overload/transfer behavior, harmonics, grounding, environmental ratings, and applicable local codes. Refer to the actual standards and current manufacturer documentation rather than relying solely on the cited research links.
+
+See [CONFIRMATION_MANIFEST.md](CONFIRMATION_MANIFEST.md) for the implementation/verification record and outstanding Windows evidence.
