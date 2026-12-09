@@ -52,6 +52,7 @@ try {
     }
     $result = Get-Content (Join-Path $smokeOutput "smoke_result.json") -Raw | ConvertFrom-Json
     if ($result.status -ne "PASS") { throw "Packaged smoke result was not PASS" }
+    if (-not $result.help_chm_present) { throw "Packaged application did not include UPS_Sizer_Help.chm" }
     $missingArtifacts = @($result.artifacts.PSObject.Properties | Where-Object { $_.Value -le 0 })
     if ($missingArtifacts.Count -gt 0) { throw "Packaged smoke reported empty artifacts" }
 

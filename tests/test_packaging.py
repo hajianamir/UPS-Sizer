@@ -33,6 +33,9 @@ def test_packaging_specs_bundle_resvg_and_launcher_freezes_multiprocessing():
     assert "--noconfirm" in builder and "--clean" in builder
     assert "dist\\UPSSizer.exe" in builder
     assert "BUILD SUCCEEDED" in builder
+    verifier = (ROOT / "packaging" / "verify_windows.ps1").read_text(encoding="utf-8")
+    assert "help_chm_present" in verifier
+    assert "UPS_Sizer_Help.chm" in verifier
 
 
 def test_required_source_layout_exists():
