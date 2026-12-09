@@ -79,21 +79,54 @@ def run_smoke_test(output_dir: Path) -> int:
     return 0
 
 
+def run_gui_launch_test(output_path: Path) -> int:
+    """Create and show the real workspace using the native Qt platform plugin."""
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    app = QApplication.instance() or QApplication([sys.argv[0]])
+    app.setApplicationName("UPS Sizer")
+    app.setOrganizationName("UPS Sizer")
+    window = MainWindow()
+    window.show()
+    app.processEvents()
+    result = {
+        "status": "PASS" if window.isVisible() else "FAIL",
+        "main_window_created": True,
+        "visible": window.isVisible(),
+        "window_title": window.windowTitle(),
+        "platform_name": app.platformName(),
+        "python": sys.version.split()[0],
+        "pyside6": _package_version("PySide6"),
+    }
+    output_path.write_text(json.dumps(result, indent=2, sort_keys=True), encoding="utf-8")
+    window.close()
+    app.processEvents()
+    return 0 if result["status"] == "PASS" else 1
+
+
 def main() -> int:
     multiprocessing.freeze_support()
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--smoke-test", action="store_true")
+    parser.add_argument("--gui-launch-test", action="store_true")
     parser.add_argument("--output-dir", default="smoke-output")
     args, _ = parser.parse_known_args()
-    if args.smoke_test:
+    gui_hook_output = os.environ.get("UPS_SIZER_GUI_TEST_OUTPUT")
+    if args.smoke_test or args.gui_launch_test or gui_hook_output:
         output_dir = Path(args.output_dir).resolve()
         try:
-            return run_smoke_test(output_dir)
+            if args.smoke_test:
+                return run_smoke_test(output_dir)
+            output_path = Path(gui_hook_output).resolve() if gui_hook_output else output_dir / "gui_launch_result.json"
+            return run_gui_launch_test(output_path)
         except Exception:
             # Windowed PyInstaller builds have no console. Preserve the failure
             # beside the requested artifacts so CI can report the real cause.
             output_dir.mkdir(parents=True, exist_ok=True)
-            (output_dir / "smoke_error.txt").write_text(traceback.format_exc(), encoding="utf-8")
+            error_name = "smoke_error.txt" if args.smoke_test else "launch_error.txt"
+            (output_dir / error_name).write_text(traceback.format_exc(), encoding="utf-8")
+            if gui_hook_output:
+                Path(gui_hook_output).parent.mkdir(parents=True, exist_ok=True)
+                (Path(gui_hook_output).with_suffix(".error.txt")).write_text(traceback.format_exc(), encoding="utf-8")
             raise
     QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
     app = QApplication(sys.argv)

@@ -95,7 +95,11 @@ jobs:
             for (const file of [
               'packaging-output/verification-transcript.log',
               'packaging-output/smoke/smoke_error.txt',
-              'packaging-output/smoke/smoke_result.json'
+              'packaging-output/smoke/smoke_result.json',
+              'packaging-output/gui-launch/launch_error.txt',
+              'packaging-output/gui-launch/gui_launch_result.json',
+              'packaging-output/shortcut_gui_launch_result.error.txt',
+              'packaging-output/shortcut_gui_launch_result.json'
             ]) {
               if (fs.existsSync(file)) {
                 sections.push(`## ${file}\n\n\`\`\`text\n${fs.readFileSync(file, 'utf8')}\n\`\`\``);

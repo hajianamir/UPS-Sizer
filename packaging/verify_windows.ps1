@@ -7,36 +7,40 @@ $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
 $exe = (Resolve-Path $Executable).Path
 
-function Assert-MainWindow {
-    param([Parameter(Mandatory=$true)]$Process, [Parameter(Mandatory=$true)][string]$Label)
-    $deadline = (Get-Date).AddSeconds(30)
-    do {
-        Start-Sleep -Milliseconds 500
-        $Process.Refresh()
-        if ($Process.HasExited) { throw "$Label exited before creating a window" }
-        $handle = $Process.MainWindowHandle
-    } while ($handle -eq 0 -and (Get-Date) -lt $deadline)
-    if ($handle -eq 0) { throw "$Label did not create a main window within 30 seconds" }
-    return $handle
-}
-
-$env:UPS_SIZER_DATA_DIR = Join-Path $OutputDirectory "user-data"
-$env:PYTHONHOME = $null
-$env:PYTHONPATH = $null
-$originalQtPlatform = $env:QT_QPA_PLATFORM
-
 # Run the packaged executable with an empty dedicated PATH. Windows continues to
 # load system DLLs from its normal locations, but no Python command can resolve.
 $originalPath = $env:PATH
+$originalQtPlatform = $env:QT_QPA_PLATFORM
+$originalPythonHome = $env:PYTHONHOME
+$originalPythonPath = $env:PYTHONPATH
+$originalGuiHook = $env:UPS_SIZER_GUI_TEST_OUTPUT
 $isolatedPath = Join-Path $OutputDirectory "isolated-path"
 New-Item -ItemType Directory -Force -Path $isolatedPath | Out-Null
 $env:PATH = $isolatedPath
+$env:PYTHONHOME = $null
+$env:PYTHONPATH = $null
+$env:UPS_SIZER_DATA_DIR = Join-Path $OutputDirectory "user-data"
+
+function Assert-GuiLaunchResult {
+    param([Parameter(Mandatory=$true)][string]$Path, [Parameter(Mandatory=$true)][string]$Label)
+    if (-not (Test-Path $Path)) { throw "$Label did not produce $Path" }
+    $launch = Get-Content $Path -Raw | ConvertFrom-Json
+    if ($launch.status -ne "PASS" -or -not $launch.main_window_created -or -not $launch.visible) {
+        throw "$Label did not create a visible main window: $($launch | ConvertTo-Json -Compress)"
+    }
+    if ($launch.platform_name -eq "offscreen") {
+        throw "$Label used the offscreen Qt platform instead of the native Windows plugin"
+    }
+    return $launch
+}
+
 try {
     foreach ($commandName in @("python", "python3", "py")) {
         if (Get-Command $commandName -ErrorAction SilentlyContinue) {
             throw "Python command '$commandName' is still resolvable on the isolated PATH"
         }
     }
+
     Write-Host "VERIFY_STAGE smoke"
     $smokeOutput = Join-Path $OutputDirectory "smoke"
     $env:QT_QPA_PLATFORM = "offscreen"
@@ -46,21 +50,25 @@ try {
         $detail = if (Test-Path $errorPath) { Get-Content $errorPath -Raw } else { "No smoke_error.txt was produced" }
         throw "Packaged smoke test failed with exit code $($smoke.ExitCode): $detail"
     }
-    $result = Get-Content (Join-Path $OutputDirectory "smoke\smoke_result.json") -Raw | ConvertFrom-Json
+    $result = Get-Content (Join-Path $smokeOutput "smoke_result.json") -Raw | ConvertFrom-Json
     if ($result.status -ne "PASS") { throw "Packaged smoke result was not PASS" }
     $missingArtifacts = @($result.artifacts.PSObject.Properties | Where-Object { $_.Value -le 0 })
     if ($missingArtifacts.Count -gt 0) { throw "Packaged smoke reported empty artifacts" }
 
-    # Normal desktop launch uses the Windows platform plugin rather than offscreen.
     Write-Host "VERIFY_STAGE gui"
     Remove-Item Env:QT_QPA_PLATFORM -ErrorAction SilentlyContinue
-    $process = Start-Process -FilePath $exe -PassThru
-    $window = Assert-MainWindow -Process $process -Label "Packaged GUI"
-    $process.CloseMainWindow() | Out-Null
-    Start-Sleep -Seconds 2
-    if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
+    $guiOutputDirectory = Join-Path $OutputDirectory "gui-launch"
+    $guiOutput = Join-Path $guiOutputDirectory "gui_launch_result.json"
+    $gui = Start-Process -FilePath $exe -ArgumentList @("--gui-launch-test", "--output-dir", "`"$guiOutputDirectory`"") -Wait -PassThru -NoNewWindow
+    if ($gui.ExitCode -ne 0) {
+        $errorPath = Join-Path $guiOutputDirectory "launch_error.txt"
+        $detail = if (Test-Path $errorPath) { Get-Content $errorPath -Raw } else { "No launch_error.txt was produced" }
+        throw "Packaged GUI launch test failed with exit code $($gui.ExitCode): $detail"
+    }
+    $guiResult = Assert-GuiLaunchResult -Path $guiOutput -Label "Packaged GUI"
     $result | Add-Member -NotePropertyName gui_launch -NotePropertyValue "PASS"
-    $result | Add-Member -NotePropertyName gui_main_window_handle -NotePropertyValue $window
+    $result | Add-Member -NotePropertyName gui_platform -NotePropertyValue $guiResult.platform_name
+    $result | Add-Member -NotePropertyName gui_window_title -NotePropertyValue $guiResult.window_title
 
     $shortcutResult = "NOT_REQUESTED"
     if ($ShortcutPath) {
@@ -76,14 +84,31 @@ try {
         if ($actualWorkingDirectory -ne $expectedWorkingDirectory) {
             throw "Shortcut working directory does not match the portable application folder"
         }
-        $shortcutProcess = Start-Process -FilePath $shortcutFile -PassThru
-        $shortcutWindow = Assert-MainWindow -Process $shortcutProcess -Label "Shortcut GUI"
-        $shortcutProcess.CloseMainWindow() | Out-Null
-        Start-Sleep -Seconds 2
-        if (-not $shortcutProcess.HasExited) { Stop-Process -Id $shortcutProcess.Id -Force }
+
+        # Launch through the .lnk exactly as a user would. The hidden hook makes
+        # the packaged app create/show its real window, write evidence, and exit.
+        $shortcutOutput = Join-Path $OutputDirectory "shortcut_gui_launch_result.json"
+        $env:UPS_SIZER_GUI_TEST_OUTPUT = $shortcutOutput
+        $shortcutProcess = Start-Process -FilePath $shortcutFile -Wait -PassThru -NoNewWindow
+        Remove-Item Env:UPS_SIZER_GUI_TEST_OUTPUT -ErrorAction SilentlyContinue
+        if ($shortcutProcess.ExitCode -ne 0) {
+            $errorPath = [System.IO.Path]::ChangeExtension($shortcutOutput, ".error.txt")
+            $detail = if (Test-Path $errorPath) { Get-Content $errorPath -Raw } else { "No shortcut launch error was produced" }
+            throw "Shortcut GUI launch test failed with exit code $($shortcutProcess.ExitCode): $detail"
+        }
+        $shortcutLaunch = Assert-GuiLaunchResult -Path $shortcutOutput -Label "Shortcut GUI"
+
+        # Also exercise the ordinary no-argument shortcut path and confirm that it
+        # remains running rather than exiting during startup.
+        $normalShortcut = Start-Process -FilePath $shortcutFile -PassThru
+        Start-Sleep -Seconds 5
+        if ($normalShortcut.HasExited) { throw "Ordinary shortcut launch exited during startup" }
+        Stop-Process -Id $normalShortcut.Id -Force
+        $normalShortcut.WaitForExit()
         $shortcutResult = "PASS"
         $result | Add-Member -NotePropertyName shortcut_target -NotePropertyValue $shortcut.TargetPath
-        $result | Add-Member -NotePropertyName shortcut_main_window_handle -NotePropertyValue $shortcutWindow
+        $result | Add-Member -NotePropertyName shortcut_platform -NotePropertyValue $shortcutLaunch.platform_name
+        $result | Add-Member -NotePropertyName shortcut_normal_launch -NotePropertyValue "PASS"
     }
     $result | Add-Member -NotePropertyName path_isolated_from_python -NotePropertyValue $true
     $result | Add-Member -NotePropertyName python_environment_cleared -NotePropertyValue $true
@@ -94,4 +119,7 @@ try {
 finally {
     $env:PATH = $originalPath
     if ($null -ne $originalQtPlatform) { $env:QT_QPA_PLATFORM = $originalQtPlatform } else { Remove-Item Env:QT_QPA_PLATFORM -ErrorAction SilentlyContinue }
+    if ($null -ne $originalPythonHome) { $env:PYTHONHOME = $originalPythonHome } else { Remove-Item Env:PYTHONHOME -ErrorAction SilentlyContinue }
+    if ($null -ne $originalPythonPath) { $env:PYTHONPATH = $originalPythonPath } else { Remove-Item Env:PYTHONPATH -ErrorAction SilentlyContinue }
+    if ($null -ne $originalGuiHook) { $env:UPS_SIZER_GUI_TEST_OUTPUT = $originalGuiHook } else { Remove-Item Env:UPS_SIZER_GUI_TEST_OUTPUT -ErrorAction SilentlyContinue }
 }
