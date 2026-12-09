@@ -46,9 +46,9 @@ The local sandbox uses temporary Qt runtime shims and reports a nonfatal NumPy 1
 
 ## Verified on GitHub Actions Windows runners
 
-- Successful workflow run: https://github.com/hajianamir/UPS-Sizer/actions/runs/48370832287
-- Run commit: `b5beff3b07eb980e06135e68053b066445b55471`
-- Completed: 2026-12-09 18:17 UTC
+- Successful workflow run: https://github.com/hajianamir/UPS-Sizer/actions/runs/48380484305
+- Run commit: `5e8ea4338e2ccb70e536a0ff9f5efaad692ac67d`
+- Completed: 2026-12-09 19:04 UTC
 
 | Job | Result | Evidence |
 |---|---|---|
@@ -58,9 +58,9 @@ The local sandbox uses temporary Qt runtime shims and reports a nonfatal NumPy 1
 
 Published artifacts:
 
-- `UPSSizer-Windows-x64` — 86,728,123 bytes; executable, `.lnk`, documentation, verification scripts, and build verification evidence;
-- `UPSSizer-clean-Windows-verification` — 577,682 bytes; clean-VM verification evidence;
-- `test-and-smoke-results` — 604,965 bytes; Linux coverage and source smoke output.
+- `UPSSizer-Windows-x64` — 86,732,473 bytes; executable, `.lnk`, documentation, build/verification scripts, and build verification evidence;
+- `UPSSizer-clean-Windows-verification` — 577,686 bytes; clean-VM verification evidence;
+- `test-and-smoke-results` — 604,964 bytes; Linux coverage and source smoke output.
 
 The packaged Windows smoke test produced `smoke_result.json` with `"status": "PASS"`. The native GUI launch test reported `platform_name: "windows"`, `main_window_created: true`, and `visible: true`. Verification recorded Python environment clearing, PATH isolation, shortcut target/icon/working-directory checks, and normal target startup.
 
