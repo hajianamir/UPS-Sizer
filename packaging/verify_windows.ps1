@@ -25,10 +25,12 @@ $env:PYTHONHOME = $null
 $env:PYTHONPATH = $null
 $originalQtPlatform = $env:QT_QPA_PLATFORM
 
-# Run the packaged executable with a PATH that contains Windows system tools only.
-# This demonstrates that the executable does not resolve a Python installation.
+# Run the packaged executable with an empty dedicated PATH. Windows continues to
+# load system DLLs from its normal locations, but no Python command can resolve.
 $originalPath = $env:PATH
-$env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
+$isolatedPath = Join-Path $OutputDirectory "isolated-path"
+New-Item -ItemType Directory -Force -Path $isolatedPath | Out-Null
+$env:PATH = $isolatedPath
 try {
     foreach ($commandName in @("python", "python3", "py")) {
         if (Get-Command $commandName -ErrorAction SilentlyContinue) {
