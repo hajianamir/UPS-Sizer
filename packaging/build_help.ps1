@@ -22,12 +22,17 @@ if (-not $CompilerPath) {
 }
 if (-not $CompilerPath) { throw "No CHM compiler found. Install HTML Help Workshop (hhc.exe) or Free Pascal (chmcmd), or pass -CompilerPath." }
 
-Write-Host "Compiling HTML Help with $CompilerPath"
-& $CompilerPath $project
-if ($LASTEXITCODE -ne 0) { throw "CHM compiler failed with exit code $LASTEXITCODE" }
-
 $compiled = Join-Path $HelpSource "UPS_Sizer_Help.chm"
-if (-not (Test-Path $compiled)) { throw "Compiler did not create $compiled" }
+if (Test-Path $compiled) { Remove-Item $compiled -Force }
+Write-Host "Compiling HTML Help with $CompilerPath"
+$compilerOutput = & $CompilerPath $project 2>&1
+$compilerExit = $LASTEXITCODE
+$compilerOutput | ForEach-Object { Write-Host $_ }
+$compilerOutput | Set-Content (Join-Path $HelpSource "chm-build.log") -Encoding UTF8
+if ($compilerExit -ne 0) {
+    Write-Warning "CHM compiler returned exit code $compilerExit; validating whether a fresh CHM was produced."
+}
+if (-not (Test-Path $compiled)) { throw "Compiler did not create $compiled (exit code $compilerExit)" }
 $fullOutput = [System.IO.Path]::GetFullPath($OutputPath)
 New-Item -ItemType Directory -Force -Path (Split-Path $fullOutput) | Out-Null
 Copy-Item $compiled $fullOutput -Force

@@ -23,6 +23,11 @@ jobs:
         run: |
           choco install html-help-workshop --yes --no-progress
           if ($LASTEXITCODE -ne 0) { throw "HTML Help Workshop installation failed" }
+      - name: Locate CHM compiler
+        shell: pwsh
+        run: |
+          Get-Command hhc.exe, chmcmd -ErrorAction SilentlyContinue | Format-List Name,Source
+          Get-ChildItem "${env:ProgramFiles(x86)}\HTML Help Workshop" -ErrorAction SilentlyContinue | Select-Object FullName
       - name: Compile CHM
         shell: pwsh
         run: .\packaging\build_help.ps1
@@ -36,6 +41,12 @@ jobs:
           $signature = [System.Text.Encoding]::ASCII.GetString($bytes, 0, 4)
           if ($signature -ne "ITSF") { throw "Invalid CHM/ITSF signature: $signature" }
           Write-Host "Validated $path ($($bytes.Length) bytes)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: UPS-Sizer-CHM-build-log
+          path: ups_sizer/help/chm-build.log
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: UPS-Sizer-CHM-help
