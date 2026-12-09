@@ -24,7 +24,7 @@ This manifest records what has been implemented and verified, what remains envir
 | Curves | Seven modeled plots: discharge, charge, efficiency, runtime, Peukert, THDi, redundancy | `diagrams/curves.py`, performance-curve tests |
 | Exports/projects | PDF with embedded SLD/curves, Excel, BOM CSV, deterministic `.upsproj` round-trip, nested JSON serialization | `report/pdf_builder.py`, `core/project.py`, report/project tests |
 | Paths/portability | Bundled resource lookup and per-user/portable data-directory handling | `core/paths.py` |
-| Packaging | Windows one-file windowed PyInstaller specs, icon/data, shortcut script, Windows verification script, CI workflow | `build/ups_sizer.spec`, `packaging/ups_sizer.spec`, `.github/workflows/windows-build.yml` |
+| Packaging | Windows one-file windowed PyInstaller specs, one-command build script, icon/data, shortcut script, Windows verification script, CI workflow | `build/ups_sizer.spec`, `packaging/build_windows.ps1`, `packaging/ups_sizer.spec`, `.github/workflows/windows-build.yml` |
 | Smoke test | Real GUI/engine/diagram/export/project path with machine-readable result | `ups_sizer/__main__.py --smoke-test` |
 
 ## Verified on Linux

@@ -80,6 +80,10 @@ The test suite covers battery engineering, power/redundancy, catalog validation,
 
 ## Windows package
 
+**`pip install` does not create `UPSSizer.exe`.** It only installs the Python package and command-line entry points. The executable is created in a separate PyInstaller build step and is written to `dist\UPSSizer.exe`.
+
+The `Scripts ... is not on PATH` warnings are harmless. The build commands below use `py -m pip` and `py -m PyInstaller`, so they do not depend on that directory being on `PATH`.
+
 PyInstaller is platform-specific and cannot produce a Windows executable from Linux. The repository's GitHub Actions workflow builds and verifies the executable on Windows.
 
 Successful CI run: https://github.com/hajianamir/UPS-Sizer/actions/runs/48370832287
@@ -100,11 +104,50 @@ The headless runner cannot reliably activate a `.lnk` through interactive ShellE
 
 The one-file windowed executable writes user data to `%LOCALAPPDATA%\UPS Sizer` by default. For portable operation, place an empty `data` directory beside the executable. The verification script checks the packaged smoke test, native GUI/main-window readiness, shortcut properties/target startup, and operation with a PATH that excludes Python.
 
-To reproduce locally on Windows:
+### Easiest local build
+
+From the repository root in PowerShell:
 
 ```powershell
-py -m pip install -e ".[dev,packaging]"
+.\packaging\build_windows.ps1
+```
+
+This installs the package plus test/packaging dependencies, runs PyInstaller, and prints the full path to `dist\UPSSizer.exe`. To also create and verify the shortcut:
+
+```powershell
+.\packaging\build_windows.ps1 -CreateShortcut -Verify
+```
+
+If dependencies are already installed, skip the install step:
+
+```powershell
+.\packaging\build_windows.ps1 -SkipInstall
+```
+
+If PowerShell blocks script execution, either use the manual commands below or run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\packaging\build_windows.ps1
+```
+
+### Manual build
+
+The equivalent commands are:
+
+```powershell
+py -m pip install --no-warn-script-location -e ".[dev,packaging]"
 py -m PyInstaller --noconfirm --clean build/ups_sizer.spec
+```
+
+After a successful build, run:
+
+```powershell
+.\dist\UPSSizer.exe
+```
+
+Optional shortcut and verification:
+
+```powershell
 .\packaging\create_shortcut.ps1 -Executable .\dist\UPSSizer.exe -ShortcutPath .\UPSSizer.lnk
 .\packaging\verify_windows.ps1 -Executable .\dist\UPSSizer.exe -ShortcutPath .\UPSSizer.lnk -OutputDirectory .\windows-verification
 ```

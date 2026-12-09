@@ -59,7 +59,8 @@ jobs:
           MPLBACKEND: QtAgg
         run: python -m pytest --cov=ups_sizer.core --cov-report=term-missing --cov-fail-under=90
       - name: Build one-file windowed executable
-        run: python -m PyInstaller --noconfirm --clean build/ups_sizer.spec
+        shell: pwsh
+        run: ./packaging/build_windows.ps1 -SkipInstall
       - name: Assemble portable folder
         shell: pwsh
         run: |
@@ -67,6 +68,7 @@ jobs:
           Copy-Item dist/UPSSizer.exe packaging-output/UPSSizer/UPSSizer.exe
           Copy-Item README.md packaging-output/UPSSizer/README.md
           Copy-Item CONFIRMATION_MANIFEST.md packaging-output/UPSSizer/CONFIRMATION_MANIFEST.md
+          Copy-Item packaging/build_windows.ps1 packaging-output/UPSSizer/build_windows.ps1
           Copy-Item packaging/create_shortcut.ps1 packaging-output/UPSSizer/create_shortcut.ps1
           Copy-Item packaging/verify_windows.ps1 packaging-output/UPSSizer/verify_windows.ps1
           Get-ChildItem packaging-output/UPSSizer | Format-Table Name,Length
