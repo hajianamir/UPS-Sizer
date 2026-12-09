@@ -119,7 +119,9 @@ SLDs are conceptual single-line drawings. They do not establish wiring, conducto
 
 Reports include inputs, results, warnings, auditable calculations, the SLD, and available curves. Excel/BOM exports are screening artifacts, not purchase specifications. `.upsproj` uses deterministic JSON and stores validated inputs, models, custom data, results, diagram, and metadata.
 
-PyInstaller cannot cross-compile Windows binaries from Linux. Windows executable, shortcut, and clean-VM behavior must be verified on Windows or the Windows CI runner. See `packaging/ups_sizer.spec`, `packaging/create_shortcut.ps1`, and `packaging/verify_windows.ps1`.
+PyInstaller cannot cross-compile Windows binaries from Linux. The GitHub Actions Windows jobs build the executable and verify packaged smoke behavior, native GUI readiness, shortcut properties/target startup, and a fresh `windows-2022` artifact-only run with Python isolated from `PATH`. Successful run: https://github.com/hajianamir/UPS-Sizer/actions/runs/48370832287. See `packaging/ups_sizer.spec`, `packaging/create_shortcut.ps1`, and `packaging/verify_windows.ps1`.
+
+The headless runner cannot reliably activate a `.lnk` through interactive ShellExecute. Shortcut verification therefore validates the serialized target, working directory, icon, and arguments, then launches that exact target to confirm normal startup. Native GUI readiness is verified separately with `--gui-launch-test`.
 
 ## 10. Verification status
 
@@ -131,12 +133,11 @@ Latest local Linux verification:
 - packaged smoke path completed and wrote PDF, Excel, BOM, SVG/PNG, seven curves, project file, and `smoke_result.json`;
 - a local NumPy ABI warning was traced to dependency compatibility and remains a release follow-up (pin NumPy <2 or rebuild the affected binary dependency);
 - a nonfatal Matplotlib figure-retention warning remains a GUI export-test cleanup follow-up;
+- GitHub Actions run 48370832287 passed Linux tests, Windows tests/build, packaged smoke/native GUI/shortcut-target checks, and the fresh Windows clean-VM job;
 - the source application remains subject to the engineering limitations above.
 
-Not yet performed on this Linux host:
+Not yet performed:
 
-- Windows executable build;
-- shortcut creation/launch;
-- clean Windows VM behavior;
+- interactive desktop double-click testing of the `.lnk` on a physical Windows desktop (headless CI validates shortcut properties and target startup);
 - independent verification of complete manufacturer catalogs;
 - independent engineering/code review.

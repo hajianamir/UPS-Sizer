@@ -44,12 +44,33 @@ This manifest records what has been implemented and verified, what remains envir
 
 The local sandbox uses temporary Qt runtime shims and reports a nonfatal NumPy 1.x/2.x ABI warning from an installed binary dependency. The warning is treated as a dependency compatibility issue, not ignored: pin a compatible plotting/binary dependency set (for example, a supported NumPy 1.x line) or rebuild against NumPy 2 before release. A nonfatal Matplotlib figure-retention warning also appears during GUI export tests; closing figures after use is a follow-up. CI installs normal system Qt libraries and should verify these warnings are absent. This local workaround is not part of the application distribution.
 
+## Verified on GitHub Actions Windows runners
+
+- Successful workflow run: https://github.com/hajianamir/UPS-Sizer/actions/runs/48370832287
+- Run commit: `b5beff3b07eb980e06135e68053b066445b55471`
+- Completed: 2026-12-09 18:17 UTC
+
+| Job | Result | Evidence |
+|---|---|---|
+| `test` | **PASS** | Linux full suite, ≥90% core coverage gate, and source smoke test |
+| `windows-build` | **PASS** | Windows full suite, one-file windowed `UPSSizer.exe`, packaged smoke test, native Windows GUI readiness, shortcut creation/property/target verification |
+| `windows-clean-vm` | **PASS** | Fresh `windows-2022` runner; artifact-only download; no checkout or Python setup; empty dedicated `PATH`; repeated packaged smoke, native GUI, and shortcut-target checks |
+
+Published artifacts:
+
+- `UPSSizer-Windows-x64` — 86,728,123 bytes; executable, `.lnk`, documentation, verification scripts, and build verification evidence;
+- `UPSSizer-clean-Windows-verification` — 577,682 bytes; clean-VM verification evidence;
+- `test-and-smoke-results` — 604,965 bytes; Linux coverage and source smoke output.
+
+The packaged Windows smoke test produced `smoke_result.json` with `"status": "PASS"`. The native GUI launch test reported `platform_name: "windows"`, `main_window_created: true`, and `visible: true`. Verification recorded Python environment clearing, PATH isolation, shortcut target/icon/working-directory checks, and normal target startup.
+
+**Shortcut scope:** the headless runner cannot reliably activate a `.lnk` through interactive ShellExecute. CI validates the serialized shortcut target, working directory, icon, and arguments, then launches that exact target to confirm normal startup. Native GUI readiness is verified separately with `--gui-launch-test`. Interactive physical-desktop double-click testing remains recommended.
+
 ## Not verified / still required
 
 The following are **not confirmed** by this manifest:
 
-- Windows `.exe` build, Windows shortcut creation, shortcut launch, or clean Windows VM behavior;
-- execution of `.github/workflows/windows-build.yml` on GitHub Actions;
+- interactive physical-desktop double-click behavior of the `.lnk` (headless CI validates shortcut properties and target startup);
 - independent completeness or current availability of manufacturer catalogs;
 - any installed-system runtime guarantee;
 - DC fault/interrupting/SCCR adequacy, protection coordination, conductor sizing, grounding, or code compliance;
@@ -59,22 +80,23 @@ The following are **not confirmed** by this manifest:
 - verified recharge time for a selected charger/battery pairing;
 - professional engineering review or certification.
 
-PyInstaller is platform-specific. A Linux host cannot produce the Windows executable, so Windows build and clean-machine evidence must be generated on Windows/CI.
+PyInstaller is platform-specific. The Windows executable and clean-runner evidence above were generated on Windows/CI, not by cross-compiling on Linux.
 
-## Required Windows evidence
+## Reproduce Windows evidence locally
 
 Run on Windows after installing `.[dev,packaging]`:
 
 ```powershell
 py -m PyInstaller --noconfirm --clean build/ups_sizer.spec
 .\packaging\create_shortcut.ps1 -Executable .\dist\UPSSizer.exe -ShortcutPath .\UPSSizer.lnk
-.\packaging\verify_windows.ps1 -Executable .\dist\UPSSizer.exe -OutputDirectory .\windows-verification
+.\packaging\verify_windows.ps1 -Executable .\dist\UPSSizer.exe -ShortcutPath .\UPSSizer.lnk -OutputDirectory .\windows-verification
 ```
 
 Retain:
 
 - `windows-verification/smoke/smoke_result.json`;
 - `windows-verification/smoke/windows_verification.json`;
+- `windows-verification/gui-launch/gui_launch_result.json`;
 - the created `.lnk` and executable;
 - CI logs/artifact names from `.github/workflows/windows-build.yml`;
 - clean-VM test notes, including absence of Python, launch result, and export/save behavior.
@@ -94,7 +116,7 @@ A qualified engineer must confirm, for the exact site and products:
 
 ## Acceptance statement
 
-The source code and Linux test evidence support this statement:
+The source code, Linux test evidence, and successful Windows CI run support this statement:
 
 > The application implements a documented preliminary UPS/battery screening workflow with auditable calculations, assumptions, warnings, catalog provenance, diagrams, exports, project persistence, GUI tests, and a smoke-test path.
 

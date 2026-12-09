@@ -35,7 +35,7 @@ First launch shows a disclaimer. To run the same GUI, engine, diagram, report, a
 python -m ups_sizer --smoke-test --output-dir smoke-output
 ```
 
-A successful run writes `smoke_result.json` with `"status": "PASS"`, the selected battery configuration, runtime estimates, environment versions, and artifact sizes. It does not test Windows installation, shortcut creation, or clean-machine behavior.
+A successful run writes `smoke_result.json` with `"status": "PASS"`, the selected battery configuration, runtime estimates, environment versions, and artifact sizes. The source command alone does not test Windows installation, shortcut creation, or clean-machine behavior; the GitHub Actions workflow performs those checks on Windows runners.
 
 ## Calculation model
 
@@ -80,16 +80,34 @@ The test suite covers battery engineering, power/redundancy, catalog validation,
 
 ## Windows package
 
-PyInstaller is platform-specific and cannot produce a Windows executable from Linux. Build and verification must run on Windows or the Windows CI runner.
+PyInstaller is platform-specific and cannot produce a Windows executable from Linux. The repository's GitHub Actions workflow builds and verifies the executable on Windows.
+
+Successful CI run: https://github.com/hajianamir/UPS-Sizer/actions/runs/48370832287
+
+That run completed all three jobs successfully:
+
+- `test`: Linux tests, coverage, and source smoke test;
+- `windows-build`: Windows tests, one-file windowed build, packaged smoke test, native Windows GUI readiness, and shortcut verification;
+- `windows-clean-vm`: fresh `windows-2022` runner, artifact-only download, no checkout or Python setup, empty dedicated `PATH`, and repeated packaged/GUI/shortcut-target verification.
+
+Published artifacts:
+
+- `UPSSizer-Windows-x64` — executable, shortcut, documentation, verification scripts, and build verification evidence;
+- `UPSSizer-clean-Windows-verification` — clean-VM verification evidence;
+- `test-and-smoke-results` — Linux coverage and source smoke output.
+
+The headless runner cannot reliably activate a `.lnk` through interactive ShellExecute. CI therefore validates the shortcut's serialized target, working directory, icon, and arguments, then launches that exact target to confirm normal startup. Native GUI readiness is verified separately through the application's `--gui-launch-test` mode.
+
+The one-file windowed executable writes user data to `%LOCALAPPDATA%\UPS Sizer` by default. For portable operation, place an empty `data` directory beside the executable. The verification script checks the packaged smoke test, native GUI/main-window readiness, shortcut properties/target startup, and operation with a PATH that excludes Python.
+
+To reproduce locally on Windows:
 
 ```powershell
 py -m pip install -e ".[dev,packaging]"
 py -m PyInstaller --noconfirm --clean build/ups_sizer.spec
 .\packaging\create_shortcut.ps1 -Executable .\dist\UPSSizer.exe -ShortcutPath .\UPSSizer.lnk
-.\packaging\verify_windows.ps1 -Executable .\dist\UPSSizer.exe -OutputDirectory .\windows-verification
+.\packaging\verify_windows.ps1 -Executable .\dist\UPSSizer.exe -ShortcutPath .\UPSSizer.lnk -OutputDirectory .\windows-verification
 ```
-
-The one-file windowed executable writes user data to `%LOCALAPPDATA%\UPS Sizer` by default. For portable operation, place an empty `data` directory beside the executable. The verification script checks the packaged smoke test, GUI/main-window launch, and operation with a PATH that excludes Python. Shortcut and clean-VM evidence still require execution on Windows.
 
 CI workflow: `.github/workflows/windows-build.yml`. Build specifications: `packaging/ups_sizer.spec` and the legacy `build/ups_sizer.spec`.
 
@@ -97,4 +115,4 @@ CI workflow: `.github/workflows/windows-build.yml`. Build specifications: `packa
 
 Before any real installation, a qualified engineer must verify manufacturer operating points, battery duty/end-of-life performance, DC voltage and current limits, fault current and interrupting/SCCR ratings, protection coordination, conductor thermal withstand, recharge profiles, ventilation, gassing, overload/transfer behavior, harmonics, grounding, environmental ratings, and applicable local codes. Refer to the actual standards and current manufacturer documentation rather than relying solely on the cited research links.
 
-See [CONFIRMATION_MANIFEST.md](CONFIRMATION_MANIFEST.md) for the implementation/verification record and outstanding Windows evidence.
+See [CONFIRMATION_MANIFEST.md](CONFIRMATION_MANIFEST.md) for the implementation and verification record.
