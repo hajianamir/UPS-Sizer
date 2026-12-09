@@ -1,13 +1,18 @@
-"""IEEE 485-2020 / IEC 62040 constants, DOD limits, temperature tables."""
+"""Reference constants and transparent screening assumptions.
+
+The application is an engineering screening aid, not a substitute for the full
+standards, manufacturer sizing software, installation rules or a qualified
+engineer.  IEEE 485 applies to vented lead-acid stationary batteries.  Its
+published temperature table is NOT a universal VRLA table; VRLA values below
+are a clearly identified Panasonic screening basis and can be overridden.
+"""
 from __future__ import annotations
 
-# Aging factor (end-of-life capacity) per IEEE 485
-AGING_FACTOR = 1.25
+import math
 
-# Design margin default
+AGING_FACTOR = 1.25
 DEFAULT_DESIGN_MARGIN = 1.10
 
-# DOD limits by chemistry
 DOD_LIMITS = {
     "VRLA/AGM": 0.80,
     "GEL": 0.80,
@@ -16,84 +21,127 @@ DOD_LIMITS = {
     "Flooded Lead-Acid": 0.75,
 }
 
-# UNVERIFIED placeholder temperature correction factors — not a standards table
-# Key: ambient temp C -> factor to multiply required capacity
-IEEE485_TEMP_TABLE = {
-    0: 1.40,
-    5: 1.30,
-    10: 1.22,
-    15: 1.14,
-    20: 1.07,
-    25: 1.00,
-    30: 0.96,
-    35: 0.93,
-    40: 0.90,
+# IEEE 485-2020 Table 1 as transcribed in UFC 3-520-01, Table E-1.
+# Basis: vented lead-acid cells, nominal 1.215 specific gravity.  Values above
+# 25 C are retained for reference but sizing takes no capacity credit.
+IEEE485_VENTED_TEMP_TABLE = {
+    -3.9: 1.520, -1.1: 1.430, 1.7: 1.350, 4.4: 1.300, 7.2: 1.250,
+    10.0: 1.190, 12.8: 1.150, 15.6: 1.110, 18.3: 1.080, 18.9: 1.072,
+    19.4: 1.064, 20.0: 1.056, 20.6: 1.048, 21.1: 1.040, 21.7: 1.034,
+    22.2: 1.029, 22.8: 1.023, 23.4: 1.017, 23.9: 1.011, 24.5: 1.006,
+    25.0: 1.000, 25.6: 0.994, 26.1: 0.987, 26.7: 0.980, 27.2: 0.976,
+    27.8: 0.972, 28.3: 0.968, 28.9: 0.964, 29.4: 0.960, 30.0: 0.956,
+    30.6: 0.952, 31.1: 0.948, 31.6: 0.944, 32.2: 0.940, 35.0: 0.930,
+    37.8: 0.910, 40.6: 0.890, 43.3: 0.880, 46.1: 0.870, 48.9: 0.860,
+    51.7: 0.850,
 }
 
-def temp_correction_factor(temp_c: float) -> float:
-    """Interpolate unverified placeholder factors; not for engineering use."""
-    keys = sorted(IEEE485_TEMP_TABLE.keys())
-    if temp_c <= keys[0]:
-        return IEEE485_TEMP_TABLE[keys[0]]
-    if temp_c >= keys[-1]:
-        return IEEE485_TEMP_TABLE[keys[-1]]
-    for i in range(len(keys) - 1):
-        lo, hi = keys[i], keys[i + 1]
-        if lo <= temp_c <= hi:
-            f_lo, f_hi = IEEE485_TEMP_TABLE[lo], IEEE485_TEMP_TABLE[hi]
-            frac = (temp_c - lo) / (hi - lo)
-            return f_lo + frac * (f_hi - f_lo)
-    return 1.0
+# Panasonic LC-P / LC-X datasheets publish remaining 20 h capacity at -15 C
+# (65%), 0 C (85%), 25 C (100%) and 40 C (102%).  This is a screening basis,
+# not a generic VRLA standard table.  No credit is taken above 25 C.
+VRLA_SCREENING_TEMP_TABLE = {-15.0: 1.538, 0.0: 1.176, 25.0: 1.000, 40.0: 1.000}
 
-# Float / equalize voltages per cell (V)
+# Backwards-compatible name used by older callers.
+IEEE485_TEMP_TABLE = IEEE485_VENTED_TEMP_TABLE
+
+
+def _interpolate(table: dict[float, float], temp_c: float) -> float:
+    keys = sorted(table)
+    if temp_c < keys[0] or temp_c > keys[-1]:
+        raise ValueError(f"Temperature {temp_c:g} C is outside the reference table ({keys[0]:g} to {keys[-1]:g} C); supply a manufacturer factor")
+    for lo, hi in zip(keys, keys[1:]):
+        if lo <= temp_c <= hi:
+            if hi == lo:
+                return table[lo]
+            fraction = (temp_c - lo) / (hi - lo)
+            return table[lo] + fraction * (table[hi] - table[lo])
+    return table[keys[-1]]
+
+
+def temp_correction_factor(temp_c: float, chemistry: str = "Flooded Lead-Acid") -> float:
+    """Return a conservative capacity multiplier for the selected chemistry.
+
+    Flooded lead-acid uses IEEE 485 Table 1.  VRLA/GEL use the documented
+    Panasonic screening basis.  Lithium and Ni-Cd have no generic factor here;
+    1.0 is returned and the caller must show a manufacturer-factor warning.
+    No capacity credit is taken above 25 C.
+    """
+    if isinstance(temp_c, bool) or not isinstance(temp_c, (int, float)) or not math.isfinite(temp_c):
+        raise ValueError("Temperature must be finite")
+    if chemistry in ("VRLA/AGM", "GEL"):
+        value = _interpolate(VRLA_SCREENING_TEMP_TABLE, temp_c)
+        basis = "Panasonic LC-P/LC-X remaining-capacity screening basis; verify chosen manufacturer"
+    elif chemistry == "Flooded Lead-Acid":
+        value = _interpolate(IEEE485_VENTED_TEMP_TABLE, temp_c)
+        basis = "IEEE 485-2020 Table 1, vented lead-acid 1.215 SG"
+    elif chemistry in DOD_LIMITS:
+        value = 1.0
+        basis = "No generic temperature table; manufacturer correction required"
+    else:
+        raise ValueError(f"Unknown chemistry: {chemistry}")
+    return max(1.0, value) if value != 1.0 else value
+
+
+def temperature_assessment(temp_c: float, chemistry: str, override: float | None = None) -> dict:
+    if override is not None:
+        if isinstance(override, bool) or not isinstance(override, (int, float)) or not math.isfinite(override) or override <= 0:
+            raise ValueError("Temperature factor override must be finite and positive")
+        return {"factor": float(override), "basis": "User-supplied manufacturer factor", "override": True,
+                "warning": "User factor applicability must be verified against the selected battery datasheet."}
+    factor = temp_correction_factor(temp_c, chemistry)
+    if chemistry in ("Li-ion (LiFePO4)", "Ni-Cd"):
+        warning = "No generic temperature correction is bundled for this chemistry; obtain manufacturer low-temperature discharge and BMS data."
+        basis = "Unity placeholder — manufacturer data required"
+    elif chemistry in ("VRLA/AGM", "GEL"):
+        warning = "VRLA screening factor uses Panasonic LC-P/LC-X data; verify the selected manufacturer's temperature curve."
+        basis = "Panasonic LC-P/LC-X screening basis"
+    else:
+        warning = "IEEE 485 Table 1 applies to vented lead-acid 1.215 SG; confirm electrolyte temperature and specific gravity."
+        basis = "IEEE 485-2020 Table 1"
+    return {"factor": factor, "basis": basis, "override": False, "warning": warning}
+
+
 FLOAT_VOLTAGE_PER_CELL = {
-    "VRLA/AGM": 2.27,
-    "GEL": 2.25,
-    "Li-ion (LiFePO4)": 3.30,  # per cell nominal ~3.2, float equiv
-    "Ni-Cd": 1.40,
-    "Flooded Lead-Acid": 2.25,
+    "VRLA/AGM": 2.27, "GEL": 2.25, "Li-ion (LiFePO4)": 3.30,
+    "Ni-Cd": 1.40, "Flooded Lead-Acid": 2.25,
 }
 EQUALIZE_VOLTAGE_PER_CELL = {
-    "VRLA/AGM": 2.35,
-    "GEL": 2.35,
-    "Li-ion (LiFePO4)": 3.60,
-    "Ni-Cd": 1.55,
-    "Flooded Lead-Acid": 2.40,
+    "VRLA/AGM": 2.35, "GEL": 2.35, "Li-ion (LiFePO4)": 3.60,
+    "Ni-Cd": 1.55, "Flooded Lead-Acid": 2.40,
 }
-
-# Inverter DC window defaults (V)
+END_VOLTAGE_PER_CELL = {
+    "VRLA/AGM": 1.67, "GEL": 1.70, "Li-ion (LiFePO4)": 2.50,
+    "Ni-Cd": 1.00, "Flooded Lead-Acid": 1.75,
+}
 DEFAULT_DC_WINDOW = (180.0, 480.0)
 
-# Pulse rectifier THDi / PF (typical)
 PULSE_CHARACTERISTICS = {
-    6: {"thdi_pct": 30.0, "pf": 0.95, "label": "6-pulse"},
-    12: {"thdi_pct": 10.0, "pf": 0.97, "label": "12-pulse"},
-    18: {"thdi_pct": 5.0, "pf": 0.99, "label": "18-pulse"},
+    6: {"thdi_pct": 35.0, "thdi_min_pct": 30.0, "thdi_max_pct": 40.0, "pf": 0.80, "label": "6-pulse"},
+    12: {"thdi_pct": 12.0, "thdi_min_pct": 8.0, "thdi_max_pct": 14.0, "pf": 0.90, "label": "12-pulse"},
+    18: {"thdi_pct": 4.5, "thdi_min_pct": 2.5, "thdi_max_pct": 5.5, "pf": 0.95, "label": "18-pulse"},
 }
 
-# Efficiency models: (topology, industrial) -> (base_eff, curve params)
-# Efficiency vs load fraction: eff = base - k*(load-0.4)^2 approx
+
 def efficiency_at_load(load_frac: float, transformer_based: bool, industrial: bool) -> float:
-    """Return UPS efficiency (0-1) at given load fraction 0..1.2."""
-    if transformer_based:
-        base = 0.90 if industrial else 0.91
-    else:
-        base = 0.95 if not industrial else 0.93
-    # Sweet spot 30-50%
-    penalty = 0.06 * ((load_frac - 0.40) ** 2) * 4  # parabolic
+    """Illustrative efficiency model; never a product rating."""
+    if isinstance(load_frac, bool) or not isinstance(load_frac, (int, float)) or not math.isfinite(load_frac) or load_frac < 0:
+        raise ValueError("Load fraction must be finite and nonnegative")
+    base = (0.90 if industrial else 0.91) if transformer_based else (0.93 if industrial else 0.95)
+    penalty = 0.24 * ((load_frac - 0.40) ** 2)
     eff = base - penalty
-    # Low load penalty
     if load_frac < 0.2:
         eff -= (0.2 - load_frac) * 0.15
     return max(0.70, min(0.97, eff))
 
-def dc_bus_voltage(ac_line_voltage: float, phases: int) -> float:
-    """Estimate DC bus voltage from AC line voltage."""
-    if phases == 3:
-        return ac_line_voltage * 1.35  # 400V -> 540V
-    else:
-        return ac_line_voltage * 1.41  # 230V -> ~325V
 
-def recommended_string_voltage(dc_bus: float) -> float:
-    """Suggest battery string voltage ~ 0.85 * DC bus."""
-    return round(dc_bus * 0.85 / 12.0) * 12.0  # round to 12V blocks
+def dc_bus_voltage(ac_line_voltage: float, phases: int) -> float:
+    """Approximate rectifier DC bus; product topology must be confirmed."""
+    if phases not in (1, 3) or not math.isfinite(ac_line_voltage) or ac_line_voltage <= 0:
+        raise ValueError("Invalid AC voltage or phase count")
+    return ac_line_voltage * (1.35 if phases == 3 else 1.41)
+
+
+def recommended_string_voltage(dc_bus: float, block_voltage: float = 12.0) -> float:
+    if dc_bus <= 0 or block_voltage <= 0:
+        raise ValueError("Voltages must be positive")
+    return max(block_voltage, round(dc_bus * 0.85 / block_voltage) * block_voltage)

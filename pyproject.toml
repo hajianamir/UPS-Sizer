@@ -1,24 +1,48 @@
 [build-system]
-requires = ["setuptools>=61.0"]
+requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "ups-sizer"
 version = "1.0.0"
-description = "UPS & Battery Sizing Desktop Application — IEEE 485 / IEC 62040"
+description = "Offline UPS & Battery Sizing Desktop Application — preliminary engineering screening"
+readme = "README.md"
 requires-python = ">=3.11"
+license = {text = "MIT"}
+authors = [{name = "UPS Sizer contributors"}]
 dependencies = [
-    "PySide6>=6.6",
+    "PySide6>=6.5.3",
     "matplotlib>=3.8",
     "pydantic>=2.0",
     "reportlab>=4.0",
     "openpyxl>=3.1",
+    "uniwire>=0.1.3",
+    "resvg-py>=0.5",
+    "pillow>=10.0",
 ]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "pytest-qt>=4.2", "pytest-cov>=5.0"]
 packaging = ["PyInstaller>=6.0"]
 
+[project.scripts]
+ups-sizer = "ups_sizer.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["ups_sizer*"]
+
+[tool.setuptools.package-data]
+ups_sizer = ["catalogs/*.json", "catalogs/referenced/*.json", "gui/resources/*.qss", "gui/resources/*.ico"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-v --tb=short"
+
+[tool.coverage.run]
+source = ["ups_sizer.core"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 90

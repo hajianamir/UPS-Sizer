@@ -1,10 +1,13 @@
-"""UPS topology, pulse rectifier, efficiency, power path calculations."""
+"""UPS topology, rectifier, efficiency and power-path calculations."""
 from __future__ import annotations
+
 import math
-from .standards import PULSE_CHARACTERISTICS, efficiency_at_load, dc_bus_voltage
+
+from .standards import PULSE_CHARACTERISTICS, efficiency_at_load
+
 
 def _validate_power_inputs(kva: float, voltage: float, phases: int) -> None:
-    if not math.isfinite(kva) or kva <= 0 or not math.isfinite(voltage) or voltage <= 0:
+    if isinstance(kva, bool) or isinstance(voltage, bool) or not math.isfinite(kva) or kva <= 0 or not math.isfinite(voltage) or voltage <= 0:
         raise ValueError("kVA and voltage must be finite and positive")
     if phases not in (1, 3):
         raise ValueError("phase count must be 1 or 3")
@@ -12,13 +15,10 @@ def _validate_power_inputs(kva: float, voltage: float, phases: int) -> None:
 
 def input_current(kva: float, voltage: float, phases: int, pf: float = 0.9, *,
                   output_pf: float = 1.0, efficiency: float = 1.0) -> float:
-    """Estimate input current from output kVA, output PF, efficiency, input PF.
-
-    Excludes battery recharge power and assumes balanced three-phase operation.
-    Supply manufacturer values rather than relying on defaults.
-    """
+    """Input RMS current; excludes recharge and assumes balanced three-phase supply."""
     _validate_power_inputs(kva, voltage, phases)
-    if not all(math.isfinite(x) and 0 < x <= 1 for x in (pf, output_pf, efficiency)):
+    if not all(isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) and 0 < x <= 1
+               for x in (pf, output_pf, efficiency)):
         raise ValueError("power factors and efficiency must be in (0, 1]")
     input_va = kva * 1000 * output_pf / (efficiency * pf)
     return input_va / (voltage * (math.sqrt(3) if phases == 3 else 1))
@@ -31,51 +31,89 @@ def output_current(kva: float, voltage: float, phases: int, pf: float = 0.9) -> 
         raise ValueError("power factor must be in (0, 1]")
     return kva * 1000 / (voltage * (math.sqrt(3) if phases == 3 else 1))
 
+
 def pulse_characteristics(pulses: int) -> dict:
     if pulses not in PULSE_CHARACTERISTICS:
         raise ValueError("pulse count must be 6, 12, or 18")
-    return {**PULSE_CHARACTERISTICS[pulses], "warning": "Illustrative assumption only; not manufacturer data"}
+    return {**PULSE_CHARACTERISTICS[pulses],
+            "warning": "Illustrative assumption/typical range only; not manufacturer data or IEEE 519 compliance evidence"}
+
+
+def harmonic_spectrum(pulses: int) -> dict[int, float]:
+    """Illustrative individual harmonic percentages of fundamental current."""
+    spectra = {
+        6: {5: 28.0, 7: 18.0, 11: 7.0, 13: 5.0, 17: 3.0, 19: 2.0},
+        12: {5: 2.0, 7: 1.5, 11: 9.0, 13: 6.0, 23: 3.0, 25: 2.0},
+        18: {5: 1.0, 7: 0.8, 11: 2.5, 13: 2.0, 17: 1.0, 19: 0.8, 23: 2.5, 25: 2.0},
+    }
+    if pulses not in spectra:
+        raise ValueError("pulse count must be 6, 12, or 18")
+    return spectra[pulses]
+
 
 def recommend_pulses(kva: float, industrial: bool) -> tuple[int, str]:
+    if not math.isfinite(kva) or kva <= 0:
+        raise ValueError("kVA must be finite and positive")
     if industrial and kva >= 300:
-        return 18, "18-pulse may reduce harmonics; confirm THDi using manufacturer data"
-    elif kva >= 100:
-        return 12, "12-pulse recommended for >=100 kVA (THDi ~10%)"
-    else:
-        return 6, "6-pulse suitable for <100 kVA"
+        return 18, "18-pulse may reduce harmonics above 300 kVA industrial; confirm manufacturer THDi and site PCC study"
+    if kva >= 100:
+        return 12, "12-pulse recommended for ≥100 kVA as a screening default"
+    return 6, "6-pulse suitable as a screening default below 100 kVA"
+
 
 def ups_efficiency_curve(transformer_based: bool, industrial: bool, points: int = 21) -> list[tuple[float, float]]:
-    curve = []
-    for i in range(points):
-        load_frac = i / (points - 1) * 1.2  # 0 to 120%
-        eff = efficiency_at_load(load_frac, transformer_based, industrial)
-        curve.append((load_frac * 100, eff * 100))
-    return curve
+    if points < 2:
+        raise ValueError("At least two curve points are required")
+    return [(i / (points - 1) * 120, efficiency_at_load(i / (points - 1) * 1.2, transformer_based, industrial) * 100)
+            for i in range(points)]
+
 
 def annual_energy_loss(kva: float, load_frac: float, hours_per_year: int = 8760,
-                       transformer_based: bool = False, industrial: bool = False) -> dict:
+                       transformer_based: bool = False, industrial: bool = False,
+                       output_pf: float = 0.9) -> dict:
+    if not 0 <= load_frac <= 1.2 or not 0 < output_pf <= 1 or not 0 <= hours_per_year <= 8784:
+        raise ValueError("Invalid load fraction, output PF or annual hours")
     eff = efficiency_at_load(load_frac, transformer_based, industrial)
-    input_kw = (kva * load_frac * 0.9) / eff  # assume output PF 0.9
-    output_kw = kva * load_frac * 0.9
+    output_kw = kva * load_frac * output_pf
+    input_kw = output_kw / eff
     loss_kw = input_kw - output_kw
-    annual_kwh = loss_kw * hours_per_year
-    return {"efficiency": eff, "loss_kw": loss_kw, "annual_kwh": annual_kwh, "input_kw": input_kw}
+    return {"efficiency": eff, "loss_kw": loss_kw, "annual_kwh": loss_kw * hours_per_year,
+            "input_kw": input_kw, "output_kw": output_kw}
+
 
 def suggest_frame_size(required_kva: float, available_frames: list[float] | None = None) -> float:
+    if not math.isfinite(required_kva) or required_kva <= 0:
+        raise ValueError("Required kVA must be finite and positive")
     if available_frames is None:
         available_frames = [1, 3, 5, 10, 15, 20, 30, 40, 50, 60, 80, 100, 120, 150, 200, 250, 300, 400, 500, 600, 800, 1000]
-    for f in sorted(available_frames):
-        if f >= required_kva:
-            return float(f)
+    for frame in sorted(available_frames):
+        if frame >= required_kva:
+            return float(frame)
     raise ValueError("No available UPS frame meets the required kVA")
+
+
+def iec_classification(topology: str, online_double_conversion: bool = True) -> dict:
+    """Typical mapping only; IEC 62040-3 classification is performance-based."""
+    if topology not in ("transformerless", "transformer-based", "line-interactive", "offline"):
+        raise ValueError("Unknown UPS topology")
+    if online_double_conversion:
+        return {"typical_class": "VFI", "description": "Voltage and frequency independent; typical online double-conversion",
+                "warning": "Only the manufacturer's IEC 62040-3 declaration establishes classification."}
+    if topology == "line-interactive":
+        return {"typical_class": "VI", "description": "Voltage independent, frequency dependent", "warning": "Confirm load frequency tolerance."}
+    return {"typical_class": "VFD", "description": "Voltage and frequency dependent", "warning": "Confirm load tolerance and transfer time."}
+
 
 def validate_topology(transformer_based: bool, industrial: bool, load_type: str = "mixed") -> list[str]:
     warnings = []
     if not transformer_based and industrial and load_type == "inductive":
         warnings.append("Transformerless UPS with high-inductive industrial load: consider transformer-based for galvanic isolation and overload tolerance.")
     if transformer_based and not industrial:
-        warnings.append("Transformer-based UPS in commercial mode: efficiency 88-92%, verify footprint and weight.")
+        warnings.append("Transformer-based UPS in commercial mode: lower efficiency and larger footprint; verify lifecycle cost.")
+    if transformer_based and industrial:
+        warnings.append("Transformer-based industrial topology selected; product-specific overload (e.g. 150% for 1 min) must be confirmed, not inferred.")
     return warnings
+
 
 def overload_capability(transformer_based: bool, industrial: bool) -> dict:
     """Topology alone cannot determine overload capability."""

@@ -1,11 +1,12 @@
 from pathlib import Path
-from PySide6.QtWidgets import QFileDialog
+from PySide6.QtWidgets import QFileDialog, QMessageBox
 from openpyxl import load_workbook
 from ups_sizer.gui.main_window import MainWindow
 
 
 def test_export_pdf_excel_and_bom_from_gui(qtbot, tmp_path, monkeypatch):
-    w = MainWindow(); qtbot.addWidget(w); w.show(); qtbot.waitExposed(w)
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args, **kwargs: None)
+    w = MainWindow(); qtbot.addWidget(w)
     w.calculate(); assert w.results is not None
     for kind in ('pdf', 'xlsx', 'csv'):
         path = tmp_path / f'report.{kind}'
