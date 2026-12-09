@@ -13,6 +13,9 @@ on:
       - ".github/workflows/help-build.yml"
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-help:
     runs-on: windows-latest
@@ -48,6 +51,17 @@ jobs:
           $signature = [System.Text.Encoding]::ASCII.GetString($bytes, 0, 4)
           if ($signature -ne "ITSF") { throw "Invalid CHM/ITSF signature: $signature" }
           Write-Host "Validated $path ($($bytes.Length) bytes)"
+      - name: Commit compiled CHM to the active branch
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ups_sizer/help/UPS_Sizer_Help.chm
+          if (-not (git diff --cached --quiet)) {
+            git commit -m "Add compiled CHM engineering help [skip ci]"
+            git push origin "HEAD:$env:GITHUB_REF_NAME"
+          }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
