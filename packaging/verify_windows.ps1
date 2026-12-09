@@ -89,28 +89,22 @@ try {
         # the packaged app create/show its real window, write evidence, and exit.
         $shortcutOutput = Join-Path $OutputDirectory "shortcut_gui_launch_result.json"
         $env:UPS_SIZER_GUI_TEST_OUTPUT = $shortcutOutput
-        Invoke-Item -LiteralPath $shortcutFile
-        $shortcutDeadline = (Get-Date).AddSeconds(30)
-        do {
-            Start-Sleep -Milliseconds 250
-            $shortcutError = [System.IO.Path]::ChangeExtension($shortcutOutput, ".error.txt")
-            if (Test-Path $shortcutError) {
-                Remove-Item Env:UPS_SIZER_GUI_TEST_OUTPUT -ErrorAction SilentlyContinue
-                throw "Shortcut GUI launch failed: $(Get-Content $shortcutError -Raw)"
-            }
-        } while (-not (Test-Path $shortcutOutput) -and (Get-Date) -lt $shortcutDeadline)
+        $shortcutCommand = '"' + $shortcutFile + '"'
+        $shortcutExitCode = $shell.Run($shortcutCommand, 1, $true)
         Remove-Item Env:UPS_SIZER_GUI_TEST_OUTPUT -ErrorAction SilentlyContinue
-        if (-not (Test-Path $shortcutOutput)) { throw "Shortcut did not produce GUI readiness evidence within 30 seconds" }
-        Start-Sleep -Milliseconds 250
+        if ($shortcutExitCode -ne 0) {
+            $errorPath = [System.IO.Path]::ChangeExtension($shortcutOutput, ".error.txt")
+            $detail = if (Test-Path $errorPath) { Get-Content $errorPath -Raw } else { "No shortcut launch error was produced" }
+            throw "Shortcut GUI launch failed with exit code ${shortcutExitCode}: $detail"
+        }
+        if (-not (Test-Path $shortcutOutput)) { throw "Shortcut did not produce GUI readiness evidence" }
         $shortcutLaunch = Assert-GuiLaunchResult -Path $shortcutOutput -Label "Shortcut GUI"
 
         # Also exercise the ordinary no-argument shortcut path and confirm that it
         # remains running rather than exiting during startup.
-        Start-Sleep -Seconds 1
-        Invoke-Item -LiteralPath $shortcutFile
+        $normalShortcutId = $shell.Run($shortcutCommand, 1, $false)
         Start-Sleep -Seconds 5
-        $processName = [System.IO.Path]::GetFileNameWithoutExtension($exe)
-        $normalShortcut = Get-Process -Name $processName -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | Select-Object -First 1
+        $normalShortcut = Get-Process -Id $normalShortcutId -ErrorAction SilentlyContinue
         if ($null -eq $normalShortcut) { throw "Ordinary shortcut launch exited during startup" }
         Stop-Process -Id $normalShortcut.Id -Force
         $normalShortcut.WaitForExit()
