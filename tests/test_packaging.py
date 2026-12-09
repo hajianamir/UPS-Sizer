@@ -28,6 +28,11 @@ def test_packaging_specs_bundle_resvg_and_launcher_freezes_multiprocessing():
         assert "run_app.py" in spec
     launcher = (ROOT / "run_app.py").read_text(encoding="utf-8")
     assert "multiprocessing.freeze_support()" in launcher
+    builder = (ROOT / "packaging" / "build_windows.ps1").read_text(encoding="utf-8")
+    assert '"-m", "PyInstaller"' in builder
+    assert "--noconfirm" in builder and "--clean" in builder
+    assert "dist\\UPSSizer.exe" in builder
+    assert "BUILD SUCCEEDED" in builder
 
 
 def test_required_source_layout_exists():
@@ -38,6 +43,6 @@ def test_required_source_layout_exists():
         "ups_sizer/report/pdf_builder.py", "ups_sizer/validation/rules.py",
         "ups_sizer/catalogs/csb.json", "ups_sizer/catalogs/yuasa.json",
         "ups_sizer/catalogs/enersys.json", "ups_sizer/catalogs/panasonic.json",
-        "CONFIRMATION_MANIFEST.md",
+        "CONFIRMATION_MANIFEST.md", "packaging/build_windows.ps1",
     ]:
         assert (ROOT / relative).is_file(), relative
