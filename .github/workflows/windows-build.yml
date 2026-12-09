@@ -59,8 +59,36 @@ jobs:
           MPLBACKEND: QtAgg
         run: python -m pytest --cov=ups_sizer.core --cov-report=term-missing --cov-fail-under=90
       - name: Build one-file windowed executable
+        id: build
         shell: pwsh
-        run: ./packaging/build_windows.ps1 -SkipInstall
+        run: |
+          New-Item -ItemType Directory -Force -Path packaging-output | Out-Null
+          $transcript = Join-Path (Resolve-Path packaging-output).Path "build-transcript.log"
+          try {
+            Start-Transcript -Path $transcript | Out-Null
+            ./packaging/build_windows.ps1 -SkipInstall -Python python
+          }
+          finally {
+            Stop-Transcript | Out-Null
+          }
+      - name: Publish build failure diagnostics as a check run
+        if: always() && steps.build.outcome == 'failure'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const file = 'packaging-output/build-transcript.log';
+            const summary = fs.existsSync(file)
+              ? `## ${file}\n\n\`\`\`text\n${fs.readFileSync(file, 'utf8')}\n\`\`\``
+              : 'Build failed without a transcript.';
+            await github.rest.checks.create({
+              ...context.repo,
+              name: 'Windows build diagnostics',
+              head_sha: context.sha,
+              status: 'completed',
+              conclusion: 'failure',
+              output: { title: 'Windows executable build failed', summary: summary.slice(0, 65000) }
+            });
       - name: Assemble portable folder
         shell: pwsh
         run: |

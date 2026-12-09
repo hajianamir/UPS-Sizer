@@ -12,6 +12,10 @@ $specPath = if ([System.IO.Path]::IsPathRooted($Spec)) { $Spec } else { Join-Pat
 $exe = Join-Path $root "dist\UPSSizer.exe"
 $shortcut = Join-Path $root "dist\UPSSizer.lnk"
 
+if ($Python -eq "py" -and -not (Get-Command py -ErrorAction SilentlyContinue)) {
+    if (Get-Command python -ErrorAction SilentlyContinue) { $Python = "python" }
+}
+
 Push-Location $root
 try {
     Write-Host "Python: $Python"
