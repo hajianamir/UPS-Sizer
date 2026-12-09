@@ -95,9 +95,13 @@ try {
         $testShortcut.WorkingDirectory = $shortcut.WorkingDirectory
         $testShortcut.IconLocation = $shortcut.IconLocation
         $testShortcut.Description = $shortcut.Description
-        $testShortcut.Arguments = "--gui-launch-test --output-dir `"$shortcutGuiOutputDirectory`""
+        $expectedShortcutArguments = "--gui-launch-test --output-dir `"$shortcutGuiOutputDirectory`""
+        $testShortcut.Arguments = $expectedShortcutArguments
         $testShortcut.Save()
-        $shortcutGuiProcess = Start-Process -FilePath $testShortcut.TargetPath -ArgumentList $testShortcut.Arguments -WorkingDirectory $testShortcut.WorkingDirectory -Wait -PassThru -NoNewWindow
+        if ($testShortcut.Arguments -ne $expectedShortcutArguments) {
+            throw "Serialized shortcut arguments did not round-trip correctly"
+        }
+        $shortcutGuiProcess = Start-Process -FilePath $testShortcut.TargetPath -ArgumentList @("--gui-launch-test", "--output-dir", "`"$shortcutGuiOutputDirectory`"") -WorkingDirectory $testShortcut.WorkingDirectory -Wait -PassThru -NoNewWindow
         if ($shortcutGuiProcess.ExitCode -ne 0) {
             $errorPath = Join-Path $shortcutGuiOutputDirectory "launch_error.txt"
             $detail = if (Test-Path $errorPath) { Get-Content $errorPath -Raw } else { "No shortcut launch error was produced" }
@@ -110,7 +114,7 @@ try {
 
         # Exercise the ordinary no-argument shortcut target and confirm that it
         # remains running rather than exiting during startup.
-        $normalShortcut = Start-Process -FilePath $shortcut.TargetPath -ArgumentList $shortcut.Arguments -WorkingDirectory $shortcut.WorkingDirectory -PassThru
+        $normalShortcut = Start-Process -FilePath $shortcut.TargetPath -WorkingDirectory $shortcut.WorkingDirectory -PassThru
         Start-Sleep -Seconds 5
         if ($normalShortcut.HasExited) { throw "Ordinary shortcut target launch exited during startup" }
         Stop-Process -Id $normalShortcut.Id -Force
