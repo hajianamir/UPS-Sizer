@@ -37,6 +37,8 @@ if (-not (Test-Path $compiled)) {
     throw "Compiler did not create $compiled (exit code $compilerExit).`n$details"
 }
 $fullOutput = [System.IO.Path]::GetFullPath($OutputPath)
-New-Item -ItemType Directory -Force -Path (Split-Path $fullOutput) | Out-Null
-Copy-Item $compiled $fullOutput -Force
+if (-not [string]::Equals([System.IO.Path]::GetFullPath($compiled), $fullOutput, [System.StringComparison]::OrdinalIgnoreCase)) {
+    New-Item -ItemType Directory -Force -Path (Split-Path $fullOutput) | Out-Null
+    Copy-Item $compiled $fullOutput -Force
+}
 Write-Host "CHM HELP BUILD SUCCEEDED: $fullOutput"
