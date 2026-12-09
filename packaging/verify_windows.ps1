@@ -85,23 +85,33 @@ try {
             throw "Shortcut working directory does not match the portable application folder"
         }
 
-        # Launch through the .lnk exactly as a user would. The hidden hook makes
-        # the packaged app create/show its real window, write evidence, and exit.
-        $shortcutOutput = Join-Path $OutputDirectory "shortcut_gui_launch_result.json"
-        $env:UPS_SIZER_GUI_TEST_OUTPUT = $shortcutOutput
-        $shortcutCommand = '"' + $shortcutFile + '"'
-        $shortcutExitCode = $shell.Run($shortcutCommand, 1, $true)
-        Remove-Item Env:UPS_SIZER_GUI_TEST_OUTPUT -ErrorAction SilentlyContinue
+        # Verify the real shortcut's properties, then use an otherwise identical
+        # temporary shortcut with test arguments to obtain deterministic GUI
+        # readiness evidence through Windows Shell.
+        $shortcutGuiOutputDirectory = Join-Path $OutputDirectory "shortcut-gui-launch"
+        $testShortcutPath = Join-Path $OutputDirectory "UPSSizer-gui-test.lnk"
+        $testShortcut = $shell.CreateShortcut($testShortcutPath)
+        $testShortcut.TargetPath = $shortcut.TargetPath
+        $testShortcut.WorkingDirectory = $shortcut.WorkingDirectory
+        $testShortcut.IconLocation = $shortcut.IconLocation
+        $testShortcut.Description = $shortcut.Description
+        $testShortcut.Arguments = "--gui-launch-test --output-dir `"$shortcutGuiOutputDirectory`""
+        $testShortcut.Save()
+        $testShortcutCommand = '"' + $testShortcutPath + '"'
+        $shortcutExitCode = $shell.Run($testShortcutCommand, 1, $true)
         if ($shortcutExitCode -ne 0) {
-            $errorPath = [System.IO.Path]::ChangeExtension($shortcutOutput, ".error.txt")
+            $errorPath = Join-Path $shortcutGuiOutputDirectory "launch_error.txt"
             $detail = if (Test-Path $errorPath) { Get-Content $errorPath -Raw } else { "No shortcut launch error was produced" }
             throw "Shortcut GUI launch failed with exit code ${shortcutExitCode}: $detail"
         }
+        $shortcutOutput = Join-Path $shortcutGuiOutputDirectory "gui_launch_result.json"
         if (-not (Test-Path $shortcutOutput)) { throw "Shortcut did not produce GUI readiness evidence" }
         $shortcutLaunch = Assert-GuiLaunchResult -Path $shortcutOutput -Label "Shortcut GUI"
+        Remove-Item -LiteralPath $testShortcutPath -Force
 
         # Also exercise the ordinary no-argument shortcut path and confirm that it
         # remains running rather than exiting during startup.
+        $shortcutCommand = '"' + $shortcutFile + '"'
         $normalShortcutId = $shell.Run($shortcutCommand, 1, $false)
         Start-Sleep -Seconds 5
         $normalShortcut = Get-Process -Id $normalShortcutId -ErrorAction SilentlyContinue
