@@ -88,7 +88,17 @@ To rebuild the CHM on Windows with HTML Help Workshop or Free Pascal:
 .\packaging\build_help.ps1
 ```
 
-The dedicated `Build CHM engineering help` GitHub Actions workflow compiles and validates the CHM container. The CHM and HTML sources are bundled by the PyInstaller specifications.
+The dedicated `Build CHM engineering help` GitHub Actions workflow compiles and validates the CHM container. The CHM and HTML sources are bundled by the PyInstaller specifications. Besides the UPS/battery reference, the help covers the suite overview and the generator, charger, and solar module parameters.
+
+## Physical-desktop verification
+
+Headless CI verifies the packaged shortcut's serialized properties, launches its exact target, and creates a visible main window on the native Windows plugin, but a real double-click and a real help display need a physical desktop. The portable folder ships `manual_desktop_verification.ps1` for exactly that: run it on a Windows machine, double-click `Phylax.lnk` and open **Engineering help** when prompted, and it records automated process checks plus your confirmations as `desktop_verification.json`:
+
+```powershell
+.\manual_desktop_verification.ps1 -PortableDir . -OutputDirectory .\desktop-evidence
+```
+
+CI runs the same script with `-NonInteractive`, which attempts the shortcut activation and CHM display programmatically and records `PASS` or an honest environment `SKIP`. The resulting JSON is published in the workflow step summary and kept in the release artifacts.
 
 ## Reports and diagrams
 

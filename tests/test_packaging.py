@@ -47,6 +47,8 @@ def test_desktop_verification_script_is_wired_into_packaging():
     workflow = (ROOT / ".github" / "workflows" / "windows-build.yml").read_text(encoding="utf-8")
     assert "manual_desktop_verification.ps1" in workflow
     assert "Phylax_Help.chm packaging-output/Phylax/Phylax_Help.chm" in workflow
+    assert "Desktop verification evidence (windows-build)" in workflow
+    assert "Desktop verification evidence (clean-vm)" in workflow
 
 
 def test_required_source_layout_exists():

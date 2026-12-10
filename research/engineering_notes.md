@@ -192,7 +192,15 @@ Daily energy comes from a Wh/day entry or a load schedule. The design month defa
 
 `gui/shell.py` embeds the frozen `MainWindow` as the UPS page and adds the three module pages behind a four-item navigation tree with per-module state retention, a shared light/dark theme setting, and a first-run platform welcome. `core/workspace.py` stores all four validated input sets in one deterministic `.phylax` JSON document. Each module exports a PDF (summary, block diagram, calculations, BOM, warnings, inputs) and an Excel workbook; per-module validation gates block export on unresolved violations (dip limit, downtime window, energy balance, inverter rating). Block diagrams are conceptual screening drawings rendered with bundled DejaVu fonts so report images carry text on any host.
 
-## 12. Verification status
+## 12. Suite rename, help, and desktop verification
+
+Phylax 2.0.0 renames the former UPS Sizer suite (application, `Phylax.exe`, settings/data directories, `.phylax` workspaces, `PHYLAX_*` environment variables, help files). The UPS engineering module keeps its name and behavior; the rename commit was diff-audited (branding/import/path changes only, plus dual-format project/workspace loaders) and the UPS frozen baseline regenerated. Pre-rename `.upsproj` and `.powersizer` files still open; new files save under the Phylax format names.
+
+The CHM/HTML help adds a suite overview and generator, charger, and solar parameter topics, registered in the help project, contents, and index and covered by `tests/test_module_help.py`. The help workflow recompiles and commits the CHM on every help change.
+
+Physical-desktop behavior is verified in two layers. CI proves the packaged shortcut's serialized target/working-directory/icon, launches the exact target, creates a visible main window on the native Windows plugin, and attempts shortcut activation plus CHM display non-interactively with the outcome recorded per step. `packaging/manual_desktop_verification.ps1` additionally guides a human through a real double-click and a real help display on physical hardware and records the confirmations as `desktop_verification.json`. A physical-desktop spot check remains recommended practice for each release.
+
+## 13. Verification status
 
 Latest local Linux verification (branch `arena/1c02b80e-ups-sizer`, 2026-12-10):
 

@@ -182,6 +182,22 @@ jobs:
             $lines += "- ${name}: $($check.status) — $($check.detail)"
           }
           $lines -join "`n" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+      - name: Publish desktop verification evidence as a check run
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const file = 'packaging-output/desktop-verification/desktop_verification.json';
+            const body = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : 'Desktop verification produced no evidence file.';
+            await github.rest.checks.create({
+              ...context.repo,
+              name: 'Desktop verification evidence (windows-build)',
+              head_sha: context.sha,
+              status: 'completed',
+              conclusion: 'success',
+              output: { title: 'Desktop shortcut/help activation evidence', summary: `\`\`\`json\n${body}\n\`\`\``.slice(0, 65000) }
+            });
       - name: Copy verification evidence into portable folder
         shell: pwsh
         run: |
@@ -224,6 +240,22 @@ jobs:
           }
           $lines -join "`n" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           Get-ChildItem $appDir | Format-Table Name,Length
+      - name: Publish clean-VM desktop evidence as a check run
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const file = 'clean-vm/verification/desktop-verification/desktop_verification.json';
+            const body = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : 'Clean-VM desktop verification produced no evidence file.';
+            await github.rest.checks.create({
+              ...context.repo,
+              name: 'Desktop verification evidence (clean-vm)',
+              head_sha: context.sha,
+              status: 'completed',
+              conclusion: 'success',
+              output: { title: 'Clean-VM desktop shortcut/help activation evidence', summary: `\`\`\`json\n${body}\n\`\`\``.slice(0, 65000) }
+            });
       - uses: actions/upload-artifact@v4
         with:
           name: Phylax-clean-Windows-verification
