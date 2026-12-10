@@ -63,6 +63,11 @@ def test_installer_verification_waits_for_gui_exes_with_bounded_timeout():
     assert not any(line.strip().startswith("& $installedExe") for line in code)
     assert not any(line.strip().startswith("& $setup") for line in code)
     assert not any(line.strip().startswith("& $uninstaller") for line in code)
+    # PowerShell has no function hoisting: helpers must be defined above use.
+    lines = script.splitlines()
+    stamp_def = next(i for i, line in enumerate(lines) if line.strip().startswith("function Write-Stamp"))
+    first_use = next(i for i, line in enumerate(lines) if line.strip().startswith("Write-Stamp "))
+    assert stamp_def < first_use
     assert "Wait-ForCondition" in script
     for step in ("Silent install", "Installed-app smoke test", "Silent upgrade",
                  "Silent uninstall", "INSTALLER SILENT VERIFICATION PASSED"):

@@ -17,6 +17,12 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# Defined before first use: PowerShell executes function statements in order
+# (no hoisting), so a helper called during setup must be defined up front.
+function Write-Stamp([string]$Message) {
+    Write-Host "[$(Get-Date -Format 'HH:mm:ss')] $Message"
+}
+
 $setup = (Resolve-Path $SetupExe).Path
 $workPath = if ([System.IO.Path]::IsPathRooted($WorkDir)) { $WorkDir } else { Join-Path (Resolve-Path .).Path $WorkDir }
 New-Item -ItemType Directory -Force -Path $workPath | Out-Null
@@ -27,10 +33,6 @@ $log2 = Join-Path $workPath "install-2-upgrade.log"
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
     ).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 Write-Stamp "User: $([Security.Principal.WindowsIdentity]::GetCurrent().Name) | Elevated admin: $isAdmin"
-
-function Write-Stamp([string]$Message) {
-    Write-Host "[$(Get-Date -Format 'HH:mm:ss')] $Message"
-}
 
 function Invoke-Step([string]$File, [string[]]$Arguments, [string]$Label) {
     Write-Stamp "--- $Label"
