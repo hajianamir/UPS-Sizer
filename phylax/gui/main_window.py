@@ -13,8 +13,8 @@ from typing import Any
 import matplotlib
 matplotlib.use("QtAgg", force=True)
 
-from PySide6.QtCore import QSettings, Qt, QUrl
-from PySide6.QtGui import QDesktopServices, QIcon
+from PySide6.QtCore import QSettings, Qt
+from PySide6.QtGui import QIcon
 from PySide6.QtSvgWidgets import QSvgWidget
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog,
@@ -38,6 +38,7 @@ from ..diagrams.curves import (
 from ..diagrams.sld import generate_sld_svg, svg_to_png
 from ..report.pdf_builder import build_bom_csv, build_excel_report, build_pdf_report
 from ..validation.rules import validate_configuration
+from .help_viewer import open_help_file
 from .widgets.plot_canvas import PlotCanvas
 
 APP_VERSION = "2.0.0"
@@ -1208,17 +1209,7 @@ class MainWindow(QMainWindow):
     def open_help(self) -> None:
         chm = bundled_path("phylax", "help", "Phylax_Help.chm")
         html = bundled_path("phylax", "help", "index.html")
-        if chm.exists():
-            if sys.platform == "win32":
-                os.startfile(str(chm))  # type: ignore[attr-defined]
-            else:
-                QDesktopServices.openUrl(QUrl.fromLocalFile(str(chm)))
-            return
-        if html.exists():
-            QDesktopServices.openUrl(QUrl.fromLocalFile(str(html)))
-            self.statusBar().showMessage("Opened HTML help source; compile Phylax_Help.chm for native Windows help.")
-            return
-        QMessageBox.information(self, "Engineering help", "Help files were not found in this installation.")
+        open_help_file(self, chm, html)
 
     def toggle_theme(self) -> None:
         self._dark = not self._dark; self.settings.setValue("dark_theme", self._dark); self._apply_theme()

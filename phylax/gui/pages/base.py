@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 from ...core.paths import data_dir
 from ...diagrams.block_diagram import diagram_to_png
 from ...report.module_reports import build_module_excel, build_module_pdf
+from ..help_viewer import open_engineering_help
 
 
 class ModulePage(QWidget):
@@ -52,7 +53,9 @@ class ModulePage(QWidget):
         self.calculate_button = QPushButton("Calculate")
         self.pdf_button = QPushButton("Export PDF")
         self.xlsx_button = QPushButton("Export Excel")
-        for button in (self.calculate_button, self.pdf_button, self.xlsx_button):
+        self.help_button = QPushButton("Module help")
+        self.help_button.setObjectName("HelpButton")
+        for button in (self.calculate_button, self.pdf_button, self.xlsx_button, self.help_button):
             actions.addWidget(button)
         left_layout.addLayout(actions)
         scroll = QScrollArea()
@@ -91,6 +94,7 @@ class ModulePage(QWidget):
         self.calculate_button.clicked.connect(self.calculate)
         self.pdf_button.clicked.connect(lambda: self.export("pdf"))
         self.xlsx_button.clicked.connect(lambda: self.export("xlsx"))
+        self.help_button.clicked.connect(lambda: open_engineering_help(self, self.module_key or "suite"))
 
     def build_form(self) -> None:
         """Populate ``self.form_layout`` with grouped inputs (subclass hook)."""

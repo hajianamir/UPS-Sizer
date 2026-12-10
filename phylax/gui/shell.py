@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 from ..core.battery import BatteryModel
 from ..core.paths import data_dir
 from ..core.workspace import load_workspace, save_workspace
+from .help_viewer import open_engineering_help
 from .main_window import APP_VERSION, MainWindow
 from .pages import ChargerPage, GeneratorPage, SolarPage
 
@@ -104,6 +105,7 @@ class ShellWindow(QMainWindow):
 
     # ------------------------------------------------------------------ UI
     def _build_ui(self) -> None:
+        self._build_menus()
         toolbar = QToolBar("Workspace")
         toolbar.setMovable(False)
         toolbar.addAction("Save workspace", self.save_workspace)
@@ -135,6 +137,35 @@ class ShellWindow(QMainWindow):
         self.splitter = splitter
         self.statusBar().showMessage("Ready — pick a module and click Calculate.")
 
+    def _build_menus(self) -> None:
+        file_menu = self.menuBar().addMenu("&File")
+        file_menu.addAction("Save workspace", self.save_workspace, "Ctrl+S")
+        file_menu.addAction("Open workspace", self.open_workspace, "Ctrl+O")
+        view_menu = self.menuBar().addMenu("&View")
+        self.nav_menu_action = view_menu.addAction("Hide navigation", self.toggle_navigation)
+        view_menu.addAction("Theme", self.toggle_theme)
+        help_menu = self.menuBar().addMenu("&Help")
+        help_menu.addAction("Engineering help", lambda: open_engineering_help(self), "F1")
+        for key, label in (
+            ("ups", "UPS parameters"),
+            ("generator", "Generator parameters"),
+            ("charger", "Charger parameters"),
+            ("solar", "Solar parameters"),
+        ):
+            help_menu.addAction(label, lambda _checked=False, topic=key: open_engineering_help(self, topic))
+        help_menu.addSeparator()
+        help_menu.addAction("About Phylax", self.show_about)
+
+    def show_about(self) -> None:
+        QMessageBox.about(
+            self,
+            "About Phylax",
+            f"<b>Phylax {APP_VERSION}</b><br>"
+            "Offline power screening desk: UPS, generator, charger, solar.<br><br>"
+            "Preliminary engineering screening — not for installation or certification.<br>"
+            "All catalogs and calculations are available offline.",
+        )
+
     # ------------------------------------------------------------ navigation
     def _on_tree_changed(self, current: QTreeWidgetItem | None, _previous: QTreeWidgetItem | None) -> None:
         if current is None:
@@ -157,7 +188,9 @@ class ShellWindow(QMainWindow):
     def toggle_navigation(self) -> None:
         visible = not self.tree.isVisible()
         self.tree.setVisible(visible)
-        self.nav_action.setText("Hide navigation" if visible else "Show navigation")
+        label = "Hide navigation" if visible else "Show navigation"
+        self.nav_action.setText(label)
+        self.nav_menu_action.setText(label)
 
     # ----------------------------------------------------------------- theme
     def toggle_theme(self) -> None:

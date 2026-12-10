@@ -11,9 +11,10 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, Qt
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QFont, QIcon
 from PySide6.QtWidgets import QApplication, QDialog
 
+from .gui.help_viewer import find_help_file
 from .gui.main_window import APP_VERSION, MainWindow
 from .gui.shell import MODULES as MODULE_ORDER, PlatformWelcomeDialog, ShellWindow, settings_bool
 from .core.project import load_project, save_project
@@ -31,11 +32,26 @@ def _package_version(name: str) -> str:
         return "not installed"
 
 
+def configure_application(app: QApplication) -> QApplication:
+    """Apply the modern baseline look: Fusion style + Segoe UI typeface.
+
+    The per-window QSS themes layer on top of this; Fusion keeps every
+    unstyled control (dialogs, spin boxes, menus) visually consistent
+    across Windows, Linux and macOS.
+    """
+    app.setStyle("Fusion")
+    font = QFont("Segoe UI", 10)
+    font.setStyleHint(QFont.SansSerif)
+    app.setFont(font)
+    return app
+
+
 def run_smoke_test(output_dir: Path) -> int:
     """Exercise the real GUI/engine/export paths without a human at the screen."""
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
     output_dir.mkdir(parents=True, exist_ok=True)
     app = QApplication.instance() or QApplication([sys.argv[0]])
+    configure_application(app)
     app.setApplicationName("Phylax")
     app.setOrganizationName("Phylax")
     # A completed smoke run also seeds first-run state so the subsequent normal
@@ -96,6 +112,8 @@ def run_smoke_test(output_dir: Path) -> int:
         },
         "modules": module_results,
         "help_chm_present": (Path(__file__).parent / "help" / "Phylax_Help.chm").is_file(),
+        "help_resolved": str(find_help_file()),
+        "help_resolved_exists": find_help_file().is_file(),
         "runtime_minutes": window.results["runtime"]["minutes_by_load_percent"],
         "artifacts": artifacts,
     }
@@ -162,18 +180,33 @@ def run_gui_launch_test(output_path: Path) -> int:
     """Create and show the real workspace using the native Qt platform plugin."""
     output_path.parent.mkdir(parents=True, exist_ok=True)
     app = QApplication.instance() or QApplication([sys.argv[0]])
+    configure_application(app)
     app.setApplicationName("Phylax")
     app.setOrganizationName("Phylax")
     window = ShellWindow()
     window.show()
     app.processEvents()
+    navigated = []
+    for key, _, _ in MODULE_ORDER:
+        window._select_module(key)
+        app.processEvents()
+        navigated.append(window.current_module())
+    theme_before = window.ups_window._dark
+    window.toggle_theme()
+    window.toggle_theme()
+    app.processEvents()
+    help_file = find_help_file()
     result = {
         "status": "PASS" if window.isVisible() else "FAIL",
         "main_window_created": True,
         "modules": [key for key, _, _ in MODULE_ORDER],
+        "modules_navigated": navigated,
+        "theme_toggle_restored": window.ups_window._dark is theme_before,
         "ups_embedded": window.pages["ups"] is window.ups_window,
         "help_chm_present": (Path(__file__).parent / "help" / "Phylax_Help.chm").is_file(),
         "help_html_present": (Path(__file__).parent / "help" / "index.html").is_file(),
+        "help_resolved": str(help_file),
+        "help_resolved_exists": help_file.is_file(),
         "visible": window.isVisible(),
         "window_title": window.windowTitle(),
         "platform_name": app.platformName(),
@@ -213,6 +246,7 @@ def main() -> int:
             raise
     QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
     app = QApplication(sys.argv)
+    configure_application(app)
     app.setApplicationName("Phylax")
     app.setOrganizationName("Phylax")
     app.setWindowIcon(QIcon(str(Path(__file__).parent / "gui" / "resources" / "app.ico")))
