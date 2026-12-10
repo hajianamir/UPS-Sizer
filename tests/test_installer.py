@@ -87,6 +87,13 @@ def test_installer_wraps_portable_output_and_prompts_on_uninstall():
     assert "Tasks: desktopicon" in iss
     # Launch-after-install never blocks silent installs.
     assert "skipifsilent" in iss
+    # /SUPPRESSMSGBOXES does not silence [Code] MsgBox calls, so the settings
+    # prompt must sit behind an UninstallSilent() guard or silent uninstalls
+    # hang forever on the modal dialog (proven by CI run 48646619463).
+    code = _iss_code()
+    guard = code.index("UninstallSilent()")
+    prompt = code.index("MsgBox(")
+    assert guard < prompt
 
 
 def test_installer_branding_is_consistent():

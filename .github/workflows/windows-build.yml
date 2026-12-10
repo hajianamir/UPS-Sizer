@@ -284,6 +284,7 @@ jobs:
               'installer-output/install-verify-transcript.log',
               'installer-output/install-verify/install-1.log',
               'installer-output/install-verify/install-2-upgrade.log',
+              'installer-output/install-verify/install-3-uninstall.log',
             ];
             const sections = [];
             for (const file of files) {
@@ -372,6 +373,7 @@ jobs:
               'clean-vm/install-verify-transcript.log',
               'clean-vm/install-verify/install-1.log',
               'clean-vm/install-verify/install-2-upgrade.log',
+              'clean-vm/install-verify/install-3-uninstall.log',
             ];
             const sections = [];
             for (const file of files) {

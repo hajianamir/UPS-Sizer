@@ -78,26 +78,25 @@ const
   DataDirName = 'Phylax';
 
 { On uninstall, offer to keep the per-user projects/settings (registry theme
-  keys plus %APPDATA%\Phylax). Silent uninstalls (SUPPRESSMSGBOXES) keep the
-  data: deleting user projects without asking is never the default. }
+  keys plus %APPDATA%\Phylax). Silent uninstalls always keep the data:
+  deleting user projects without asking is never the default. NOTE:
+  /SUPPRESSMSGBOXES does NOT suppress MsgBox calls in [Code] (only Inno's
+  own message boxes), so the silent guard below is mandatory — without it a
+  silent uninstall hangs forever on the prompt. }
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   DataDir: String;
-  Keep: Boolean;
-  Response: Integer;
 begin
   if CurUninstallStep <> usUninstall then
+    Exit;
+  if UninstallSilent() then
     Exit;
   DataDir := ExpandConstant('{userappdata}\' + DataDirName);
   if not DirExists(DataDir) then
     Exit;
-  Keep := True;
-  Response := MsgBox(
+  if MsgBox(
     'Keep your Phylax projects and settings?' + #13#10 + #13#10 +
     'Choose No to delete ' + DataDir + ' as well.',
-    mbConfirmation, MB_YESNO);
-  if Response = IDNO then
-    Keep := False;
-  if not Keep then
+    mbConfirmation, MB_YESNO) = IDNO then
     DelTree(DataDir, True, True, True);
 end;

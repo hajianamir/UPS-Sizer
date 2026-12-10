@@ -29,6 +29,7 @@ New-Item -ItemType Directory -Force -Path $workPath | Out-Null
 $installDir = Join-Path $workPath "app"
 $log1 = Join-Path $workPath "install-1.log"
 $log2 = Join-Path $workPath "install-2-upgrade.log"
+$log3 = Join-Path $workPath "install-3-uninstall.log"
 
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
     ).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -123,7 +124,7 @@ if ($target -ne $installedExe) { throw "Shortcut target mismatch: $target" }
 
 # 5) Silent uninstall removes the app but keeps user data by default.
 $uninstaller = Join-Path $installDir "unins000.exe"
-Invoke-Step $uninstaller @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART") "Silent uninstall"
+Invoke-Step $uninstaller @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=`"$log3`"") "Silent uninstall"
 Wait-ForCondition "Install directory removed" { -not (Test-Path -LiteralPath $installDir) }
 if (Test-Path -LiteralPath $installDir) { throw "Install directory survived uninstall: $installDir" }
 Wait-ForCondition "Phylax ARP entry removed" { @(Get-PhylaxArpEntries).Count -eq 0 }
