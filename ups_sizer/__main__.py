@@ -40,9 +40,14 @@ def run_smoke_test(output_dir: Path) -> int:
     settings.setValue("welcome_ok", True)
     settings.sync()
     window = MainWindow()
+    # Exercise a non-zero startup event through calculation, curve, report and
+    # project serialization rather than only the no-inrush default path.
+    window._add_inrush_row("Smoke motor group", 180, 0.2, 0.25)
     window.calculate()
     if window.results is None:
         raise RuntimeError("Smoke calculation failed: " + window.output.toPlainText())
+    if window.results["inrush"]["event_count"] != 1 or window.results["inrush"]["max_dc_current_a"] <= 0:
+        raise RuntimeError("Smoke inrush screen was not populated")
     if not window.sld_svg:
         raise RuntimeError("Smoke SLD render failed")
     svg_to_png(window.sld_svg, output_dir / "sld.png")
@@ -76,6 +81,13 @@ def run_smoke_test(output_dir: Path) -> int:
             "product_backed": window.results["ups_selection"]["product_backed"],
             "module_kva": window.results["ups_selection"]["selected"]["module_kva"],
             "total_modules": window.results["ups_selection"]["selected"]["total_modules"],
+        },
+        "inrush": {
+            "event_count": window.results["inrush"]["event_count"],
+            "max_output_kva": window.results["inrush"]["max_output_kva"],
+            "max_dc_current_a": window.results["inrush"]["max_dc_current_a"],
+            "max_c_rate_per_string_h1": window.results["inrush"]["max_c_rate_per_string_h1"],
+            "governing_transient_source": window.results["ups_selection"]["demand"]["governing_transient_source"],
         },
         "help_chm_present": (Path(__file__).parent / "help" / "UPS_Sizer_Help.chm").is_file(),
         "runtime_minutes": window.results["runtime"]["minutes_by_load_percent"],

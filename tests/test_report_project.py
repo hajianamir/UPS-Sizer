@@ -35,11 +35,14 @@ def test_pdf_excel_and_bom_exports(tmp_path):
     curve_png = tmp_path / "discharge.png"; figure.savefig(curve_png)
     pdf = tmp_path / "report.pdf"; xlsx = tmp_path / "report.xlsx"; csv = tmp_path / "bom.csv"
     build_pdf_report(pdf, project, results, sld_svg_path=sld_png, curve_pngs=[curve_png])
+    # Older project results without startup fields remain exportable.
+    results = dict(results)
+    results.pop("inrush", None)
     build_excel_report(xlsx, project, results)
     build_bom_csv(csv, results["bom"])
     assert pdf.read_bytes().startswith(b"%PDF") and pdf.stat().st_size > 5000
     workbook = load_workbook(xlsx)
-    assert {"Summary", "Inputs", "Calculations", "Battery", "Runtime", "Redundancy", "BOM", "Warnings"}.issubset(workbook.sheetnames)
+    assert {"Summary", "Inputs", "Calculations", "Battery", "Runtime", "Redundancy", "BOM", "Warnings", "Inrush Startup", "UPS Transient Duty"}.issubset(workbook.sheetnames)
     assert workbook["Summary"]["B5"].value == "0 h 30 min"
     assert "Battery blocks" in csv.read_text(encoding="utf-8-sig")
 

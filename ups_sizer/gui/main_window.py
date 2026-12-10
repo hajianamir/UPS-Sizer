@@ -31,9 +31,9 @@ from ..core.sizing import SizingError, SizingInput, calculate_sizing
 from ..core.standards import END_VOLTAGE_PER_CELL, EQUALIZE_VOLTAGE_PER_CELL
 from ..core.ups_sizing import STANDARD_FRAME_KVA, UPSProduct, UPSRequirements, load_ups_catalog, size_ups
 from ..diagrams.curves import (
-    efficiency_curve_figure, harmonic_spectrum_figure, modeled_charge_curve_figure,
-    modeled_discharge_curve_figure, peukert_curve_figure, redundancy_figure,
-    runtime_bar_figure, thdi_bar_figure,
+    efficiency_curve_figure, harmonic_spectrum_figure, inrush_curve_figure,
+    modeled_charge_curve_figure, modeled_discharge_curve_figure, peukert_curve_figure,
+    redundancy_figure, runtime_bar_figure, thdi_bar_figure,
 )
 from ..diagrams.sld import generate_sld_svg, svg_to_png
 from ..report.pdf_builder import build_bom_csv, build_excel_report, build_pdf_report
@@ -114,7 +114,7 @@ class MainWindow(QMainWindow):
         outer = QVBoxLayout(root); outer.setContentsMargins(18, 14, 18, 12); outer.setSpacing(10)
         header = QHBoxLayout()
         heading = QLabel("UPS & Battery Sizing Desk"); heading.setObjectName("AppTitle")
-        subtitle = QLabel("Requirements-led UPS selection • evidence-backed screening • unchanged battery engine")
+        subtitle = QLabel("Requirements-led UPS selection • startup/inrush duty • evidence-backed battery screening")
         subtitle.setObjectName("AppSubtitle"); subtitle.setWordWrap(True)
         title_box = QVBoxLayout(); title_box.addWidget(heading); title_box.addWidget(subtitle)
         header.addLayout(title_box); header.addStretch()
@@ -129,6 +129,8 @@ class MainWindow(QMainWindow):
         self.workspace_tabs.addTab(self._build_catalog_tab(), "Battery catalog")
         self.workspace_tabs.addTab(self._build_ups_catalog_tab(), "UPS products")
         self.workspace_tabs.addTab(self._build_duty_tab(), "IEEE 485 duty cycle")
+        self.workspace_tabs.addTab(self._build_inrush_tab(), "Inrush / startup")
+        self.workspace_tabs.currentChanged.connect(lambda *_: self._refresh_inrush_derived())
         self.workspace_tabs.addTab(self._build_report_tab(), "Report & project")
         buttons = QHBoxLayout(); buttons.setSpacing(8); outer.addLayout(buttons)
         for label, callback in [
@@ -177,8 +179,8 @@ class MainWindow(QMainWindow):
 
         ups_form = form_page("UPS requirements")
         ups_form.addRow(self._section("Capacity & duty"))
-        self._number(ups_form, "growth", "Growth margin", 0, 0, 500, " %", 1, "S_design = protected kVA × (1 + growth margin). Applies to UPS capacity, not the unchanged battery engine.")
-        self._number(ups_form, "peak_kva", "Peak load (0 = none)", 0, 0, 100000, " kVA", 2, "Short-duration apparent load such as motor inrush. Must be accompanied by duration.")
+        self._number(ups_form, "growth", "Growth margin", 0, 0, 500, " %", 1, "S_design = protected kVA × (1 + growth margin). Applies to UPS capacity, not battery autonomy demand.")
+        self._number(ups_form, "peak_kva", "Peak load (0 = none)", 0, 0, 100000, " kVA", 2, "Short-duration apparent load in kVA. Use the Inrush / startup tab for aggregate startup current and startup PF.")
         self._number(ups_form, "peak_duration", "Peak duration", 60, 0.1, 86400, " s", 1, "Required duration of the peak load. Product selection requires an exact published overload point.")
         self._choice(ups_form, "redundancy", "Redundancy", ["N", "N+1", "N+2", "2N", "2(N+1)"], "N", "N+1/N+2 retain capacity after module failures; 2N/2(N+1) duplicate power paths.")
         self._choice(ups_form, "architecture", "Architecture", [("Auto", "auto"), ("Modular frame", "modular"), ("Monolithic", "monolithic")], "auto", "Auto prefers a single base module when a bundled mathematical frame can carry the design load.")
@@ -202,7 +204,7 @@ class MainWindow(QMainWindow):
         self._number(ups_form, "pcc_demand", "PCC maximum demand current (0 = N/A)", 0, 0, 10000000, " A", 1, "IL used for Isc/IL and TDD. Supply all three PCC fields together.")
 
         battery_form = form_page("Battery")
-        battery_form.addRow(self._section("Battery selection & sizing — unchanged engine"))
+        battery_form.addRow(self._section("Battery selection & sizing"))
         self._choice(battery_form, "chemistry", "Chemistry", CHEMISTRIES, "VRLA/AGM", "DOD limits: VRLA/GEL 80%, LiFePO4 90%, flooded 75%, Ni-Cd 80% screening default.")
         self._choice(battery_form, "model", "Catalog model", [], None, "Embedded source-linked records. Use the Battery catalog tab to filter or import custom models.")
         self.battery_info = QLabel(); self.battery_info.setWordWrap(True); self.battery_info.setObjectName("Muted"); battery_form.addRow("Datasheet", self.battery_info)
@@ -276,7 +278,7 @@ class MainWindow(QMainWindow):
         self.plots: dict[str, PlotCanvas] = {}
         for key, label in [("discharge", "Discharge"), ("charge", "Charge"), ("efficiency", "Efficiency"),
                            ("runtime", "Runtime vs load"), ("peukert", "Peukert"), ("thdi", "THDi / harmonics"),
-                           ("redundancy", "Redundancy")]:
+                           ("redundancy", "Redundancy"), ("inrush", "Inrush / startup")]:
             canvas = PlotCanvas(); self.plots[key] = canvas; self.curve_tabs.addTab(canvas, label)
         right.addTab(curves_tab, "Curves")
 
@@ -361,6 +363,117 @@ class MainWindow(QMainWindow):
         layout.addWidget(QLabel("Select sizing method “IEEE 485 duty cycle” on the Design tab to use this profile."))
         return tab
 
+    def _build_inrush_tab(self) -> QWidget:
+        tab = QWidget(); layout = QVBoxLayout(tab)
+        title = QLabel("Load inrush and startup duty"); title.setObjectName("Title"); layout.addWidget(title)
+        note = QLabel(
+            "Enter each worst-case simultaneous startup event. Aggregate current is the total UPS-output line current "
+            "during the event, including starting and already-running load; for three-phase systems use line current. "
+            "The application derives kVA/kW, checks UPS overload evidence, battery DC current/C-rate, startup energy and "
+            "an approximate internal-resistance voltage sag. Unknown manufacturer capability remains unknown."
+        )
+        note.setWordWrap(True); layout.addWidget(note)
+        controls = QHBoxLayout(); layout.addLayout(controls)
+        for label, callback in [("Add startup event", lambda: self._add_inrush_row()),
+                                ("Remove selected", self._remove_inrush_row),
+                                ("Add motor example", lambda: self._add_inrush_row("Motor group", 180, 0.2, 0.25))]:
+            button = QPushButton(label); button.clicked.connect(callback); controls.addWidget(button)
+        self.inrush_table = QTableWidget(0, 6)
+        self.inrush_table.setHorizontalHeaderLabels([
+            "Event", "Aggregate current (A/phase)", "Duration (s)", "Startup PF", "Derived kVA", "Derived kW",
+        ])
+        self.inrush_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.inrush_table.setSelectionBehavior(QTableWidget.SelectRows)
+        self.inrush_table.itemChanged.connect(self._inrush_item_changed)
+        layout.addWidget(self.inrush_table)
+        self.inrush_preview = QLabel("No inrush events entered. Continuous and entered peak duty are still screened.")
+        self.inrush_preview.setWordWrap(True); self.inrush_preview.setObjectName("Card"); layout.addWidget(self.inrush_preview)
+        layout.addWidget(QLabel(
+            "Short inrush usually changes UPS overload and battery high-rate/voltage-sag checks, not autonomy Ah. "
+            "Long startup energy can govern capacity; use the IEEE 485 duty-cycle tab for time-sequenced autonomy profiles."
+        ))
+        return tab
+
+    def _add_inrush_row(self, name: str = "", current_a: float = 0.0,
+                        duration_s: float = 1.0, power_factor: float = 0.2) -> None:
+        row = self.inrush_table.rowCount(); self.inrush_table.insertRow(row)
+        blocked = self.inrush_table.blockSignals(True)
+        values = [name or f"Startup {row + 1}", f"{current_a:g}", f"{duration_s:g}", f"{power_factor:g}", "", ""]
+        for column, value in enumerate(values):
+            self.inrush_table.setItem(row, column, QTableWidgetItem(value))
+        self.inrush_table.blockSignals(blocked)
+        self._refresh_inrush_derived()
+        self._on_field_changed()
+        if not self._loading:
+            self._update_validation()
+            self._update_ups_preview()
+            self._update_report_preview()
+
+    def _remove_inrush_row(self) -> None:
+        rows = {index.row() for index in self.inrush_table.selectedIndexes()}
+        for row in sorted(rows, reverse=True):
+            self.inrush_table.removeRow(row)
+        self._refresh_inrush_derived()
+        self._on_field_changed()
+
+    def _inrush_item_changed(self, *_: Any) -> None:
+        if self._loading:
+            return
+        self._refresh_inrush_derived()
+        self._on_field_changed()
+
+    def _inrush_events(self) -> list[dict[str, Any]]:
+        events: list[dict[str, Any]] = []
+        for row in range(self.inrush_table.rowCount()):
+            name = self.inrush_table.item(row, 0).text().strip() if self.inrush_table.item(row, 0) else ""
+            current_text = self.inrush_table.item(row, 1).text().strip() if self.inrush_table.item(row, 1) else ""
+            duration_text = self.inrush_table.item(row, 2).text().strip() if self.inrush_table.item(row, 2) else ""
+            pf_text = self.inrush_table.item(row, 3).text().strip() if self.inrush_table.item(row, 3) else ""
+            if not any((name, current_text, duration_text, pf_text)):
+                continue
+            try:
+                events.append({
+                    "name": name or f"Startup {row + 1}",
+                    "aggregate_current_a": float(current_text),
+                    "duration_s": float(duration_text),
+                    "power_factor": float(pf_text),
+                })
+            except ValueError as exc:
+                raise ValueError(f"Invalid inrush value in row {row + 1}") from exc
+        return events
+
+    def _refresh_inrush_derived(self) -> None:
+        if not hasattr(self, "inrush_table"):
+            return
+        blocked = self.inrush_table.blockSignals(True)
+        try:
+            phase_factor = 3 ** 0.5 if self.fields["out_phase"].currentData() == 3 else 1.0
+            voltage = self.fields["out_v"].value()
+            maximum = 0.0
+            for row in range(self.inrush_table.rowCount()):
+                try:
+                    current_item = self.inrush_table.item(row, 1)
+                    pf_item = self.inrush_table.item(row, 3)
+                    if current_item is None or pf_item is None:
+                        raise ValueError("Incomplete inrush row")
+                    current_a = float(current_item.text())
+                    pf = float(pf_item.text())
+                    kva = phase_factor * voltage * current_a / 1000.0
+                    kw = kva * pf
+                    maximum = max(maximum, kva)
+                    self.inrush_table.setItem(row, 4, QTableWidgetItem(f"{kva:.3f}"))
+                    self.inrush_table.setItem(row, 5, QTableWidgetItem(f"{kw:.3f}"))
+                except (TypeError, ValueError):
+                    self.inrush_table.setItem(row, 4, QTableWidgetItem("—"))
+                    self.inrush_table.setItem(row, 5, QTableWidgetItem("—"))
+            count = self.inrush_table.rowCount()
+            self.inrush_preview.setText(
+                f"{count} startup event(s) • maximum derived apparent load {maximum:.3f} kVA. "
+                "Calculate for UPS overload and battery high-rate screens."
+            )
+        finally:
+            self.inrush_table.blockSignals(blocked)
+
     def _build_report_tab(self) -> QWidget:
         tab = QWidget(); layout = QVBoxLayout(tab)
         title = QLabel("Report & project"); title.setObjectName("Title"); layout.addWidget(title)
@@ -416,6 +529,7 @@ class MainWindow(QMainWindow):
         self.summary.setText("Inputs changed — recalculate before exporting.")
         self.statusBar().showMessage("Inputs changed — recalculate before exporting.")
         self._update_validation()
+        self._refresh_inrush_derived()
         self._update_ups_preview()
         self._update_report_preview()
 
@@ -436,7 +550,9 @@ class MainWindow(QMainWindow):
                 f"<b>{status}</b><br>{selected['total_modules']} × {selected['module_kva']:g} kVA "
                 f"({selected['installed_kva']:g} kVA installed) • {self.fields['redundancy'].currentText()}<br>"
                 f"Design load {selection['demand']['design_load_kva']:.2f} kVA / {selection['demand']['design_load_kw']:.2f} kW • "
-                f"normal loading {selected['normal_load_pct']:.1f}%"
+                f"normal loading {selected['normal_load_pct']:.1f}%<br>"
+                f"Governing transient {selection['demand']['governing_transient_kva']:.2f} kVA for "
+                f"{selection['demand']['governing_transient_duration_s']:g} s ({selection['demand']['governing_transient_name']})"
             )
         except Exception as exc:
             self.ups_preview.setText(f"<b>UPS requirements need attention</b><br>{exc}")
@@ -621,6 +737,7 @@ class MainWindow(QMainWindow):
             autonomy_hours=self.fields["hours"].value(), autonomy_minutes=self.fields["minutes"].value(),
             growth_margin_pct=self.fields["growth"].value(),
             peak_kva=peak_kva or None, peak_duration_s=self.fields["peak_duration"].value() if peak_kva else None,
+            inrush_events=self._inrush_events(),
             redundancy=self.fields["redundancy"].currentText(),
             required_iec_class=self.fields["iec_class"].currentText(),
             required_dynamic_class=self.fields["dynamic_class"].currentData(),
@@ -744,6 +861,14 @@ class MainWindow(QMainWindow):
                     widget.setValue(float(0 if value is None else value))
                 elif isinstance(widget, QLineEdit):
                     widget.setText(str(value))
+            self.inrush_table.setRowCount(0)
+            inrush_events = (nested or {}).get("inrush_events", inputs.get("inrush_events", []))
+            for event in inrush_events:
+                self._add_inrush_row(
+                    str(event.get("name", "Startup")), float(event.get("aggregate_current_a", 0)),
+                    float(event.get("duration_s", 1)), float(event.get("power_factor", 0.2)),
+                )
+            self._refresh_inrush_derived()
             self.duty_table.setRowCount(0)
             for section in inputs.get("duty_cycle", []):
                 self._add_duty_row(float(section["load_kva"]), float(section["duration_min"]))
@@ -796,6 +921,9 @@ class MainWindow(QMainWindow):
             "transformer_based": raw["topology"] == "transformer-based",
             "battery_capacity_ah": raw["custom_block_ah"] or model.rated_ah,
             "post_failure_load_pct": modules_needed(design_kva, raw["module_kva"], raw["redundancy"])["post_failure_load_pct"],
+            "ups_design_kva": design_kva,
+            "output_phases": raw["output_phases"],
+            "inrush_events": req.get("inrush_events", []),
         })
         return raw
 
@@ -844,7 +972,9 @@ class MainWindow(QMainWindow):
                 f"<b>{status_label}</b><br>{selected['total_modules']} × {selected['module_kva']:g} kVA "
                 f"({selected['installed_kva']:g} kVA installed) • {ups['requirements']['redundancy']}<br>"
                 f"Design demand {ups['demand']['design_load_kva']:.2f} kVA / {ups['demand']['design_load_kw']:.2f} kW • "
-                f"normal loading {selected['normal_load_pct']:.1f}% • post-failure {selected['post_failure_load_pct']:.1f}%"
+                f"normal loading {selected['normal_load_pct']:.1f}% • post-failure {selected['post_failure_load_pct']:.1f}%<br>"
+                f"Governing transient {ups['demand']['governing_transient_kva']:.2f} kVA for "
+                f"{ups['demand']['governing_transient_duration_s']:g} s • max battery inrush {results['inrush']['max_dc_current_a']:.1f} A"
             )
             self._populate_ups_candidates(ups)
             self.summary.setText(
@@ -863,7 +993,14 @@ class MainWindow(QMainWindow):
                 f"  Design load: {ups['demand']['design_load_kva']:.3f} kVA / {ups['demand']['design_load_kw']:.3f} kW",
                 f"  Selected: {selected['total_modules']} × {selected['module_kva']:g} kVA = {selected['installed_kva']:g} kVA installed",
                 f"  Normal loading: {selected['normal_load_pct']:.2f}%; post-failure: {selected['post_failure_load_pct']:.2f}%",
-                f"  Selection basis: {ups.get('selection_basis', selected.get('basis', 'See candidate table'))}", "",
+                f"  Selection basis: {ups.get('selection_basis', selected.get('basis', 'See candidate table'))}",
+                f"  Governing transient: {ups['demand']['governing_transient_kva']:.3f} kVA / {ups['demand']['governing_transient_kw']:.3f} kW for {ups['demand']['governing_transient_duration_s']:g} s ({ups['demand']['governing_transient_name']})", "",
+                "Inrush / startup screen:",
+                f"  Events: {results['inrush']['event_count']}",
+                f"  Maximum battery DC current: {results['inrush']['max_dc_current_a']:.1f} A total / {results['inrush']['max_dc_current_per_string_a']:.1f} A per string",
+                f"  Maximum current rate: {results['inrush']['max_c_rate_per_string_h1']:.3f} h^-1 per string",
+                f"  Startup-energy capacity: {results['inrush']['max_energy_required_ah']:.3f} Ah (governs: {results['inrush']['capacity_governs']})",
+                f"  {results['ups']['inrush_input_current_note']}", "",
                 f"Battery: {model.display_name}", f"Configuration: {battery['series_blocks']} series × {battery['parallel_strings']} parallel = {battery['total_blocks']} blocks",
                 f"String: {battery['string_voltage_v']:g} V nominal; {battery['installed_ah_per_string']:g} Ah installed",
                 f"End-discharge: {battery['end_string_voltage_v']:g} V; max charge: {battery['max_charge_string_voltage_v']:g} V; DC window {battery['dc_window_v'][0]:g}–{battery['dc_window_v'][1]:g} V",
@@ -901,7 +1038,11 @@ class MainWindow(QMainWindow):
             **inputs, "dual_bus": red["buses"] == 2, "battery_string_voltage": battery["string_voltage_v"],
             "n_series": battery["series_blocks"], "n_parallel": battery["parallel_strings"],
             "battery_model": battery["selected"]["model"], "battery_capacity_kwh": battery["installed_ah_per_string"] * battery["string_voltage_v"] / 1000,
-            "battery_fuse_a": max(1, round(inputs["load_kva"] * 1000 * inputs["output_power_factor"] / inputs["inverter_efficiency"] / battery["string_voltage_v"] * 1.25)),
+            "max_inrush_dc_current_a": self.results["inrush"]["max_dc_current_a"],
+            "battery_fuse_a": max(1, round(max(
+                inputs["load_kva"] * 1000 * inputs["output_power_factor"] / inputs["inverter_efficiency"] / battery["string_voltage_v"],
+                self.results["inrush"]["max_dc_current_a"],
+            ) * 1.25)),
             "autonomy_minutes": self.results["autonomy"]["total_minutes"], "total_modules": red["total_modules"],
             "normal_load_pct": red["normal_load_pct"], "post_failure_load_pct": red["post_failure_load_pct"],
             "thdi": self.results["ups"]["pulse"]["thdi_pct"],
@@ -932,6 +1073,12 @@ class MainWindow(QMainWindow):
             "peukert": peukert_curve_figure(selected.get("capacity_c10_ah") or selected.get("capacity_c20_ah") or selected.get("capacity_c8_ah") or b["block_ah"], 10 if selected.get("capacity_c10_ah") else (20 if selected.get("capacity_c20_ah") else 8), b["peukert_exponent"]),
             "thdi": thdi_bar_figure(selected_pulses=r["inputs"]["pulses"]),
             "redundancy": redundancy_figure(r["redundancy"]),
+            "inrush": inrush_curve_figure(
+                r["inrush"]["events"], design_kva=r["ups_selection"]["demand"]["design_load_kva"],
+                installed_kva=r["ups_selection"]["selected"]["installed_kva"],
+                surviving_kva=r["ups_selection"]["selected"].get(
+                    "surviving_kva", r["ups_selection"]["selected"]["surviving_modules"] * r["ups_selection"]["selected"]["module_kva"]),
+            ),
         }
         self.curve_figures = figures
         for key, figure in figures.items():
@@ -955,6 +1102,8 @@ class MainWindow(QMainWindow):
                 f"UPS status: {ups['status']}",
                 f"UPS selection: {selected['total_modules']} × {selected['module_kva']:g} kVA ({selected['installed_kva']:g} kVA installed)",
                 f"UPS design demand: {ups['demand']['design_load_kva']:.3f} kVA / {ups['demand']['design_load_kw']:.3f} kW",
+                f"Governing transient: {ups['demand']['governing_transient_kva']:.3f} kVA for {ups['demand']['governing_transient_duration_s']:g} s",
+                f"Inrush events: {r['inrush']['event_count']}; max battery DC current {r['inrush']['max_dc_current_a']:.1f} A; max C-rate {r['inrush']['max_c_rate_per_string_h1']:.3f} h^-1",
             ])
         text.extend([
             f"Battery: {r['battery']['selected']['brand']} {r['battery']['selected']['model']}",

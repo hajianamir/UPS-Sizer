@@ -30,7 +30,7 @@ def product(**updates):
         input_voltage=400, output_voltage=400, frequency_hz=50,
         max_ambient_c=40, max_altitude_m=1000,
         operating_points=[UPSOperatingPoint(load_percent=100 / 3, efficiency=.96, input_power_factor=.99, input_thdi_percent=4)],
-        overload_points=[UPSOverloadPoint(load_percent=120, duration_seconds=60)],
+        overload_points=[UPSOverloadPoint(load_percent=120, duration_seconds=60, load_kw_percent=120)],
     )
     values.update(updates)
     return UPSProduct(**values)
@@ -155,7 +155,8 @@ def test_reports_include_requirements_based_ups_selection(tmp_path):
     workbook = load_workbook(path)
     assert {"UPS Selection", "UPS Candidates"}.issubset(workbook.sheetnames)
     assert workbook["Summary"]["B9"].value == "frame-screen-only"
-    assert workbook["UPS Selection"]["B6"].value == 15
+    properties = {row[0].value: row[1].value for row in workbook["UPS Selection"].iter_rows(min_row=2)}
+    assert properties["module_kva"] == 15
 
 
 def test_ups_growth_and_redundancy_do_not_change_battery_engine_results():

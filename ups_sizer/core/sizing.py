@@ -193,13 +193,126 @@ def estimate_charge_curve(*, string_voltage: float, cells: int, chemistry: str,
     return [{"hours": hour, "voltage_v": voltage} for hour, voltage in stages]
 
 
+def _inrush_energy_screen(config: SizingInput, *, string_voltage: float,
+                          correction: float, dod: float) -> dict[str, Any]:
+    """Screen startup energy separately from the autonomy capacity result.
+
+    The larger of autonomy capacity and standalone startup-energy capacity is
+    used. A startup that overlaps a specific autonomy sequence should be
+    represented in the duty-cycle tab so the time ordering is not double-counted.
+    """
+    req = config.ups_requirements
+    duties = [] if req is None else req.inrush_duties
+    events: list[dict[str, Any]] = []
+    for duty in duties:
+        p_dc_w = duty["kw"] * 1000.0 / config.inverter_efficiency
+        energy_wh = p_dc_w * duty["duration_s"] / 3600.0
+        required_ah = energy_wh * correction / (string_voltage * dod)
+        events.append({
+            "source": "inrush",
+            "name": duty["name"],
+            "aggregate_current_a": duty["aggregate_current_a"],
+            "duration_s": duty["duration_s"],
+            "power_factor": duty["power_factor"],
+            "output_kva": duty["kva"],
+            "output_kw": duty["kw"],
+            "dc_power_w": p_dc_w,
+            "energy_wh": energy_wh,
+            "energy_required_ah": required_ah,
+        })
+    return {
+        "events": events,
+        "event_count": len(events),
+        "max_output_kva": max((event["output_kva"] for event in events), default=0.0),
+        "max_output_kw": max((event["output_kw"] for event in events), default=0.0),
+        "max_dc_power_w": max((event["dc_power_w"] for event in events), default=0.0),
+        "max_energy_wh": max((event["energy_wh"] for event in events), default=0.0),
+        "max_energy_required_ah": max((event["energy_required_ah"] for event in events), default=0.0),
+        "warning": (
+            "Startup energy is screened as a standalone event. Use the duty-cycle profile when startup "
+            "overlaps a defined autonomy sequence; high-rate discharge and DC protection still require manufacturer data."
+        ),
+    }
+
+
+def _inrush_operating_screen(config: SizingInput, battery: BatteryModel, *,
+                             n_series: int, n_parallel: int, string_voltage: float,
+                             end_string_v: float, installed_ah: float,
+                             energy_screen: dict[str, Any]) -> dict[str, Any]:
+    """Add DC current, rate, voltage-sag and exact-current-evidence screens."""
+    result = dict(energy_screen)
+    result["events"] = []
+    events: list[dict[str, Any]] = []
+    minimum_parallel_from_evidence = 0
+    for energy_event in energy_screen["events"]:
+        event = dict(energy_event)
+        dc_current_total_a = event["dc_power_w"] / end_string_v
+        dc_current_per_string_a = dc_current_total_a / n_parallel
+        c_rate = dc_current_per_string_a / installed_ah
+        resistance_mohm = battery.internal_resistance_mohm
+        if resistance_mohm is None:
+            voltage_drop_v = None
+            terminal_voltage_v = None
+            resistance_basis = "Unknown — catalog internal resistance not supplied"
+        else:
+            string_resistance_ohm = n_series * resistance_mohm / 1000.0
+            voltage_drop_v = dc_current_per_string_a * string_resistance_ohm
+            terminal_voltage_v = end_string_v - voltage_drop_v
+            resistance_basis = "Catalog per-block internal resistance; approximate ohmic screen only"
+        duration_min = event["duration_s"] / 60.0
+        current_matches = [row for row in battery.discharge_current_rows
+                           if math.isclose(row.runtime_minutes, duration_min, rel_tol=1e-9, abs_tol=1e-8)
+                           and math.isclose(row.end_voltage_per_cell, config.end_voltage_per_cell, rel_tol=1e-9, abs_tol=1e-8)]
+        if len(current_matches) == 1:
+            published_current_a = current_matches[0].current_a
+            current_status = ("within_exact_published_current_point"
+                              if published_current_a + 1e-9 >= dc_current_per_string_a
+                              else "below_exact_published_current_point")
+            minimum_parallel_from_evidence = max(
+                minimum_parallel_from_evidence,
+                math.ceil(dc_current_total_a / published_current_a - 1e-12),
+            )
+            current_evidence = current_matches[0].model_dump()
+        else:
+            published_current_a = None
+            current_status = "unknown"
+            current_evidence = None
+        event.update({
+            "dc_current_a": dc_current_total_a,
+            "dc_current_per_string_a": dc_current_per_string_a,
+            "c_rate_per_string_h1": c_rate,
+            "voltage_drop_v": voltage_drop_v,
+            "estimated_terminal_voltage_v": terminal_voltage_v,
+            "internal_resistance_basis": resistance_basis,
+            "high_rate_current_status": current_status,
+            "published_current_a": published_current_a,
+            "current_evidence": current_evidence,
+        })
+        events.append(event)
+    result.update({
+        "events": events,
+        "max_dc_current_a": max((event["dc_current_a"] for event in events), default=0.0),
+        "max_dc_current_per_string_a": max((event["dc_current_per_string_a"] for event in events), default=0.0),
+        "max_c_rate_per_string_h1": max((event["c_rate_per_string_h1"] for event in events), default=0.0),
+        "max_voltage_drop_v": max((event["voltage_drop_v"] for event in events if event["voltage_drop_v"] is not None), default=None),
+        "minimum_parallel_strings_from_current_evidence": minimum_parallel_from_evidence,
+        "all_exact_current_evidence_available": bool(events) and all(event["high_rate_current_status"] != "unknown" for event in events),
+        "kw_overload_evidence_note": (
+            "UPS kVA overload evidence does not establish a separate kW overload curve; "
+            "catalog load_kw_percent is required when a transient exceeds surviving continuous kW."
+        ),
+    })
+    return result
+
+
 def calculate_sizing(config: SizingInput, battery: BatteryModel,
                      ups_products: list[UPSProduct] | None = None) -> dict[str, Any]:
     """Run the complete screening calculation and return JSON-safe results.
 
-    Battery calculations intentionally use the original protected load.  The
-    optional requirements model governs the UPS power path only, so adding UPS
-    growth or redundancy cannot silently change the completed battery engine.
+    Battery autonomy calculations intentionally use the original protected load:
+    adding UPS growth or redundancy cannot silently change completed battery
+    demand. Explicit startup/inrush events are a separate battery duty and are
+    screened for energy, DC current, C-rate and approximate voltage sag.
     """
     if battery.chemistry != config.chemistry:
         raise SizingError(f"Selected battery is {battery.chemistry}, but configuration chemistry is {config.chemistry}")
@@ -326,6 +439,18 @@ def calculate_sizing(config: SizingInput, battery: BatteryModel,
         method_used = "energy-peukert"
         warnings.append("Peukert/energy sizing is an approximation, not a manufacturer runtime guarantee.")
 
+    autonomy_required_ah = required_ah
+    inrush_energy = _inrush_energy_screen(
+        config, string_voltage=string_voltage, correction=correction, dod=dod,
+    )
+    inrush_capacity_governs = inrush_energy["max_energy_required_ah"] > required_ah + 1e-9
+    if inrush_capacity_governs:
+        warnings.append(
+            f"Standalone startup-energy screen ({inrush_energy['max_energy_required_ah']:.2f} Ah) governs "
+            f"over the autonomy-method capacity ({required_ah:.2f} Ah); represent overlapping startup duty in the duty-cycle profile."
+        )
+        required_ah = inrush_energy["max_energy_required_ah"]
+
     config_strings = string_configuration(required_ah, block_ah, block_voltage, string_voltage)
     n_parallel = config_strings["n_parallel"]
     total_blocks = config_strings["total_blocks"]
@@ -336,6 +461,26 @@ def calculate_sizing(config: SizingInput, battery: BatteryModel,
         total_blocks = n_series * n_parallel
         installed_ah = n_parallel * block_ah
     capacity_margin_pct = (installed_ah / required_ah - 1) * 100
+    inrush = _inrush_operating_screen(
+        config, battery, n_series=n_series, n_parallel=n_parallel,
+        string_voltage=string_voltage, end_string_v=end_string_v,
+        installed_ah=installed_ah, energy_screen=inrush_energy,
+    )
+    inrush["capacity_governs"] = inrush_capacity_governs
+    inrush["autonomy_method_required_ah"] = autonomy_required_ah
+    inrush["capacity_increment_ah"] = max(0.0, inrush_energy["max_energy_required_ah"] - autonomy_required_ah)
+    evidence_parallel = inrush["minimum_parallel_strings_from_current_evidence"]
+    if evidence_parallel > n_parallel:
+        warnings.append(
+            f"Parallel strings increased from {n_parallel} to {evidence_parallel} to meet exact catalog "
+            "high-rate discharge-current evidence for an inrush event."
+        )
+        n_parallel = evidence_parallel
+        total_blocks = n_series * n_parallel
+        installed_ah = n_parallel * block_ah
+        capacity_margin_pct = (installed_ah / required_ah - 1) * 100
+        if manufacturer_result:
+            manufacturer_result["parallel_strings"] = n_parallel
 
     runtimes_min = {
         str(load): _runtime_at_load(
@@ -370,6 +515,25 @@ def calculate_sizing(config: SizingInput, battery: BatteryModel,
         }
     if runtimes_min["100"] + 1e-6 < config.autonomy_total_minutes:
         raise SizingError("Selected installation does not meet the requested autonomy under the screening model")
+    inrush = _inrush_operating_screen(
+        config, battery, n_series=n_series, n_parallel=n_parallel,
+        string_voltage=string_voltage, end_string_v=end_string_v,
+        installed_ah=installed_ah, energy_screen=inrush_energy,
+    )
+    inrush["capacity_governs"] = inrush_capacity_governs
+    inrush["autonomy_method_required_ah"] = autonomy_required_ah
+    inrush["capacity_increment_ah"] = max(0.0, inrush_energy["max_energy_required_ah"] - autonomy_required_ah)
+    if inrush["event_count"]:
+        warnings.append(inrush["warning"])
+        if not inrush["all_exact_current_evidence_available"]:
+            warnings.append("One or more inrush events lack exact manufacturer high-rate discharge-current data at the event duration and cutoff; battery current capability remains unknown.")
+        for event in inrush["events"]:
+            if event["estimated_terminal_voltage_v"] is not None and event["estimated_terminal_voltage_v"] < dc_min:
+                warnings.append(
+                    f"Inrush event '{event['name']}' has an approximate ohmic terminal voltage "
+                    f"{event['estimated_terminal_voltage_v']:.1f} V below the inverter DC minimum {dc_min:g} V; "
+                    "increase parallel strings or verify manufacturer high-rate data."
+                )
     config_strings = string_configuration(required_ah, block_ah, block_voltage, string_voltage)
     config_strings.update({"n_parallel": n_parallel, "total_blocks": total_blocks,
                            "total_ah_installed": installed_ah,
@@ -467,7 +631,7 @@ def calculate_sizing(config: SizingInput, battery: BatteryModel,
         {"item": "UPS modules", "qty": redundancy["total_modules"], "spec": f"{module_kva:g} kVA each, {topology}, {iec_class}, {pulses}-pulse", "unit_price": "", "total": ""},
         {"item": "Battery blocks", "qty": total_blocks, "spec": f"{battery.display_name}; {n_series}s × {n_parallel}p; {installed_ah:g} Ah/string", "unit_price": "", "total": ""},
         {"item": "Battery racks/cabinets", "qty": max(1, n_parallel), "spec": f"Total battery mass approximately {total_weight:.1f} kg; engineer to verify floor loading and access", "unit_price": "", "total": ""},
-        {"item": "DC string fuse/CB", "qty": n_parallel, "spec": "Rating, DC poles, interrupting rating and selectivity to be engineered", "unit_price": "", "total": ""},
+        {"item": "DC string fuse/CB", "qty": n_parallel, "spec": f"Normal DC current screen {battery_power_w / end_string_v:.1f} A; inrush DC current screen {inrush['max_dc_current_a']:.1f} A. Rating, DC poles, interrupting rating and selectivity to be engineered", "unit_price": "", "total": ""},
         {"item": "Interblock links", "qty": max(0, total_blocks - n_parallel), "spec": f"Terminal {battery.terminal}; torque and conductor size per manufacturer", "unit_price": "", "total": ""},
         {"item": "Static bypass", "qty": redundancy["buses"], "spec": "Rating and synchronization to be verified", "unit_price": "", "total": ""},
         {"item": "Maintenance bypass", "qty": redundancy["buses"], "spec": "Wrap-around maintenance bypass; make-before-break arrangement to be verified", "unit_price": "", "total": ""},
@@ -493,6 +657,30 @@ def calculate_sizing(config: SizingInput, battery: BatteryModel,
         {"item": "Output current", "formula": "kVA × 1000 / (V × √3)", "value": out_current, "unit": "A"},
         {"item": "Annual energy loss", "formula": "(P_out/η − P_out) × annual hours", "value": annual_loss_kwh, "unit": "kWh/year"},
     ]
+    for event in inrush["events"]:
+        calculations.extend([
+            {
+                "item": f"Inrush '{event['name']}' battery DC current",
+                "formula": "I_DC = P_startup,kW × 1000 / (η_inverter × V_string,end)",
+                "value": event["dc_current_a"], "unit": "A",
+            },
+            {
+                "item": f"Inrush '{event['name']}' current rate",
+                "formula": "C-rate = I_DC,per-string / installed Ah per string",
+                "value": event["c_rate_per_string_h1"], "unit": "h^-1",
+            },
+            {
+                "item": f"Inrush '{event['name']}' startup energy capacity",
+                "formula": "C_start = P_DC × t × correction / (V_string × DOD)",
+                "value": event["energy_required_ah"], "unit": "Ah",
+            },
+        ])
+        if event["voltage_drop_v"] is not None:
+            calculations.append({
+                "item": f"Inrush '{event['name']}' ohmic voltage drop",
+                "formula": "ΔV = I_DC,per-string × N_series × R_block",
+                "value": event["voltage_drop_v"], "unit": "V",
+            })
 
     return {
         "inputs": config.model_dump(mode="json"),
@@ -507,7 +695,7 @@ def calculate_sizing(config: SizingInput, battery: BatteryModel,
             "dc_window_v": [dc_min, dc_max], "dod": dod, "peukert_exponent": exponent,
             "peukert_fraction": peukert_fraction, "capacity_margin_pct": capacity_margin_pct,
             "sizing_method": method_used, "manufacturer_power": manufacturer_result,
-            "duty_cycle": duty_result,
+            "duty_cycle": duty_result, "inrush": inrush,
         },
         "battery_sizing": {
             "runtime_minutes": config.autonomy_total_minutes, "required_ah": required_ah,
@@ -517,6 +705,8 @@ def calculate_sizing(config: SizingInput, battery: BatteryModel,
             "method": method_used, "temperature_factor": temp["factor"],
             "temperature_basis": temp["basis"], "aging_factor": config.aging_factor,
             "design_margin": config.design_margin, "dod": dod,
+            "inrush_energy_required_ah": inrush["max_energy_required_ah"],
+            "inrush_capacity_governs": inrush_capacity_governs,
             "warning": "Preliminary screening only; manufacturer and engineering verification required.",
         },
         "string_config": config_strings,
@@ -526,10 +716,15 @@ def calculate_sizing(config: SizingInput, battery: BatteryModel,
             "pulse": pulse, "efficiency_at_normal_load_pct": efficiency * 100,
             "normal_module_load_pct": redundancy["normal_load_pct"],
             "annual_loss_kwh": annual_loss_kwh, "input_current_note": "Excludes battery recharge; balanced supply assumed.",
+            "max_inrush_output_current_a": max((duty["aggregate_current_a"] for duty in ([] if config.ups_requirements is None else config.ups_requirements.inrush_duties)), default=0.0),
+            "max_inrush_dc_current_a": inrush["max_dc_current_a"],
+            "max_inrush_c_rate_per_string_h1": inrush["max_c_rate_per_string_h1"],
+            "inrush_input_current_note": "Unknown without manufacturer overload input current, power factor and efficiency; not fabricated.",
             "requirements_based": ups_selection is not None,
             "selection_status": None if ups_selection is None else ups_selection["status"],
         },
         "ups_selection": ups_selection,
+        "inrush": inrush,
         "redundancy": redundancy,
         "runtime": {"minutes_by_load_percent": runtimes_min,
                     "meets_requested_autonomy": runtimes_min["100"] >= config.autonomy_total_minutes,

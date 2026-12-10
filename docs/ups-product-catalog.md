@@ -54,12 +54,15 @@ Each overload point requires:
 }
 ```
 
+Optional overload field `load_kw_percent` may be added to an overload point. It records the manufacturer's exact maximum overload percentage of continuous rated kW at that point. When supplied, the application checks both required kVA and required kW against the point; required kW above the published kW capability is rejected. It is required whenever a transient exceeds surviving continuous kW: without it, a kVA overload point does not establish independent kW overload capability and the product is rejected with an explicit unknown-kW-evidence reason.
+
 Optional ranking fields are `footprint_m2`, `weight_kg`, `acquisition_cost` and `currency`. Cost requires a currency. Missing optional values remain unknown and are not guessed.
 
 ## Evidence rules
 
 - The calculated normal load percentage must match an operating point. The application does not interpolate or extrapolate efficiency, PF or THDi.
-- Peak duty must match an overload point whose duration is at least the requested duration.
+- Every peak and startup/inrush duty must match an overload point whose duration is at least the requested duration. Startup current is converted to kVA/kW and screened like other transient duties; no input-current, PF or efficiency curve is inferred for overload operation.
+- Optional overload `load_kw_percent`, when present, must cover the required kW load. Missing values remain unknown rather than being guessed from the kVA rating.
 - Manufacturer conditions must be recorded. Confirm that they match the actual site before procurement.
 - A product is rejected if any mandatory requirement lacks evidence. Rejection reasons appear in the candidate table and reports.
 - The example values in the help are schema illustrations only. Never treat them as manufacturer data.

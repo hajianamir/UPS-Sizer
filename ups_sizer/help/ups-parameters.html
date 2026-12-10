@@ -8,7 +8,7 @@
 </head>
 <body>
 <header><p class="eyebrow">Engineering Reference</p><h1>UPS sizing parameters</h1><p class="lead">Physical meaning, sizing effect, formulas and evidence requirements for the UPS power path.</p></header>
-<nav><a href="index.html">Start</a><a href="battery-parameters.html">Battery parameters</a><a href="standards.html">Standards</a><a href="product-evidence.html">Product evidence</a></nav>
+<nav><a href="index.html">Start</a><a href="quick-help.html">Quick help</a><a href="battery-parameters.html">Battery parameters</a><a href="standards.html">Standards</a><a href="product-evidence.html">Product evidence</a></nav>
 <main>
 <section>
 <div class="callout info"><strong>UPS rating and battery autonomy are different design problems.</strong> Autonomy determines stored energy and charger capability. Once the load is known, a longer autonomy does not automatically require a larger UPS power rating; it requires a larger battery system and may require a larger charger.</div>
@@ -40,7 +40,7 @@
 <article class="parameter" id="growth">
 <h3>UPS growth margin (%)</h3>
 <p><span class="meta">Physical meaning</span><br>An explicit allowance for future load growth or demand uncertainty over the UPS service period.</p>
-<p><span class="meta">Effect on sizing</span><br>Multiplies protected kVA before module selection. It is intentionally separate from the battery design margin so the completed battery engine is not silently changed.</p>
+<p><span class="meta">Effect on sizing</span><br>Multiplies protected kVA before module selection. It is intentionally separate from the battery design margin so UPS growth does not alter battery autonomy demand.</p>
 <div class="formula">S<sub>design</sub> = S<sub>load</sub> × (1 + g/100)</div>
 <p><span class="meta">Evidence</span><br>No universal growth percentage is mandated by the application. Record the planning basis. A 0% margin is valid only when future load is controlled elsewhere.</p>
 </article>
@@ -51,6 +51,18 @@
 <p><span class="meta">Effect on sizing</span><br>Requires a manufacturer overload curve that covers both the requested percentage of the surviving UPS rating and the requested duration. No interpolation or extrapolation is used.</p>
 <div class="formula">Peak loading(%) = 100 × S<sub>peak</sub> / S<sub>surviving</sub></div>
 <p><span class="meta">Evidence</span><br>An exact published overload point at or above the required load and duration is required. Peak duty without evidence is reported as unknown and makes a product ineligible.</p>
+<p><span class="meta">Active-power limit</span><br>Both kVA and kW are checked: Peak kW loading(%) = 100 × (S<sub>peak</sub> × PF) / P<sub>surviving</sub>. If a catalog overload row includes <code>load_kw_percent</code>, required overload kW must not exceed that published value. A kVA curve alone must not be assumed to establish an independent kW overload curve.</p>
+</article>
+
+<article class="parameter" id="inrush">
+<h3>Load inrush and startup events</h3>
+<p><span class="meta">Physical meaning</span><br>A time-limited aggregate current at the UPS output during a simultaneous startup event. Enter the worst-case total line current, including starting equipment and already-running load. For three-phase systems this is line current, not phase current; for single-phase systems it is total current. Motor locked-rotor current alone is not the aggregate UPS duty unless nothing else is running.</p>
+<div class="formula">S<sub>inrush</sub>(kVA) = √3 × V<sub>LL</sub>(V) × I<sub>aggregate</sub>(A) / 1000 (3φ)<br>S<sub>inrush</sub>(kVA) = V<sub>LN</sub> × I<sub>aggregate</sub> / 1000 (1φ)<br>P<sub>inrush</sub>(kW) = S<sub>inrush</sub> × PF<sub>startup</sub></div>
+<p><span class="meta">Units</span><br>Enter aggregate current in amperes, duration in seconds and startup PF as a ratio from 0 to 1 (for example, 0.25). Derived kVA and kW appear beside each event.</p>
+<p><span class="meta">Effect on sizing</span><br>Each event is added to continuous and entered peak duty. The UPS screen compares the required kVA and kW with surviving continuous ratings after the configured redundancy. Exceeding either rating requires an exact published overload point for the event duration. Input current, input PF and efficiency during overload remain unknown unless the manufacturer publishes those conditions.</p>
+<p><span class="meta">Battery effect</span><br>Short startup usually affects battery discharge-current rate, internal-resistance voltage sag and protection rather than autonomy Ah. Long startup can add enough energy to govern capacity. See the <a href="battery-parameters.html#inrush">battery startup calculations</a> for DC current, C-rate, energy and voltage-sag formulas.</p>
+<p><span class="meta">Workflow</span><br>Add one row per credible simultaneous event on <b>Inrush / startup</b>. Use the event duration, not the complete acceleration time when peak current lasts only briefly. If events have different timings, screen each separately; if startup overlaps a defined autonomy sequence, model the ordered load-versus-time profile on <b>IEEE 485 duty cycle</b>.</p>
+<p><span class="meta">Evidence and limitations</span><br>Obtain motor/VFD/transformer starting data and the UPS manufacturer's overload curve. Battery checks require high-rate discharge-current capability, internal resistance, BMS/DC protection limits and thermal data. Missing values remain unknown. No harmonic spectrum, reverse power flow, cable protection or short-circuit withstand is inferred from aggregate RMS current.</p>
 </article>
 
 <article class="parameter" id="redundancy">

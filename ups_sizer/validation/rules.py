@@ -65,4 +65,42 @@ def validate_configuration(cfg: dict) -> tuple[list[str], list[str]]:
         warnings.append("Industrial ≥300 kVA: consider 18-pulse; verify THDi using manufacturer data and a site PCC study.")
     if cfg.get("chemistry") in ("Li-ion (LiFePO4)", "Ni-Cd"):
         warnings.append("IEEE 485 lead-acid sizing does not establish lithium-ion or Ni-Cd capability; use chemistry-specific manufacturer data.")
+    events = cfg.get("inrush_events", [])
+    if not isinstance(events, list):
+        errors.append("Inrush events must be a list.")
+        events = []
+    names: list[str] = []
+    voltage = _number(cfg.get("output_voltage"))
+    phases = _number(cfg.get("output_phases"), 3)
+    phase_factor = math.sqrt(3.0) if phases == 3 else 1.0
+    for event in events:
+        if not isinstance(event, dict):
+            errors.append("Each inrush event must be an object.")
+            continue
+        raw_name = str(event.get("name", "")).strip()
+        if not raw_name:
+            errors.append("Inrush event names must not be blank.")
+        name = raw_name or "Unnamed startup"
+        names.append(name.casefold())
+        current_a = _number(event.get("aggregate_current_a"))
+        duration_s = _number(event.get("duration_s"))
+        power_factor = _number(event.get("power_factor"))
+        if current_a <= 0:
+            errors.append(f"Inrush '{name}' aggregate current must be > 0.")
+        if duration_s <= 0:
+            errors.append(f"Inrush '{name}' duration must be > 0.")
+        if not 0 < power_factor <= 1:
+            errors.append(f"Inrush '{name}' power factor must be > 0 and <= 1.")
+        if voltage > 0 and current_a > 0:
+            current_kva = phase_factor * voltage * current_a / 1000.0
+            design_kva = _number(cfg.get("ups_design_kva", cfg.get("kva")))
+            if design_kva > 0 and current_kva > design_kva * 1.000001:
+                warnings.append(
+                    f"Inrush '{name}' derives {current_kva:.3f} kVA, above design continuous load; "
+                    "obtain exact UPS overload evidence for the resulting kVA/kW and duration."
+                )
+    if len(names) != len(set(names)):
+        errors.append("Inrush event names must be unique.")
+    if events:
+        warnings.append("Inrush screening does not replace exact high-rate discharge data, BMS current limits, cable/connector ratings or DC protection studies.")
     return errors, warnings

@@ -6,13 +6,14 @@ UPS Sizer is a local PySide6 desktop application for exploring UPS/battery confi
 
 - requirements-led UPS frame/module sizing from protected load, autonomy, growth, redundancy and duty;
 - evidence-backed UPS product ranking with exact manufacturer operating and overload points;
-- academic formula-based engineering help packaged as Microsoft CHM;
-- constant-power, duty-cycle, and battery engineering screens (battery engine unchanged);
+- concise quick help and a formula-based engineering reference packaged as Microsoft CHM;
+- aggregate startup/inrush events checked against UPS overload and battery high-rate/energy limits;
+- constant-power, duty-cycle, and battery engineering screens (autonomy demand remains based on the original protected load);
 - VRLA, lithium, and Ni-Cd screening defaults with explicit overrides;
 - C8/C10/C20 catalog capacity selection and an independent Peukert runtime check;
 - source-linked, curated battery catalogs plus user-imported JSON catalogs;
 - conceptual SLD generation with uniwire, built-in SVG fallback, and optional Graphviz;
-- discharge, charge, efficiency, runtime, Peukert, THDi, and redundancy plots;
+- discharge, charge, efficiency, runtime, Peukert, THDi, redundancy, and startup/inrush plots;
 - PDF, Excel, BOM CSV, and deterministic `.upsproj` save/load;
 - portable/per-user data directories, light/dark themes, and a packaged smoke-test entry point.
 
@@ -44,7 +45,9 @@ A successful run writes `smoke_result.json` with `"status": "PASS"`, the selecte
 
 The UPS workflow asks for the protected load, required backup time and engineering requirements, then derives the UPS frame/module count. The user is not asked to choose the UPS size. The mathematical screen applies growth, peak duty, kVA/kW limits, redundancy, IEC 62040-3 requirements, topology/isolation, environment, DC-window compatibility and explicit ranking rules. With no product catalog it returns a clearly labeled frame screen. With imported source-identified products it ranks only candidates that satisfy every requirement using exact manufacturer operating and overload points; missing evidence remains unknown and makes a product ineligible.
 
-The existing battery engine then sizes the battery string, charger, ventilation and estimated runtime from the original protected load and requested autonomy. Battery capacity selection uses an energy/Peukert estimate with C8 → C10 → C20 catalog preference, then increases parallel strings until an independent runtime cross-check satisfies the requested autonomy. Series blocks are constrained by the inverter DC window. UPS growth and redundancy do not silently alter battery results.
+The battery engine sizes the battery string, charger, ventilation and estimated runtime from the original protected load and requested autonomy. Battery capacity selection uses an energy/Peukert estimate with C8 → C10 → C20 catalog preference, then increases parallel strings until an independent runtime cross-check satisfies the requested autonomy. Series blocks are constrained by the inverter DC window. UPS growth and redundancy do not silently alter autonomy demand.
+
+Each explicit startup/inrush event is then screened separately. Aggregate UPS-output current and startup PF derive transient kVA/kW. Every transient must fit surviving continuous ratings or have exact manufacturer overload evidence, including a published kW overload percentage when kW exceeds its continuous rating. Battery screening calculates DC current at end-discharge voltage, current rate per string, standalone startup energy and an approximate internal-resistance voltage sag. The larger of autonomy-method Ah and standalone startup-energy Ah is selected. Exact manufacturer discharge-current rows at the event duration and cutoff can increase the parallel-string count; missing high-rate data remains unknown. Long startup can govern capacity, while short inrush often affects current/protection checks without materially changing autonomy Ah. Use the IEEE 485 duty-cycle profile when startup overlaps a time-sequenced autonomy load profile.
 
 Duty-cycle periods use explicitly supplied manufacturer Kt factors. IEEE 485 is a lead-acid reference, not a general lithium or Ni-Cd standard. Temperature factors and voltage limits must be appropriate for the selected battery and UPS.
 
@@ -56,7 +59,9 @@ The engine reports assumptions and warnings, including:
 - the 1.2C/I charger result is a simplified screen, not a verified recharge time;
 - ventilation uses a preliminary IEC 62485-2 screening basis and is not a room design;
 - `N` provides no redundant survival after a module failure;
-- pulse THDi is an assumed screening value, not an IEEE 519 compliance verdict.
+- pulse THDi is an assumed screening value, not an IEEE 519 compliance verdict;
+- aggregate inrush current does not model harmonics, unbalance, reverse power flow, protection selectivity or short-circuit withstand;
+- unknown battery high-rate discharge capability and missing UPS overload input current/PF/efficiency remain explicit evidence gaps.
 
 Detailed calculations and warnings appear in the GUI and are included in exports. See [research/engineering_notes.md](research/engineering_notes.md) for formulas, limitations, and sources.
 
@@ -70,7 +75,7 @@ UPS products are intentionally not bundled. Use **UPS products → Import UPS pr
 
 ## Engineering help (CHM)
 
-The **Engineering help** button opens the packaged Microsoft Compiled HTML Help file, `ups_sizer/help/UPS_Sizer_Help.chm`, on Windows. Source HTML remains available as a fallback on other platforms. The help explains each UPS and battery parameter, its physical meaning, sizing effect, formulas, evidence requirements and standards limitations.
+The **Engineering help** button opens the packaged Microsoft Compiled HTML Help file, `ups_sizer/help/UPS_Sizer_Help.chm`, on Windows. Source HTML remains available as a fallback on other platforms. Start with **Quick help** for the workflow, governing-result guide, input checklist and formula card. Detailed UPS and battery topics explain each parameter's physical meaning, sizing effect, formulas, evidence requirements and standards limitations, including startup/inrush calculations and their limits.
 
 To rebuild the CHM on Windows with HTML Help Workshop or Free Pascal:
 
@@ -82,8 +87,8 @@ The dedicated `Build CHM engineering help` GitHub Actions workflow compiles and 
 
 ## Reports and diagrams
 
-- PDF includes inputs, requirements-based UPS selection, battery results, warnings, auditable equations, the SLD, and available curves.
-- Excel provides structured inputs, calculations, UPS selection/candidates, and catalog context.
+- PDF includes inputs, requirements-based UPS selection, per-event transient/inrush results, battery results, warnings, auditable equations, the SLD, and available curves.
+- Excel provides structured inputs, calculations, UPS selection/candidates, UPS transient duty, inrush/startup battery checks, and catalog context.
 - BOM CSV is a screening list, not a purchasing specification.
 - SLD output is conceptual only. Static/maintenance bypass, DC protection, conductor sizing, grounding, ratings, and selectivity require engineering design.
 - `.upsproj` files store validated inputs, selected models, custom models, results, diagram, and metadata as deterministic JSON.
@@ -95,7 +100,7 @@ python -m pip install -e ".[dev]"
 QT_QPA_PLATFORM=offscreen python -m pytest
 ```
 
-The test suite covers requirements-led UPS selection, battery engineering, power/redundancy, catalog validation, charts, SLD rendering, exports/projects, CHM help sources, packaging configuration, and GUI workflows. Core coverage is configured with a 90% gate. A nonfatal Matplotlib figure-retention warning can appear in GUI tests; close figures after use to avoid unnecessary memory growth. A NumPy ABI warning can appear if a plotting/binary dependency was built against NumPy 1.x; treat that as a dependency compatibility issue and pin a supported NumPy 1.x line or rebuild the affected dependency against NumPy 2 before release.
+The test suite covers requirements-led UPS selection, startup/inrush conversion and evidence checks, battery high-rate/energy/voltage screens, battery engineering, power/redundancy, catalog validation, charts, SLD rendering, exports/projects, CHM quick help and reference sources, packaging configuration, and GUI workflows. Core coverage is configured with a 90% gate. A nonfatal Matplotlib figure-retention warning can appear in GUI tests; close figures after use to avoid unnecessary memory growth. A NumPy ABI warning can appear if a plotting/binary dependency was built against NumPy 1.x; treat that as a dependency compatibility issue and pin a supported NumPy 1.x line or rebuild the affected dependency against NumPy 2 before release.
 
 ## Windows package
 

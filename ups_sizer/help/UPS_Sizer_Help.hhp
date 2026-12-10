@@ -16,6 +16,7 @@ main=,"UPS Sizer Engineering Help","UPS_Sizer_Help.hhc","UPS_Sizer_Help.hhk","in
 
 [FILES]
 index.html
+quick-help.html
 ups-parameters.html
 battery-parameters.html
 standards.html

@@ -8,7 +8,7 @@ def test_calculate_and_invalidate(qtbot):
     assert window.results is not None
     assert window.results["battery_sizing"]["runtime_minutes"] == 30
     assert window.sld_svg
-    assert set(window.curve_figures) == {"discharge", "charge", "efficiency", "runtime", "peukert", "thdi", "redundancy"}
+    assert set(window.curve_figures) == {"discharge", "charge", "efficiency", "runtime", "peukert", "thdi", "redundancy", "inrush"}
     window.fields["hours"].setValue(1)
     assert window.results is None
     window.calculate()

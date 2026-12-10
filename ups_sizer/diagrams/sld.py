@@ -18,7 +18,8 @@ def _config_summary(config: dict) -> str:
         f"output {config.get('output_phases', 3)}ph {config.get('output_voltage', 400):g} V; "
         f"{config.get('redundancy', 'N')}; {config.get('pulses', 6)}-pulse; "
         f"battery {config.get('battery_model', 'Battery')} {config.get('battery_string_voltage', 0):g} V "
-        f"({config.get('n_series', 0)}s x {config.get('n_parallel', 1)}p)"
+        f"({config.get('n_series', 0)}s x {config.get('n_parallel', 1)}p); "
+        f"inrush DC screen {config.get('max_inrush_dc_current_a', 0):.1f} A"
     )
 
 

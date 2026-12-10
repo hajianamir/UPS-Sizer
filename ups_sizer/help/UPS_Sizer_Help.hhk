@@ -11,6 +11,10 @@
 	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="DC voltage window"><PARAM NAME="Local" VALUE="battery-parameters.html#dc-window"></OBJECT>
 	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="efficiency"><PARAM NAME="Local" VALUE="ups-parameters.html#efficiency"></OBJECT>
 	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="growth margin"><PARAM NAME="Local" VALUE="ups-parameters.html#growth"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="inrush"><PARAM NAME="Local" VALUE="ups-parameters.html#inrush"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="startup current"><PARAM NAME="Local" VALUE="ups-parameters.html#inrush"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="startup energy"><PARAM NAME="Local" VALUE="battery-parameters.html#inrush"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="quick help"><PARAM NAME="Local" VALUE="quick-help.html"></OBJECT>
 	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="IEC 62040-3"><PARAM NAME="Local" VALUE="ups-parameters.html#iec-class"></OBJECT>
 	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="IEEE 485"><PARAM NAME="Local" VALUE="battery-parameters.html#duty-cycle"></OBJECT>
 	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="IEEE 519"><PARAM NAME="Local" VALUE="ups-parameters.html#pcc"></OBJECT>

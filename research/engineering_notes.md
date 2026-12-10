@@ -59,7 +59,32 @@ Pulse THDi values are assumed screening values. An estimated THDi is not an IEEE
 Useful context:
 - Eaton synchronization and independent-output discussion: https://www.eaton.com/gb/en-gb/products/backup-power-ups-surge-it-power-distribution/3-phase-ups-accessories/eaton-synchronization-options.html
 
-## 5. Charger and recharge screening
+## 5. Startup/inrush and transient screening
+
+Each startup event is entered as aggregate UPS-output current, duration and startup power factor. The entry is the total line current at the UPS output during the event — starting plus already-running load — not a per-motor nameplate current. For three-phase output the line current is used; for single-phase output the total current. The engine derives transient demand as:
+
+```text
+S_inrush = √3 × V_output × I_aggregate / 1000        (three-phase, kVA)
+S_inrush = V_output × I_aggregate / 1000              (single-phase, kVA)
+P_inrush = S_inrush × PF_startup                      (kW)
+```
+
+The UPS requirements model screens continuous design load, the entered peak duty and every derived inrush duty. The governing transient is the highest-kVA duty and is reported with its source (continuous, peak or inrush). Module sizing and the mathematical frame screen are kVA-led, but product eligibility checks every event independently against both kVA and kW. A transient that exceeds surviving continuous kVA or kW requires an exact manufacturer overload point at the required percentage whose duration covers the event; no interpolation or extrapolation is used. When required kW exceeds surviving continuous kW, the overload point must also publish `load_kw_percent` covering the required kW — a kVA-only point does not establish an independent kW overload envelope. Overload input current, input power factor and efficiency are never inferred; where they are unavailable the input-current screen is explicitly unknown.
+
+Battery autonomy demand still uses the original protected load: UPS growth and redundancy do not alter it. Each inrush event is additionally screened as a separate standalone battery duty at end-discharge string voltage:
+
+```text
+P_DC = P_inrush × 1000 / η_inverter
+I_DC = P_DC / V_string,end ;  C-rate = I_DC,per-string / installed Ah per string
+E_start = P_DC × t / 3600 ;  C_start = E_start × correction / (V_string × DOD)
+ΔV ≈ I_DC,per-string × N_series × R_block
+```
+
+The larger of autonomy-method Ah and standalone startup-energy Ah is selected, and the capacity increment is reported. Exact manufacturer discharge-current rows at the event duration and cutoff voltage can increase the parallel-string count; missing high-rate data remains an explicit unknown. The ohmic voltage sag is an approximation from catalog per-block internal resistance only; it is not a transient electrochemical model. A startup that overlaps a defined autonomy sequence must be represented in the IEEE 485 duty-cycle profile so time ordering is not double-counted.
+
+The aggregate-current model does not represent harmonics during starting, phase unbalance, reverse power flow, protection selectivity, short-circuit withstand, or BMS/contactor current limits. Short inrush typically affects UPS overload and battery high-rate/voltage-sag checks without materially changing autonomy Ah; long startup energy can govern capacity.
+
+## 6. Charger and recharge screening
 
 `core/charger.py` screens whether the available charger current can satisfy the simple recharge current requirement, including C10/10 arithmetic. Its `1.2 × C / I` value is explicitly an optimistic screening estimate. Actual recharge time is longer and depends on taper, voltage limits, temperature, simultaneous DC load, charger control, battery age, and manufacturer instructions.
 
@@ -68,7 +93,7 @@ The application does not infer a verified recharge-in-time guarantee. Actual rec
 Reference:
 - Exide, VRLA operating instructions: https://www.exidegroup.com/eu/en/document/operating-instructions-vrla-batteries
 
-## 6. Ventilation and gassing
+## 7. Ventilation and gassing
 
 The preliminary IEC 62485-2 screen uses:
 
@@ -81,7 +106,7 @@ where the bundled I_gas basis is 8 mA/Ah for boost/equalize and the gas-volume f
 
 This is not a ventilation design. Verify manufacturer gassing current, charger fault case, gas composition, room geometry, inlet/outlet locations, airflow paths, fan controls, enclosure concentration, temperature, fire/code requirements, and local regulations. Applicable EN IEC 62485-2 requirements and professional design remain mandatory.
 
-## 7. DC protection and equipment suitability
+## 8. DC protection and equipment suitability
 
 The application does not approve a DC protection scheme. A qualified study must establish:
 
@@ -97,7 +122,7 @@ AC-focused sources may explain general rating principles but do not justify a DC
 Reference:
 - Eaton circuit-protection rating guidance (AC-focused general principles): https://www.eaton.com/content/dam/eaton/products/electrical-circuit-protection/fuses/technical-literature/bus-ele-an-10079-data-centers.pdf
 
-## 8. Curated catalog extracts
+## 9. Curated catalog extracts
 
 Catalog entries retain source URL and revision metadata. They are review fixtures and starting points, not complete verified databases.
 
@@ -113,7 +138,7 @@ Catalog entries retain source URL and revision metadata. They are review fixture
 
 `ups_sizer/catalogs/engineering_templates.json` contains explicitly non-manufacturer templates. User imports are preserved as user data and must not be relabeled as manufacturer-approved.
 
-## 9. Diagrams, reports, and packaging
+## 10. Diagrams, reports, and packaging
 
 SLDs are conceptual single-line drawings. They do not establish wiring, conductor size, protection settings, grounding, maintenance-bypass arrangement, DC isolation, device ratings, or code compliance. The default renderer is uniwire; a built-in SVG and optional Graphviz DOT fallback are provided. `resvg-py` rasterizes physical SVG dimensions after normalizing root units because resvg-py 0.5 rejects uniwire's millimetre root size.
 
@@ -123,21 +148,23 @@ PyInstaller cannot cross-compile Windows binaries from Linux. The GitHub Actions
 
 The headless runner cannot reliably activate a `.lnk` through interactive ShellExecute. Shortcut verification therefore validates the serialized target, working directory, icon, and arguments, then launches that exact target to confirm normal startup. Native GUI readiness is verified separately with `--gui-launch-test`.
 
-## 10. Verification status
+## 11. Verification status
 
-Latest local Linux verification:
+Latest local Linux verification (branch `arena/bea8d9c8-ups-sizer`, 2026-12-10):
 
-- **133 tests passed**;
-- **94.03% calculation-module coverage**, above the 90% gate;
-- GUI tests passed offscreen;
-- packaged smoke path completed and wrote PDF, Excel, BOM, SVG/PNG, seven curves, project file, and `smoke_result.json`;
+- **202 tests passed**, covering requirements-led UPS selection, startup/inrush conversion and evidence checks, battery high-rate/energy/voltage screens, CHM help sources and GUI workflows;
+- **94.01% calculation-module coverage**, above the 90% gate;
+- GUI tests passed offscreen (sandbox Qt runtime shims; CI installs normal system Qt libraries);
+- source smoke test **PASS**: one 180 A / 0.2 s / PF 0.25 startup event exercised through calculation, inrush curve, PDF/Excel/BOM, SLD and project round-trip; `smoke_result.json` records `help_chm_present: true`, governing transient source `inrush`, 124.708 kVA / 89.0 A / 0.494 h⁻¹ maxima, and eight curve PNGs;
 - a local NumPy ABI warning was traced to dependency compatibility and remains a release follow-up (pin NumPy <2 or rebuild the affected binary dependency);
 - a nonfatal Matplotlib figure-retention warning remains a GUI export-test cleanup follow-up;
-- GitHub Actions run 48370832287 passed Linux tests, Windows tests/build, packaged smoke/native GUI/shortcut-target checks, and the fresh Windows clean-VM job;
+- the committed `UPS_Sizer_Help.chm` predates the new quick-help/inrush topics and is recompiled by the `Build CHM engineering help` workflow on push;
+- Windows packaging and clean-VM re-verification for the new inrush scope runs on push via `.github/workflows/windows-build.yml`; prior same-branch evidence for ancestor commits is recorded in `CONFIRMATION_MANIFEST.md`;
 - the source application remains subject to the engineering limitations above.
 
 Not yet performed:
 
 - interactive desktop double-click testing of the `.lnk` on a physical Windows desktop (headless CI validates shortcut properties and target startup);
+- interactive CHM display on a physical Windows desktop (CI validates compilation/container integrity; the GUI test validates the native launch path);
 - independent verification of complete manufacturer catalogs;
 - independent engineering/code review.

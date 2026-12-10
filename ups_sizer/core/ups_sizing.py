@@ -12,7 +12,7 @@ import math
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .redundancy import modules_needed
 
@@ -22,6 +22,31 @@ STANDARD_FRAME_KVA = [
 ]
 IEC_CLASS_RANK = {"VFD": 1, "VI": 2, "VFI": 3}
 DYNAMIC_CLASS_RANK = {"3": 1, "2": 2, "1": 3}
+
+
+class InrushEvent(BaseModel):
+    """Aggregate UPS-output current during one simultaneous startup event.
+
+    ``aggregate_current_a`` is the total line current at the UPS output during
+    the event, including all simultaneously starting and already-running load.
+    It is not a per-motor nameplate current.  For three-phase systems it is the
+    line current; for single-phase systems it is the total current.
+    """
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, strict=True)
+
+    name: str = Field(min_length=1, max_length=120)
+    aggregate_current_a: float = Field(gt=0, le=10_000_000)
+    duration_s: float = Field(gt=0, le=86400)
+    power_factor: float = Field(gt=0, le=1)
+
+    @field_validator("name")
+    @classmethod
+    def strip_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Inrush event name must not be blank")
+        return value
 
 
 class UPSRequirements(BaseModel):
@@ -35,6 +60,7 @@ class UPSRequirements(BaseModel):
     growth_margin_pct: float = Field(default=0, ge=0, le=500)
     peak_kva: float | None = Field(default=None, gt=0, le=100000)
     peak_duration_s: float | None = Field(default=None, gt=0, le=86400)
+    inrush_events: list[InrushEvent] = Field(default_factory=list, max_length=100)
     redundancy: Literal["N", "N+1", "N+2", "2N", "2(N+1)"] = "N"
     required_iec_class: Literal["VFI", "VI", "VFD"] = "VFI"
     required_dynamic_class: Literal["1", "2", "3"] | None = None
@@ -72,6 +98,8 @@ class UPSRequirements(BaseModel):
             raise ValueError("Peak load cannot be below the continuous load")
         if (self.peak_kva is None) != (self.peak_duration_s is None):
             raise ValueError("Peak kVA and peak duration must be supplied together")
+        if len({event.name.casefold() for event in self.inrush_events}) != len(self.inrush_events):
+            raise ValueError("Inrush event names must be unique")
         if self.dc_min_voltage is not None and self.dc_max_voltage is not None and self.dc_max_voltage <= self.dc_min_voltage:
             raise ValueError("Maximum DC voltage must exceed minimum DC voltage")
         if (self.dc_min_voltage is None) != (self.dc_max_voltage is None):
@@ -107,6 +135,65 @@ class UPSRequirements(BaseModel):
     def peak_required_duration_s(self) -> float:
         return self.peak_duration_s if self.peak_duration_s is not None else 0.0
 
+    @property
+    def inrush_duties(self) -> list[dict[str, Any]]:
+        """Return current-derived startup duties with explicit units."""
+        phase_factor = math.sqrt(3.0) if self.output_phases == 3 else 1.0
+        duties: list[dict[str, Any]] = []
+        for event in self.inrush_events:
+            kva = phase_factor * self.output_voltage * event.aggregate_current_a / 1000.0
+            duties.append({
+                "source": "inrush",
+                "name": event.name,
+                "aggregate_current_a": event.aggregate_current_a,
+                "duration_s": event.duration_s,
+                "power_factor": event.power_factor,
+                "kva": kva,
+                "kw": kva * event.power_factor,
+                "phase_factor": phase_factor,
+                "output_voltage_v": self.output_voltage,
+                "output_phases": self.output_phases,
+            })
+        return duties
+
+    @property
+    def transient_duties(self) -> list[dict[str, Any]]:
+        """Return every explicit non-continuous duty that needs UPS screening."""
+        duties: list[dict[str, Any]] = []
+        if self.peak_kva is not None and self.peak_duration_s is not None:
+            duties.append({
+                "source": "peak",
+                "name": "Entered peak load",
+                "aggregate_current_a": None,
+                "duration_s": self.peak_duration_s,
+                "power_factor": self.output_power_factor,
+                "kva": self.peak_kva,
+                "kw": self.peak_kva * self.output_power_factor,
+                "phase_factor": None,
+                "output_voltage_v": self.output_voltage,
+                "output_phases": self.output_phases,
+            })
+        duties.extend(self.inrush_duties)
+        return duties
+
+    @property
+    def governing_transient(self) -> dict[str, Any]:
+        """Return the highest-kVA transient, else continuous design duty.
+
+        The governing *screen* is selected by kVA because module sizing and the
+        mathematical frame screen are current/kVA-led.  Product eligibility
+        still checks every event independently against both kVA and kW.
+        """
+        duties = self.transient_duties
+        if not duties:
+            return {
+                "source": "continuous", "name": "Continuous design load",
+                "duration_s": 0.0, "power_factor": self.output_power_factor,
+                "kva": self.design_kva, "kw": self.design_kw,
+                "aggregate_current_a": None,
+            }
+        return max(duties, key=lambda duty: (duty["kva"], duty["duration_s"]))
+
 
 class UPSOperatingPoint(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False, strict=True)
@@ -118,7 +205,13 @@ class UPSOperatingPoint(BaseModel):
 
 class UPSOverloadPoint(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False, strict=True)
-    load_percent: float = Field(gt=100, le=1000)
+    # Percentage of continuous rated kVA.  Values below 100 are permitted when
+    # the kW rating governs before the kVA rating.
+    load_percent: float = Field(gt=0, le=1000)
+    # Optional published percentage of continuous rated kW.  When supplied it
+    # must cover required kW overload; absence leaves the independent kW
+    # overload envelope unproven and is reported as an evidence limitation.
+    load_kw_percent: float | None = Field(default=None, gt=0, le=1000)
     duration_seconds: float = Field(gt=0, le=86400)
 
 
@@ -196,6 +289,7 @@ def _module_counts(base: int, scheme: str) -> tuple[int, int, int]:
 def _screen_configuration(req: UPSRequirements) -> dict[str, Any]:
     frames = sorted(set(req.available_frames))
     candidates: list[dict[str, Any]] = []
+    governing_transient = req.governing_transient
     for frame in frames:
         if req.preferred_module_kva is not None and not math.isclose(frame, req.preferred_module_kva):
             continue
@@ -218,6 +312,15 @@ def _screen_configuration(req: UPSRequirements) -> dict[str, Any]:
             "normal_load_pct": req.design_kva / installed_kva * 100.0,
             "post_failure_load_pct": post_kva_pct,
             "required_module_kw": req.design_kw / surviving,
+            "surviving_kva": surviving * frame,
+            "surviving_kw": surviving * frame * req.output_power_factor,
+            "governing_transient_kva": governing_transient["kva"],
+            "governing_transient_kw": governing_transient["kw"],
+            "governing_transient_duration_s": governing_transient["duration_s"],
+            "governing_transient_source": governing_transient["source"],
+            "governing_transient_name": governing_transient["name"],
+            "governing_transient_pct_installed": governing_transient["kva"] / installed_kva * 100.0,
+            "governing_transient_pct_surviving": governing_transient["kva"] / (surviving * frame) * 100.0,
             "selection_score": [architecture_rank, installed_kva, total, float(frame)],
         })
     if not candidates:
@@ -295,6 +398,35 @@ def _operating_point(product: UPSProduct, load_percent: float) -> UPSOperatingPo
     return matches[0] if len(matches) == 1 else None
 
 
+def _overload_evidence(product: UPSProduct, *, kva_pct: float, kw_pct: float,
+                       duration_s: float) -> tuple[str, dict[str, Any] | None, str | None]:
+    """Return exact overload status without interpolation or extrapolation."""
+    if kva_pct <= 100.000001 and kw_pct <= 100.000001:
+        return "not_required", None, None
+    # Catalog percentages are normally published to finite precision (for
+    # example 125 or 150%).  This tolerance only absorbs arithmetic rounding of
+    # that recorded percentage; it is not interpolation between curve points.
+    matches = [row for row in product.overload_points
+               if math.isclose(row.load_percent, kva_pct, rel_tol=1e-6, abs_tol=1e-4)
+               and row.duration_seconds + 1e-9 >= duration_s]
+    if len(matches) != 1:
+        return "unknown", None, (
+            f"No exact manufacturer overload point at {kva_pct:.3f}% kVA for {duration_s:g} s"
+        )
+    evidence = matches[0]
+    if kw_pct > 100.000001:
+        if evidence.load_kw_percent is None:
+            return "unknown", None, (
+                f"No published overload kW point for the required {kw_pct:.3f}% kW at {duration_s:g} s"
+            )
+        if evidence.load_kw_percent + 1e-6 < kw_pct:
+            return "unknown", None, (
+                f"Exact manufacturer overload kW point ({evidence.load_kw_percent:g}%) is below "
+                f"required {kw_pct:.3f}% for {duration_s:g} s"
+            )
+    return "within_exact_published_point", evidence.model_dump(), None
+
+
 def _evaluate_product(product: UPSProduct, req: UPSRequirements) -> dict[str, Any]:
     reasons: list[str] = []
     base = max(1, math.ceil(req.design_kva / product.rating_kva - 1e-12),
@@ -350,19 +482,34 @@ def _evaluate_product(product: UPSProduct, req: UPSRequirements) -> dict[str, An
         if point.input_thdi_percent > req.max_input_thdi_pct:
             reasons.append("Manufacturer input THDi exceeds the specified terminal screen limit")
 
+    transient_results: list[dict[str, Any]] = []
     overload_status = "not_required"
     overload_evidence: dict[str, Any] | None = None
-    peak_pct = req.peak_required_kva / (surviving * product.rating_kva) * 100.0
-    if peak_pct > 100.000001:
-        matches = [row for row in product.overload_points
-                   if math.isclose(row.load_percent, peak_pct, rel_tol=1e-9, abs_tol=1e-8)
-                   and row.duration_seconds >= req.peak_required_duration_s]
-        if len(matches) == 1:
-            overload_status = "within_exact_published_point"
-            overload_evidence = matches[0].model_dump()
-        else:
-            overload_status = "unknown"
-            reasons.append(f"No exact manufacturer overload point at {peak_pct:.3f}% for {req.peak_required_duration_s:g} s")
+    for duty in req.transient_duties:
+        kva_pct = duty["kva"] / (surviving * product.rating_kva) * 100.0
+        kw_pct = duty["kw"] / (surviving * product.rating_kw) * 100.0
+        status, evidence, rejection = _overload_evidence(
+            product, kva_pct=kva_pct, kw_pct=kw_pct, duration_s=duty["duration_s"],
+        )
+        if rejection:
+            reasons.append(f"{duty['name']}: {rejection}")
+        if status != "not_required":
+            if overload_status == "not_required":
+                overload_status = status
+                overload_evidence = evidence
+            elif status == "unknown":
+                overload_status = "unknown"
+        transient_results.append({
+            "source": duty["source"],
+            "name": duty["name"],
+            "required_kva": duty["kva"],
+            "required_kw": duty["kw"],
+            "duration_s": duty["duration_s"],
+            "kva_load_pct": kva_pct,
+            "kw_load_pct": kw_pct,
+            "status": status,
+            "evidence": evidence,
+        })
 
     metrics = {
         "efficiency_pct": None if point is None else point.efficiency * 100,
@@ -391,6 +538,7 @@ def _evaluate_product(product: UPSProduct, req: UPSRequirements) -> dict[str, An
         "operating_point": None if point is None else point.model_dump(),
         "overload_status": overload_status,
         "overload_evidence": overload_evidence,
+        "transient_duties": transient_results,
         "metrics": metrics,
         "topology": product.topology,
         "iec_class": product.iec_class,
@@ -434,6 +582,21 @@ def size_ups(requirements: UPSRequirements, products: list[UPSProduct] | None = 
         pulses = int(req.pulses_preference)
     if req.autonomy_total_minutes > 0:
         warnings.append("Autonomy sizes the battery and charger; it does not increase the UPS power rating once the load is known.")
+    for duty in req.inrush_duties:
+        relation = "above" if duty["kva"] > req.design_kva else "at or below"
+        warnings.append(
+            f"Inrush event '{duty['name']}' derives {duty['kva']:.3f} kVA / {duty['kw']:.3f} kW "
+            f"from {duty['aggregate_current_a']:g} A for {duty['duration_s']:g} s at PF {duty['power_factor']:g}; "
+            f"this is {relation} continuous design kVA. Exact manufacturer overload evidence is required when the "
+            "surviving continuous kVA or kW rating is exceeded."
+        )
+    governing_transient = req.governing_transient
+    if governing_transient["kva"] > screen["surviving_kva"] * 1.000001:
+        warnings.append(
+            f"Governing transient '{governing_transient['name']}' reaches "
+            f"{screen['governing_transient_pct_surviving']:.1f}% of surviving continuous kVA. "
+            "The mathematical frame screen does not prove overload or inrush capability."
+        )
 
     harmonic_limits = None
     if req.pcc_voltage_v is not None and req.pcc_short_circuit_current_a is not None and req.pcc_max_demand_current_a is not None:
@@ -451,8 +614,8 @@ def size_ups(requirements: UPSRequirements, products: list[UPSProduct] | None = 
         "Manufacturer continuous kVA and kW ratings at site voltage, frequency, ambient and altitude",
         "IEC 62040-3 classification declaration and dynamic performance",
         "Exact efficiency/input-PF/THDi operating points at the calculated normal load",
-        "Overload curve for the specified peak kVA and duration, including post-failure duty",
-        "Battery DC voltage/current window and charger/recharge compatibility",
+        "Overload curve for every peak and inrush event, including exact kVA/kW percentage, duration, recovery, input current/PF/efficiency and post-failure duty",
+        "Battery DC voltage/current window, high-rate discharge capability and charger/recharge compatibility",
         "PCC harmonic study and utility limits where IEEE 519 applies",
     ]
     result: dict[str, Any] = {
@@ -467,6 +630,13 @@ def size_ups(requirements: UPSRequirements, products: list[UPSProduct] | None = 
             "equivalent_power_factor": req.output_power_factor,
             "peak_load_kva": req.peak_required_kva,
             "peak_duration_s": req.peak_required_duration_s,
+            "inrush_events": req.inrush_duties,
+            "transient_duties": req.transient_duties,
+            "governing_transient_kva": governing_transient["kva"],
+            "governing_transient_kw": governing_transient["kw"],
+            "governing_transient_duration_s": governing_transient["duration_s"],
+            "governing_transient_source": governing_transient["source"],
+            "governing_transient_name": governing_transient["name"],
             "autonomy_minutes": req.autonomy_total_minutes,
             "autonomy_effect": "Battery/charger sizing only; UPS power rating is governed by load and duty requirements",
         },
@@ -482,11 +652,26 @@ def size_ups(requirements: UPSRequirements, products: list[UPSProduct] | None = 
             {"item": "Design apparent power", "formula": "S_design = S_load × (1 + growth margin)", "value": req.design_kva, "unit": "kVA"},
             {"item": "Design active power", "formula": "P_design = S_design × output power factor", "value": req.design_kw, "unit": "kW"},
             {"item": "Required peak duty", "formula": "S_peak = entered peak, or S_design if no peak", "value": req.peak_required_kva, "unit": "kVA"},
+            {"item": "Governing transient duty", "formula": "max(continuous design, entered peak, all current-derived inrush events)", "value": governing_transient["kva"], "unit": "kVA"},
+            {"item": "Governing transient duration", "formula": "Duration associated with the governing kVA duty", "value": governing_transient["duration_s"], "unit": "s"},
             {"item": "Installed UPS capacity", "formula": "N_installed = total modules × module kVA", "value": screen["installed_kva"], "unit": "kVA"},
             {"item": "Normal UPS loading", "formula": "S_design / N_installed × 100", "value": screen["normal_load_pct"], "unit": "%"},
             {"item": "Post-failure UPS loading", "formula": "S_design / surviving capacity × 100", "value": screen["post_failure_load_pct"], "unit": "%"},
         ],
     }
+    for duty in req.inrush_duties:
+        result["calculations"].extend([
+            {
+                "item": f"Inrush '{duty['name']}' apparent power",
+                "formula": "S = phase factor × V_output × I_aggregate / 1000",
+                "value": duty["kva"], "unit": "kVA",
+            },
+            {
+                "item": f"Inrush '{duty['name']}' active power",
+                "formula": "P = S_inrush × startup PF",
+                "value": duty["kw"], "unit": "kW",
+            },
+        ])
 
     if products:
         evaluated = [_evaluate_product(product, req) for product in products]

@@ -8,7 +8,7 @@
 </head>
 <body>
 <header><p class="eyebrow">Engineering Reference</p><h1>UPS product evidence</h1><p class="lead">How to import auditable manufacturer records and why missing data prevents a product-backed recommendation.</p></header>
-<nav><a href="index.html">Start</a><a href="ups-parameters.html">UPS parameters</a><a href="battery-parameters.html">Battery parameters</a><a href="standards.html">Standards</a></nav>
+<nav><a href="index.html">Start</a><a href="quick-help.html">Quick help</a><a href="ups-parameters.html">UPS parameters</a><a href="battery-parameters.html">Battery parameters</a><a href="standards.html">Standards</a></nav>
 <main>
 <section>
 <h2>Two distinct result types</h2>
@@ -39,8 +39,10 @@
 <p>If a datasheet publishes only 25%, 50%, 75% and 100%, but the calculated loading is 33.333%, the product remains ineligible until a 33.333% point or a controlled engineering method is supplied.</p>
 
 <h2>Exact overload points</h2>
-<p>An overload point contains load percentage and duration. The requested peak must be covered by one exact published point whose duration is at least the required duration.</p>
+<p>An overload point contains load percentage and duration. Every entered peak and current-derived startup duty must be covered by one exact published point whose duration is at least the required duration. Required kVA is divided by surviving continuous kVA after redundancy; required kW is divided by surviving continuous kW.</p>
 <div class="formula">Eligible overload evidence: published load % = required peak % AND published duration ≥ required duration</div>
+<p>Optional <code>load_kw_percent</code> records the exact published overload kW percentage. When present, required kW loading must not exceed it. It is required whenever a transient exceeds surviving continuous kW; without it, the kVA point is not proof of an independent kW overload curve and the product is rejected with an explicit unknown-kW-evidence reason. Overload input current, input PF and efficiency are not inferred.</p>
+<p>Inrush input is aggregate UPS-output line current. Three-phase conversion is S(kVA) = √3 × V<sub>LL</sub> × I<sub>aggregate</sub>/1000; single-phase conversion is S = V<sub>LN</sub> × I<sub>aggregate</sub>/1000. Startup active power is S × startup PF. The manufacturer must confirm compatibility with the event waveform, duration, recovery interval and operating mode.</p>
 <p>No generic “150% for 1 minute” capability is assumed. Operating mode, temperature, recovery time, battery state and parallel-module behavior must match the manufacturer's conditions.</p>
 
 <h2>Optional commercial and physical metrics</h2>

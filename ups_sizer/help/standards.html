@@ -8,8 +8,13 @@
 </head>
 <body>
 <header><p class="eyebrow">Engineering Reference</p><h1>Standards &amp; limitations</h1><p class="lead">How the application uses standards context without claiming certification or inventing product performance.</p></header>
-<nav><a href="index.html">Start</a><a href="ups-parameters.html">UPS parameters</a><a href="battery-parameters.html">Battery parameters</a><a href="product-evidence.html">Product evidence</a></nav>
+<nav><a href="index.html">Start</a><a href="quick-help.html">Quick help</a><a href="ups-parameters.html">UPS parameters</a><a href="battery-parameters.html">Battery parameters</a><a href="product-evidence.html">Product evidence</a></nav>
 <main>
+<section>
+<h2>Startup and inrush evidence</h2>
+<p>Startup screening in this application is a preliminary electrical screen, not a standard-specific compliance test. Aggregate RMS output current is converted to kVA and kW, checked against surviving continuous UPS ratings, and compared with exact manufacturer overload points. Battery startup screening adds DC current, C-rate, energy and an approximate ohmic voltage drop.</p>
+<p>Final design still requires manufacturer data for overload duration and recovery, input current/PF/efficiency during overload, high-rate battery discharge, BMS current limits, DC protection, fault withstand, cable heating, voltage drop and load compatibility. Motor starting, VFD behavior and transformer energization can involve harmonics, unbalanced currents and reverse power flow that are not represented by one RMS current value.</p>
+</section>
 <section>
 <h2>IEC 62040-3 — UPS performance classification</h2>
 <p>IEC 62040-3 classifies UPS output performance. The first part of the code describes input dependency: VFI (voltage and frequency independent), VI (voltage independent, frequency dependent), or VFD (voltage and frequency dependent). Further characters describe output waveform and dynamic performance.</p>

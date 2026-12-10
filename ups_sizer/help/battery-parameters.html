@@ -7,8 +7,8 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header><p class="eyebrow">Engineering Reference</p><h1>Battery sizing parameters</h1><p class="lead">Documentation of the existing battery engine. These calculations were not reworked by requirements-led UPS selection.</p></header>
-<nav><a href="index.html">Start</a><a href="ups-parameters.html">UPS parameters</a><a href="standards.html">Standards</a><a href="product-evidence.html">Product evidence</a></nav>
+<header><p class="eyebrow">Engineering Reference</p><h1>Battery sizing parameters</h1><p class="lead">Autonomy, discharge-rate, startup-energy and high-rate-current calculations with their evidence requirements.</p></header>
+<nav><a href="index.html">Start</a><a href="quick-help.html">Quick help</a><a href="ups-parameters.html">UPS parameters</a><a href="standards.html">Standards</a><a href="product-evidence.html">Product evidence</a></nav>
 <main>
 <section>
 <div class="callout warning"><strong>Battery results depend on the original protected load.</strong> UPS growth margin and redundancy do not alter battery demand in this release. If future load growth must also be supported on battery, the load schedule and battery design must be revised explicitly.</div>
@@ -152,8 +152,18 @@
 <p><span class="meta">Effect on sizing</span><br>The governing section determines required capacity when valid manufacturer Kt factors are supplied. Without them, the application performs a section-energy screen and labels it as such.</p>
 <p><span class="meta">Limitation</span><br>IEEE 485 is lead-acid guidance. It does not establish lithium-ion or Ni-Cd design capability.</p>
 </article>
+
+<article class="parameter" id="inrush">
+<h3>Startup/inrush energy, DC current and voltage sag</h3>
+<p><span class="meta">Physical meaning</span><br>The battery supplies the UPS during the startup event. The apparent output load is derived from aggregate current on the <b>Inrush / startup</b> tab; startup PF determines active power. DC power and energy are estimated using inverter efficiency and end-discharge string voltage.</p>
+<div class="formula">P<sub>DC</sub>(W) = P<sub>startup</sub>(kW) × 1000 / η<sub>inverter</sub><br>E<sub>startup</sub>(Wh) = P<sub>DC</sub> × t<sub>startup</sub>(s) / 3600<br>C<sub>startup</sub>(Ah) = E<sub>startup</sub> × k<sub>age</sub> × k<sub>temp</sub> × margin / (V<sub>string</sub> × DOD)<br>I<sub>DC,total</sub>(A) = P<sub>DC</sub> / V<sub>string,end</sub><br>I<sub>DC,string</sub> = I<sub>DC,total</sub> / N<sub>parallel</sub><br>C-rate(h<sup>−1</sup>) = I<sub>DC,string</sub> / installed Ah per string</div>
+<p><span class="meta">Effect on sizing</span><br>Each startup event is screened as a standalone energy requirement. The larger of the selected autonomy-method Ah and the largest startup-energy Ah is used, then rounded up to whole parallel strings. Exact high-rate current evidence, when present at the same event duration and end voltage, can increase the parallel-string count. Short events often change current/protection checks without materially changing autonomy capacity.</p>
+<p><span class="meta">Ohmic voltage screen</span><br>When catalog per-block internal resistance R<sub>block</sub> is available, ΔV ≈ I<sub>DC,string</sub> × N<sub>series</sub> × R<sub>block</sub> and V<sub>terminal</sub> ≈ V<sub>string,end</sub> − ΔV. This steady-resistance approximation does not model transient electrochemical impedance, connection resistance, cell-to-cell spread, temperature or dynamic inverter behavior. Compare it with the inverter DC minimum and obtain manufacturer high-rate data.</p>
+<p><span class="meta">Evidence</span><br>A discharge-current row is used only at an exact event duration and end-voltage-per-cell match. Missing rows, internal resistance or short-circuit capability remain unknown. A catalog short-circuit value is not treated as a permissible continuous inrush rating. Verify BMS current limits, DC cables, connectors, fuses/breakers, interrupting capacity and thermal duty separately.</p>
+<p><span class="meta">Avoid double-counting</span><br>The standalone startup screen does not add its Ah to a duty-cycle result. Use <b>IEEE 485 duty cycle</b> for the complete time-ordered load profile when startup overlaps a known autonomy sequence.</p>
+</article>
 </section>
 </main>
-<footer>UPS Sizer · Preliminary engineering screening · Battery engine unchanged in this release.</footer>
+<footer>UPS Sizer · Preliminary engineering screening · Verify current manufacturer data and local requirements.</footer>
 </body>
 </html>
