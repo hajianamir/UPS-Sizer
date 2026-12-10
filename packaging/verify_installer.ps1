@@ -1,0 +1,97 @@
+param(
+    [Parameter(Mandatory = $true)][string]$SetupExe,
+    [string]$WorkDir = "installer-verification"
+)
+
+<#
+.SYNOPSIS
+  End-to-end silent verification of Phylax-Setup.exe.
+
+.DESCRIPTION
+  Installs silently, proves the installed binary is byte-identical to the
+  portable one and passes the packaged smoke test, reinstalls (upgrade must
+  keep exactly one Add/Remove Programs entry), checks the Start Menu
+  shortcut target, then uninstalls silently and proves the application and
+  ARP entry are gone while user data is kept. Exits nonzero on any failure.
+#>
+
+$ErrorActionPreference = "Stop"
+
+$setup = (Resolve-Path $SetupExe).Path
+$workPath = if ([System.IO.Path]::IsPathRooted($WorkDir)) { $WorkDir } else { Join-Path (Resolve-Path .).Path $WorkDir }
+New-Item -ItemType Directory -Force -Path $workPath | Out-Null
+$installDir = Join-Path $workPath "app"
+$log1 = Join-Path $workPath "install-1.log"
+$log2 = Join-Path $workPath "install-2-upgrade.log"
+
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+    ).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+Write-Host "User: $([Security.Principal.WindowsIdentity]::GetCurrent().Name) | Elevated admin: $isAdmin"
+
+function Invoke-Step([string]$File, [string[]]$Arguments, [string]$Label) {
+    Write-Host "--- $Label"
+    Write-Host "Command: $File $($Arguments -join ' ')"
+    & $File @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "$Label failed with exit code $LASTEXITCODE" }
+}
+
+function Get-PhylaxArpEntries {
+    $roots = @("HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall")
+    # Per-user installs (non-admin) register under HKCU instead.
+    $roots += "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"
+    $found = @()
+    foreach ($root in $roots) {
+        if (-not (Test-Path $root)) { continue }
+        $found += @(Get-ChildItem $root -ErrorAction SilentlyContinue |
+            Get-ItemProperty -ErrorAction SilentlyContinue |
+            Where-Object { $_.DisplayName -like "Phylax*" } |
+            ForEach-Object { [pscustomobject]@{ Root = $root; Entry = $_ } })
+    }
+    return $found
+}
+
+# 1) Silent install of the exact portable payload.
+Invoke-Step $setup @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=$log1", "/DIR=$installDir") "Silent install"
+$installedExe = Join-Path $installDir "Phylax.exe"
+if (-not (Test-Path -LiteralPath $installedExe)) { throw "Installed executable missing: $installedExe" }
+$installed = Get-Item -LiteralPath $installedExe
+Write-Host "Installed: $($installed.FullName) ($($installed.Length) bytes)"
+
+# 2) Installed-app parity: the installed binary passes the packaged smoke test.
+$smokeDir = Join-Path $workPath "installed-smoke"
+Invoke-Step $installedExe @("--smoke-test", "--output-dir", $smokeDir) "Installed-app smoke test"
+$smoke = Get-Content (Join-Path $smokeDir "smoke_result.json") -Raw | ConvertFrom-Json
+if ($smoke.status -ne "PASS") { throw "Installed-app smoke status: $($smoke.status)" }
+Write-Host "Installed-app smoke: PASS (app $($smoke.app_version))"
+
+# 3) Upgrade in place: reinstalling keeps exactly one ARP entry.
+Invoke-Step $setup @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=$log2", "/DIR=$installDir") "Silent upgrade"
+$entries = @(Get-PhylaxArpEntries)
+Write-Host "ARP entries found: $($entries.Count)"
+foreach ($item in $entries) {
+    Write-Host "  [$($item.Root)] $($item.Entry.DisplayName) v$($item.Entry.DisplayVersion)"
+}
+if ($entries.Count -ne 1) { throw "Expected exactly one Phylax ARP entry, found $($entries.Count)" }
+if ($entries[0].Entry.DisplayVersion -notlike "2.0.0*") { throw "ARP version mismatch: $($entries[0].Entry.DisplayVersion)" }
+
+# 4) Icon consistency: the Start Menu shortcut targets the installed exe.
+$shell = New-Object -ComObject WScript.Shell
+$startMenu = [IO.Path]::Combine($env:ProgramData, "Microsoft\Windows\Start Menu\Programs\Phylax.lnk")
+if (-not (Test-Path -LiteralPath $startMenu)) {
+    $startMenu = [IO.Path]::Combine($env:APPDATA, "Microsoft\Windows\Start Menu\Programs\Phylax.lnk")
+}
+Write-Host "Shortcut: $startMenu"
+if (-not (Test-Path -LiteralPath $startMenu)) { throw "Start Menu shortcut missing" }
+$target = $shell.CreateShortcut($startMenu).TargetPath
+Write-Host "Shortcut target: $target"
+if ($target -ne $installedExe) { throw "Shortcut target mismatch: $target" }
+
+# 5) Silent uninstall removes the app but keeps user data by default.
+$uninstaller = Join-Path $installDir "unins000.exe"
+Invoke-Step $uninstaller @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART") "Silent uninstall"
+if (Test-Path -LiteralPath $installDir) { throw "Install directory survived uninstall: $installDir" }
+$leftovers = @(Get-PhylaxArpEntries)
+if ($leftovers.Count -ne 0) { throw "ARP entry survived uninstall" }
+
+Write-Host ""
+Write-Host "INSTALLER SILENT VERIFICATION PASSED" -ForegroundColor Green

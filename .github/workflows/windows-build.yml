@@ -145,6 +145,7 @@ jobs:
           Copy-Item packaging/build_windows.ps1 packaging-output/Phylax/build_windows.ps1
           Copy-Item packaging/create_shortcut.ps1 packaging-output/Phylax/create_shortcut.ps1
           Copy-Item packaging/verify_windows.ps1 packaging-output/Phylax/verify_windows.ps1
+          Copy-Item packaging/verify_installer.ps1 packaging-output/Phylax/verify_installer.ps1
           Copy-Item packaging/manual_desktop_verification.ps1 packaging-output/Phylax/manual_desktop_verification.ps1
           Copy-Item phylax/help/Phylax_Help.chm packaging-output/Phylax/Phylax_Help.chm
           Get-ChildItem packaging-output/Phylax | Format-Table Name,Length
@@ -260,10 +261,43 @@ jobs:
               output: { title: 'Installer build failed', summary: summary.slice(0, 65000) }
             });
       - name: Verify installer silently (install, upgrade, icons, uninstall)
+        id: installerverify
         shell: pwsh
         run: |
-          $ErrorActionPreference = "Stop"
-          $setup = (Resolve-Path installer-output/Phylax-Setup.exe).Path
+          $transcript = Join-Path (Resolve-Path installer-output).Path "install-verify-transcript.log"
+          try {
+            Start-Transcript -Path $transcript | Out-Null
+            ./packaging/verify_installer.ps1 -SetupExe installer-output/Phylax-Setup.exe -WorkDir installer-output/install-verify
+          }
+          finally {
+            Stop-Transcript | Out-Null
+          }
+      - name: Publish installer verification diagnostics as a check run
+        if: always() && steps.installerverify.outcome == 'failure'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const files = [
+              'installer-output/install-verify-transcript.log',
+              'installer-output/install-verify/install-1.log',
+              'installer-output/install-verify/install-2-upgrade.log',
+            ];
+            const sections = [];
+            for (const file of files) {
+              if (fs.existsSync(file)) {
+                sections.push(`## ${file}\n\n\`\`\`text\n${fs.readFileSync(file, 'utf8')}\n\`\`\``);
+              }
+            }
+            const summary = sections.join('\n\n').slice(0, 65000) || 'Installer verification failed without diagnostic files.';
+            await github.rest.checks.create({
+              ...context.repo,
+              name: 'Installer verification diagnostics',
+              head_sha: context.sha,
+              status: 'completed',
+              conclusion: 'failure',
+              output: { title: 'Silent installer verification failed', summary }
+            });
           $installDir = Join-Path (Resolve-Path .).Path "installer-test-app"
           $log1 = Join-Path (Resolve-Path .).Path "installer-output/install-1.log"
           $log2 = Join-Path (Resolve-Path .).Path "installer-output/install-2-upgrade.log"
@@ -309,6 +343,7 @@ jobs:
           path: packaging-output/
           retention-days: 30
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: Phylax-Setup
           path: installer-output/
@@ -352,19 +387,8 @@ jobs:
       - name: Verify installer on the clean VM (silent install, smoke, uninstall)
         shell: pwsh
         run: |
-          $ErrorActionPreference = "Stop"
-          $setup = (Resolve-Path clean-vm-installer/Phylax-Setup.exe).Path
-          $installDir = Join-Path (Resolve-Path .).Path "clean-vm-app"
-          & $setup /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="$installDir"
-          if ($LASTEXITCODE -ne 0) { throw "Clean-VM silent install failed with exit code $LASTEXITCODE" }
-          $installedExe = Join-Path $installDir "Phylax.exe"
-          & $installedExe --smoke-test --output-dir clean-vm-installer/installed-smoke
-          if ($LASTEXITCODE -ne 0) { throw "Clean-VM installed-app smoke test failed" }
-          $smoke = Get-Content clean-vm-installer/installed-smoke/smoke_result.json -Raw | ConvertFrom-Json
-          if ($smoke.status -ne "PASS") { throw "Clean-VM installed-app smoke status: $($smoke.status)" }
-          & (Join-Path $installDir "unins000.exe") /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
-          if ($LASTEXITCODE -ne 0) { throw "Clean-VM silent uninstall failed with exit code $LASTEXITCODE" }
-          if (Test-Path -LiteralPath $installDir) { throw "Clean-VM install directory survived uninstall" }
+          $appDir = (Resolve-Path clean-vm/Phylax).Path
+          & (Join-Path $appDir "verify_installer.ps1") -SetupExe (Resolve-Path clean-vm-installer/Phylax-Setup.exe).Path -WorkDir clean-vm/install-verify
           "CLEAN-VM INSTALLER VERIFICATION PASSED"
       - name: Publish clean-VM desktop evidence as a check run
         if: always()
