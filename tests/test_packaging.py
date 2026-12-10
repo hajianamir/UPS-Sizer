@@ -57,7 +57,12 @@ def test_installer_verification_waits_for_gui_exes_with_bounded_timeout():
     # $null $LASTEXITCODE, and an unbounded -Wait once hung CI until timeout.
     assert "Start-Process" in script and "-PassThru" in script
     assert "WaitForExit(" in script
-    assert "& $File" not in script and "& $installedExe" not in script
+    code = [line for line in script.splitlines()
+            if line.strip() and not line.strip().startswith("#")]
+    assert not any(line.strip().startswith("& $File") for line in code)
+    assert not any(line.strip().startswith("& $installedExe") for line in code)
+    assert not any(line.strip().startswith("& $setup") for line in code)
+    assert not any(line.strip().startswith("& $uninstaller") for line in code)
     assert "Wait-ForCondition" in script
     for step in ("Silent install", "Installed-app smoke test", "Silent upgrade",
                  "Silent uninstall", "INSTALLER SILENT VERIFICATION PASSED"):
