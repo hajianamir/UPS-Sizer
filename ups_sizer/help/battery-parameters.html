@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Battery Parameters — UPS Sizer Help</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header><p class="eyebrow">Engineering Reference</p><h1>Battery sizing parameters</h1><p class="lead">Autonomy, discharge-rate, startup-energy and high-rate-current calculations with their evidence requirements.</p></header>
+<nav><a href="index.html">Start</a><a href="quick-help.html">Quick help</a><a href="ups-parameters.html">UPS parameters</a><a href="standards.html">Standards</a><a href="product-evidence.html">Product evidence</a></nav>
+<main>
+<section>
+<div class="callout warning"><strong>Battery results depend on the original protected load.</strong> UPS growth margin and redundancy do not alter battery demand in this release. If future load growth must also be supported on battery, the load schedule and battery design must be revised explicitly.</div>
+
+<article class="parameter" id="chemistry">
+<h3>Battery chemistry</h3>
+<p><span class="meta">Physical meaning</span><br>The electrochemical system, which determines voltage per cell, permissible depth of discharge, charge behavior, temperature response, ventilation and applicable sizing guidance.</p>
+<table><tr><th>Chemistry</th><th>Bundled DOD screen</th><th>Important limitation</th></tr>
+<tr><td>VRLA/AGM</td><td>80%</td><td>Temperature, age and discharge rate materially affect capacity</td></tr>
+<tr><td>GEL</td><td>80%</td><td>Charge voltage and profile must follow manufacturer limits</td></tr>
+<tr><td>Li-ion (LiFePO4)</td><td>90%</td><td>Requires BMS, current limits and manufacturer-specific data; IEEE 485 lead-acid method does not apply</td></tr>
+<tr><td>Ni-Cd</td><td>80%</td><td>Use chemistry-specific guidance such as IEEE 1115 where applicable</td></tr>
+<tr><td>Flooded lead-acid</td><td>75%</td><td>Ventilation and equalization practices require specific design</td></tr></table>
+<div class="formula">Usable energy ≈ V<sub>string</sub> × Ah<sub>installed</sub> × DOD × η<sub>inverter</sub></div>
+<p><span class="meta">Evidence</span><br>Bundled DOD values are transparent screening defaults, not manufacturer runtime guarantees.</p>
+</article>
+
+<article class="parameter" id="battery-model">
+<h3>Battery catalog model and data status</h3>
+<p><span class="meta">Physical meaning</span><br>The specific block or monobloc record supplying nominal voltage, capacity, discharge data, Peukert exponent, weight, terminal and source information.</p>
+<p><span class="meta">Effect on sizing</span><br>Selects the capacity and discharge-rate model. A manufacturer-transcribed record is preferred; engineering templates are explicitly labeled and must not be treated as procurement data.</p>
+<p><span class="meta">Evidence</span><br>Verify the current datasheet revision, reference temperature, end voltage, discharge rate and connection configuration.</p>
+</article>
+
+<article class="parameter" id="sizing-method">
+<h3>Battery sizing method</h3>
+<p><span class="meta">Physical meaning</span><br>The mathematical route from load and autonomy to required capacity.</p>
+<table><tr><th>Method</th><th>Basis</th><th>Use</th></tr>
+<tr><td>Manufacturer constant power</td><td>Published watts per block at runtime and end voltage</td><td>Preferred when the exact or bracketed datum exists</td></tr>
+<tr><td>Energy + Peukert</td><td>Energy balance corrected for discharge-rate capability</td><td>Approximate screen when power data are unavailable</td></tr>
+<tr><td>Linear energy</td><td>Energy balance without rate correction</td><td>Cross-check only</td></tr>
+<tr><td>IEEE 485 duty cycle</td><td>Time-sequenced sections with manufacturer Kt factors</td><td>Lead-acid section-by-section design</td></tr></table>
+<p><span class="meta">Limitation</span><br>Interpolation is log-log between manufacturer power rows. Extrapolation is not performed. Without Kt factors, the duty-cycle route is only a section-energy screen.</p>
+</article>
+
+<article class="parameter" id="series">
+<h3>Series blocks per string</h3>
+<p><span class="meta">Physical meaning</span><br>The number of battery blocks connected in series to obtain the required DC voltage.</p>
+<div class="formula">V<sub>string,nominal</sub> = N<sub>series</sub> × V<sub>block</sub></div>
+<div class="formula">N<sub>min</sub> = ceil(V<sub>DC,min</sub> / (cells/block × end V/cell))</div>
+<div class="formula">N<sub>max</sub> = floor(V<sub>DC,max</sub> / (cells/block × max charge V/cell))</div>
+<p><span class="meta">Effect on sizing</span><br>Sets string voltage, DC current and the feasible integer range. Auto selects a value inside the manufacturer DC window; an entered value must remain feasible at both end-discharge and maximum charge.</p>
+</article>
+
+<article class="parameter" id="custom-block">
+<h3>Custom block voltage and capacity</h3>
+<p><span class="meta">Physical meaning</span><br>Overrides for a custom pack or imported record that is not represented correctly by the catalog values.</p>
+<p><span class="meta">Effect on sizing</span><br>Changes string voltage, Ah per block, total block count and pack mass. Overrides are flagged in results and warnings.</p>
+<p><span class="meta">Evidence</span><br>Use manufacturer-approved values and confirm chemistry, BMS compatibility and interconnection.</p>
+</article>
+
+<article class="parameter" id="inverter-eff">
+<h3>Inverter efficiency</h3>
+<p><span class="meta">Physical meaning</span><br>The ratio of AC output active power to DC input active power while the UPS operates from the battery.</p>
+<div class="formula">P<sub>DC</sub> = P<sub>AC</sub> / η<sub>inverter</sub></div>
+<p><span class="meta">Effect on sizing</span><br>Lower efficiency increases battery power and energy demand. This battery-mode value is distinct from the normal-mode AC efficiency used for input-current screening.</p>
+<p><span class="meta">Evidence</span><span>Use the selected UPS manufacturer's battery-mode efficiency at the relevant load and DC voltage.</span>
+</article>
+
+<article class="parameter" id="end-voltage">
+<h3>End voltage per cell</h3>
+<p><span class="meta">Physical meaning</span><br>The minimum cell voltage at which the battery discharge datum is defined.</p>
+<div class="formula">V<sub>string,end</sub> = N<sub>series</sub> × cells/block × V<sub>end/cell</sub></div>
+<p><span class="meta">Effect on sizing</span><br>Selects the manufacturer power-table row and determines whether end-discharge voltage stays above the UPS DC minimum. A lower cutoff generally yields more available capacity but may violate manufacturer limits.</p>
+<p><span class="meta">Evidence</span><br>Use the UPS/battery manufacturer's coordinated cutoff. Chemistry defaults are only starting values.</p>
+</article>
+
+<article class="parameter" id="charge-voltage">
+<h3>Maximum charge voltage per cell</h3>
+<p><span class="meta">Physical meaning</span><br>The highest permitted cell voltage during charging, including absorption or equalization where applicable.</p>
+<div class="formula">V<sub>string,max</sub> = N<sub>series</sub> × cells/block × V<sub>charge/cell</sub></div>
+<p><span class="meta">Effect on sizing</span><br>Limits the maximum series count so the string remains below the UPS DC maximum at full charge. GEL and lithium systems must not be equalized unless the manufacturer explicitly permits it.</p>
+</article>
+
+<article class="parameter" id="dc-window">
+<h3>Inverter minimum and maximum DC voltage</h3>
+<p><span class="meta">Physical meaning</span><br>The permissible DC bus voltage range of the selected UPS inverter/charger.</p>
+<p><span class="meta">Effect on sizing</span><br>Defines the feasible series-block range and rejects strings that would fall below minimum at end-discharge or exceed maximum at full charge.</p>
+<div class="formula">V<sub>DC,min</sub> ≤ V<sub>string,end</sub> &nbsp;&nbsp; and &nbsp;&nbsp; V<sub>string,max</sub> ≤ V<sub>DC,max</sub></div>
+<p><span class="meta">Evidence</span><br>Replace the automatic phase-based estimate with the exact product window before procurement.</p>
+</article>
+
+<article class="parameter" id="aging">
+<h3>Aging factor</h3>
+<p><span class="meta">Physical meaning</span><br>A capacity multiplier that reserves capability for end-of-life degradation.</p>
+<div class="formula">C<sub>required,aged</sub> = C<sub>required,new</sub> × k<sub>age</sub></div>
+<p><span class="meta">Effect on sizing</span><br>Increases required Ah and usually the installed block count. The bundled default 1.25 is a common lead-acid end-of-life allowance, not a universal requirement for every chemistry.</p>
+<p><span class="meta">Evidence</span><br>Use manufacturer life and capacity-retention data for the actual duty and temperature.</p>
+</article>
+
+<article class="parameter" id="design-margin">
+<h3>Battery design margin</h3>
+<p><span class="meta">Physical meaning</span><br>An additional multiplier for battery sizing uncertainty, separate from aging, temperature and UPS load-growth margin.</p>
+<div class="formula">C<sub>design</sub> = C<sub>calculated</sub> × k<sub>age</sub> × k<sub>temp</sub> × k<sub>margin</sub></div>
+<p><span class="meta">Effect on sizing</span><br>Increases capacity. The value must be stated in the design basis and must not be double-counted with other allowances.</p>
+</article>
+
+<article class="parameter" id="temperature">
+<h3>Minimum battery ambient and temperature factor</h3>
+<p><span class="meta">Physical meaning</span><br>The lowest expected battery temperature and the corresponding capacity correction.</p>
+<div class="formula">C<sub>hot-rated</sub> ≈ C<sub>required at temperature</sub> / k<sub>temp</sub> &nbsp;&nbsp; (when k<sub>temp</sub> &lt; 1)</div>
+<p><span class="meta">Effect on sizing</span><br>Cold reduces available lead-acid capacity and increases required Ah; high temperature may shorten life. The engine uses transparent chemistry tables and can accept an explicit manufacturer override.</p>
+<p><span class="meta">Evidence</span><br>Use the battery manufacturer's temperature curves. Room air temperature may differ from battery temperature.</p>
+</article>
+
+<article class="parameter" id="peukert">
+<h3>Peukert exponent</h3>
+<p><span class="meta">Physical meaning</span><br>An empirical exponent describing the reduction in available lead-acid capacity at higher discharge current.</p>
+<div class="formula">I<sup>k</sup> × t = constant &nbsp;&nbsp; | &nbsp;&nbsp; C<sub>effective</sub>(t) = C<sub>rated</sub> × (t/H)<sup>(k−1)/k</sup></div>
+<p><span class="meta">Effect on sizing</span><br>A larger exponent generally increases rate-adjusted Ah for short durations. The engine uses it for the energy/Peukert screen and runtime estimates.</p>
+<p><span class="meta">Limitation</span><br>Peukert is a constant-current approximation and is not a substitute for manufacturer constant-power data, especially at high rates and low temperatures.</p>
+</article>
+
+<article class="parameter" id="charger">
+<h3>Charger current and available recharge time</h3>
+<p><span class="meta">Physical meaning</span><br>The DC current available to restore the battery after an outage and the time allowed before the next required backup period.</p>
+<div class="formula">I<sub>charge,min</sub> ≈ Ah<sub>discharged</sub> / t<sub>recharge</sub> &nbsp;&nbsp; | &nbsp;&nbsp; t<sub>1.2C/I</sub> ≈ 1.2 × Ah / I</div>
+<p><span class="meta">Effect on sizing</span><br>Does not change UPS kVA directly, but can make an otherwise adequate battery arrangement operationally unsuitable.</p>
+<p><span class="meta">Limitation</span><br>Actual recharge is longer because current tapers and charge profiles depend on chemistry, temperature and manufacturer limits. The application labels the 1.2C/I result as a screen only.</p>
+</article>
+
+<article class="parameter" id="ventilation">
+<h3>Battery room volume and gassing current</h3>
+<p><span class="meta">Physical meaning</span><br>Room volume and gas-generation current used for a preliminary ventilation screen, principally for flooded lead-acid and charge modes that produce gas.</p>
+<div class="formula">Air changes/h = Q<sub>air</sub>(m³/h) / V<sub>room</sub>(m³)</div>
+<p><span class="meta">Effect on sizing</span><br>Reports screening airflow and natural-opening area. It does not certify ventilation, hydrogen concentration or compliance.</p>
+<p><span class="meta">Evidence</span><br>Use the battery manufacturer's gas current and applicable installation standards such as IEC 62485-2.</p>
+</article>
+
+<article class="parameter" id="annual-hours">
+<h3>Annual operating hours</h3>
+<p><span class="meta">Physical meaning</span><br>The number of hours per year the UPS operates at the modeled load.</p>
+<div class="formula">E<sub>loss</sub>(kWh/year) = P<sub>loss</sub>(kW) × annual operating hours</div>
+<p><span class="meta">Effect on sizing</span><br>Affects annual energy-loss estimates, not capacity. Load profile, mode changes and recharge energy require a more detailed energy model.</p>
+</article>
+
+<article class="parameter" id="duty-cycle">
+<h3>IEEE 485 duty-cycle sections and Kt factors</h3>
+<p><span class="meta">Physical meaning</span><br>A time-sequenced load profile whose section durations sum to the requested autonomy. Kt factors are manufacturer capacity-rate factors at cumulative discharge durations.</p>
+<div class="formula">C<sub>section</sub> ≈ (I<sub>section</sub> × K<sub>t,cumulative</sub>) × correction factors</div>
+<p><span class="meta">Effect on sizing</span><br>The governing section determines required capacity when valid manufacturer Kt factors are supplied. Without them, the application performs a section-energy screen and labels it as such.</p>
+<p><span class="meta">Limitation</span><br>IEEE 485 is lead-acid guidance. It does not establish lithium-ion or Ni-Cd design capability.</p>
+</article>
+
+<article class="parameter" id="inrush">
+<h3>Startup/inrush energy, DC current and voltage sag</h3>
+<p><span class="meta">Physical meaning</span><br>The battery supplies the UPS during the startup event. The apparent output load is derived from aggregate current on the <b>Inrush / startup</b> tab; startup PF determines active power. DC power and energy are estimated using inverter efficiency and end-discharge string voltage.</p>
+<div class="formula">P<sub>DC</sub>(W) = P<sub>startup</sub>(kW) × 1000 / η<sub>inverter</sub><br>E<sub>startup</sub>(Wh) = P<sub>DC</sub> × t<sub>startup</sub>(s) / 3600<br>C<sub>startup</sub>(Ah) = E<sub>startup</sub> × k<sub>age</sub> × k<sub>temp</sub> × margin / (V<sub>string</sub> × DOD)<br>I<sub>DC,total</sub>(A) = P<sub>DC</sub> / V<sub>string,end</sub><br>I<sub>DC,string</sub> = I<sub>DC,total</sub> / N<sub>parallel</sub><br>C-rate(h<sup>−1</sup>) = I<sub>DC,string</sub> / installed Ah per string</div>
+<p><span class="meta">Effect on sizing</span><br>Each startup event is screened as a standalone energy requirement. The larger of the selected autonomy-method Ah and the largest startup-energy Ah is used, then rounded up to whole parallel strings. Exact high-rate current evidence, when present at the same event duration and end voltage, can increase the parallel-string count. Short events often change current/protection checks without materially changing autonomy capacity.</p>
+<p><span class="meta">Ohmic voltage screen</span><br>When catalog per-block internal resistance R<sub>block</sub> is available, ΔV ≈ I<sub>DC,string</sub> × N<sub>series</sub> × R<sub>block</sub> and V<sub>terminal</sub> ≈ V<sub>string,end</sub> − ΔV. This steady-resistance approximation does not model transient electrochemical impedance, connection resistance, cell-to-cell spread, temperature or dynamic inverter behavior. Compare it with the inverter DC minimum and obtain manufacturer high-rate data.</p>
+<p><span class="meta">Evidence</span><br>A discharge-current row is used only at an exact event duration and end-voltage-per-cell match. Missing rows, internal resistance or short-circuit capability remain unknown. A catalog short-circuit value is not treated as a permissible continuous inrush rating. Verify BMS current limits, DC cables, connectors, fuses/breakers, interrupting capacity and thermal duty separately.</p>
+<p><span class="meta">Avoid double-counting</span><br>The standalone startup screen does not add its Ah to a duty-cycle result. Use <b>IEEE 485 duty cycle</b> for the complete time-ordered load profile when startup overlaps a known autonomy sequence.</p>
+</article>
+</section>
+</main>
+<footer>UPS Sizer · Preliminary engineering screening · Verify current manufacturer data and local requirements.</footer>
+</body>
+</html>

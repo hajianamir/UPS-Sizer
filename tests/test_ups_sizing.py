@@ -1,0 +1,231 @@
+import math
+
+import pytest
+from pydantic import ValidationError
+
+from ups_sizer.core.battery import load_catalog
+from ups_sizer.core.sizing import SizingError, SizingInput, calculate_sizing
+from ups_sizer.core.ups_sizing import (
+    UPSOperatingPoint, UPSOverloadPoint, UPSProduct, UPSRequirements,
+    ieee519_current_limits, size_ups,
+)
+
+
+def requirements(**updates):
+    values = dict(
+        project_name="UPS requirements test", load_kva=10, output_power_factor=.9,
+        autonomy_hours=0, autonomy_minutes=30, redundancy="N+1",
+        input_voltage=400, output_voltage=400, confirm_product_conditions=True,
+    )
+    values.update(updates)
+    return UPSRequirements(**values)
+
+
+def product(**updates):
+    values = dict(
+        manufacturer="Example Manufacturer", model="Evidence UPS 15",
+        evidence="Example datasheet rev A, table 3", conditions="25 C, balanced load, normal mode",
+        topology="transformerless", iec_class="VFI", iec_dynamic_class="1", pulses=12,
+        rating_kva=15, rating_kw=15, input_phases=3, output_phases=3,
+        input_voltage=400, output_voltage=400, frequency_hz=50,
+        max_ambient_c=40, max_altitude_m=1000,
+        operating_points=[UPSOperatingPoint(load_percent=100 / 3, efficiency=.96, input_power_factor=.99, input_thdi_percent=4)],
+        overload_points=[UPSOverloadPoint(load_percent=120, duration_seconds=60, load_kw_percent=120)],
+    )
+    values.update(updates)
+    return UPSProduct(**values)
+
+
+def test_frame_screen_uses_load_autonomy_and_redundancy_without_product_claims():
+    result = size_ups(requirements(growth_margin_pct=10, peak_kva=18, peak_duration_s=60))
+    assert result["status"] == "frame-screen-only"
+    assert result["product_backed"] is False
+    assert result["demand"]["design_load_kva"] == pytest.approx(11)
+    assert result["demand"]["autonomy_minutes"] == 30
+    assert result["selected"]["module_kva"] == 15
+    assert result["selected"]["total_modules"] == 2
+    assert result["selected"]["post_failure_load_pct"] == pytest.approx(73.333333, abs=.001)
+    assert result["ranked_products"] == []
+    assert any("not a manufacturer product recommendation" in warning for warning in result["warnings"])
+    assert any("Autonomy sizes the battery" in warning for warning in result["warnings"])
+
+
+def test_vi_and_vfd_requirements_suggest_compatible_topology_screens():
+    assert size_ups(requirements(required_iec_class="VI"))["suggested_topology"] == "line-interactive"
+    assert size_ups(requirements(required_iec_class="VFD"))["suggested_topology"] == "offline"
+
+
+def test_frame_screen_can_select_multiple_modules_when_no_single_frame_is_large_enough():
+    result = size_ups(requirements(load_kva=155, available_frames=[100, 200], architecture_preference="modular"))
+    assert result["selected"]["module_kva"] == 100
+    assert result["selected"]["base_modules"] == 2
+    assert result["selected"]["total_modules"] == 3
+    assert result["selected"]["post_failure_load_pct"] == pytest.approx(77.5)
+
+
+def test_product_backed_selection_uses_exact_evidence_and_auditable_ranking():
+    efficient = product()
+    lower_efficiency = product(
+        model="Evidence UPS 20", rating_kva=20, rating_kw=20,
+        operating_points=[UPSOperatingPoint(load_percent=25, efficiency=.93, input_power_factor=.98, input_thdi_percent=6)],
+    )
+    result = size_ups(requirements(), [lower_efficiency, efficient])
+    assert result["status"] == "product-backed"
+    assert result["product_backed"] is True
+    assert result["selected"]["model"] == "Evidence UPS 15"
+    assert result["selected"]["rank"] == 1
+    assert result["selected"]["metrics"]["efficiency_pct"] == pytest.approx(96)
+    assert result["selected"]["operating_point"]["input_thdi_percent"] == 4
+    assert "balanced" in result["selection_basis"]
+
+
+def test_product_conditions_require_explicit_confirmation():
+    result = size_ups(requirements(confirm_product_conditions=False), [product()])
+    assert result["status"] == "no-eligible-product"
+    assert any("not been explicitly confirmed" in reason for reason in result["ranked_products"][0]["rejection_reasons"])
+
+
+def test_product_without_exact_load_point_is_not_recommended():
+    unverified = product(operating_points=[UPSOperatingPoint(load_percent=50, efficiency=.96, input_power_factor=.99, input_thdi_percent=4)])
+    result = size_ups(requirements(), [unverified])
+    assert result["status"] == "no-eligible-product"
+    assert result["product_backed"] is False
+    assert any("No exact manufacturer operating point" in reason for reason in result["ranked_products"][0]["rejection_reasons"])
+
+
+def test_peak_requires_exact_overload_evidence():
+    candidate = product()
+    result = size_ups(requirements(peak_kva=18, peak_duration_s=60), [candidate])
+    assert result["status"] == "product-backed"
+    assert result["selected"]["overload_status"] == "within_exact_published_point"
+    missing = size_ups(requirements(peak_kva=18, peak_duration_s=61), [candidate])
+    assert missing["status"] == "no-eligible-product"
+    assert missing["ranked_products"][0]["overload_status"] == "unknown"
+
+
+def test_ieee_519_pcc_screen_is_not_ups_thdi_compliance():
+    limits = ieee519_current_limits(pcc_voltage_v=400, short_circuit_current_a=10000, max_demand_current_a=100)
+    assert limits["isc_il_ratio"] == 100
+    assert limits["individual_limits_pct"]["2<=h<11"] == 12
+    assert limits["tdd_limit_pct"] == 15
+    assert "cannot prove IEEE 519 compliance" in limits["warning"]
+    assert ieee519_current_limits(pcc_voltage_v=110000, short_circuit_current_a=10000, max_demand_current_a=100) is None
+
+
+@pytest.mark.parametrize("updates", [
+    {"autonomy_hours": 0, "autonomy_minutes": 0},
+    {"peak_kva": 12},
+    {"peak_kva": 5, "peak_duration_s": 10},
+    {"pcc_voltage_v": 400},
+    {"available_frames": [10, 10]},
+    {"growth_margin_pct": -1},
+])
+def test_invalid_requirements_are_rejected(updates):
+    with pytest.raises(ValidationError):
+        requirements(**updates)
+
+
+def test_product_requires_source_identity_and_consistent_ratings():
+    with pytest.raises(ValidationError):
+        product(evidence=" ")
+    with pytest.raises(ValidationError):
+        product(rating_kva=10, rating_kw=12)
+    with pytest.raises(ValidationError):
+        product(operating_points=product().operating_points * 2)
+
+
+def test_reports_include_requirements_based_ups_selection(tmp_path):
+    from openpyxl import load_workbook
+    from ups_sizer.report.pdf_builder import build_excel_report
+
+    battery = next(model for model in load_catalog() if model.model == "CSB HR1234W")
+    req = requirements(load_kva=10, output_power_factor=.9, input_phases=1, output_phases=1,
+                       input_voltage=230, output_voltage=230, growth_margin_pct=20)
+    config = SizingInput(
+        project_name="UPS report", load_kva=10, output_power_factor=.9,
+        input_phases=1, output_phases=1, input_voltage=230, output_voltage=230,
+        module_kva=15, ups_requirements=req, autonomy_hours=0, autonomy_minutes=30,
+        chemistry=battery.chemistry, battery_model=battery.model, inverter_efficiency=.92,
+        ac_efficiency=.95, input_power_factor=.95, dc_min_voltage=180, dc_max_voltage=480,
+        end_voltage_per_cell=1.67, max_charge_voltage_per_cell=2.35, charger_current_a=20,
+    )
+    results = calculate_sizing(config, battery)
+    path = tmp_path / "ups-report.xlsx"
+    build_excel_report(path, {"name": "UPS report", "inputs": results["inputs"]}, results)
+    workbook = load_workbook(path)
+    assert {"UPS Selection", "UPS Candidates"}.issubset(workbook.sheetnames)
+    assert workbook["Summary"]["B9"].value == "frame-screen-only"
+    properties = {row[0].value: row[1].value for row in workbook["UPS Selection"].iter_rows(min_row=2)}
+    assert properties["module_kva"] == 15
+
+
+def test_ups_growth_and_redundancy_do_not_change_battery_engine_results():
+    battery = next(model for model in load_catalog() if model.model == "CSB HR1234W")
+    common = dict(
+        project_name="Battery invariance", load_kva=10, output_power_factor=.9,
+        input_phases=1, output_phases=1, input_voltage=230, output_voltage=230,
+        autonomy_hours=0, autonomy_minutes=30, chemistry=battery.chemistry,
+        battery_model=battery.model, inverter_efficiency=.92, ac_efficiency=.95,
+        input_power_factor=.95, dc_min_voltage=180, dc_max_voltage=480,
+        end_voltage_per_cell=1.67, max_charge_voltage_per_cell=2.35,
+        charger_current_a=20, module_kva=10,
+    )
+    legacy = calculate_sizing(SizingInput(**common), battery)
+    req = requirements(load_kva=10, output_power_factor=.9, autonomy_minutes=30,
+                       input_phases=1, output_phases=1, input_voltage=230, output_voltage=230,
+                       growth_margin_pct=25, redundancy="N+1")
+    modern = calculate_sizing(SizingInput(**common, ups_requirements=req), battery)
+    assert modern["battery"] == legacy["battery"]
+    assert modern["battery_sizing"] == legacy["battery_sizing"]
+    assert modern["runtime"] == legacy["runtime"]
+    assert modern["ups_selection"]["selected"]["module_kva"] == 15
+    assert modern["ups"]["requirements_based"] is True
+
+
+def test_requirements_drive_product_efficiency_and_battery_engine_remains_invariant():
+    from ups_sizer.core.ups_sizing import size_ups
+
+    record = next(model for model in load_catalog() if model.model == "CSB HR1234W")
+    base = dict(
+        project_name="Product integration", load_kva=10, output_power_factor=.9,
+        input_phases=1, output_phases=1, input_voltage=230, output_voltage=230,
+        autonomy_hours=0, autonomy_minutes=30, chemistry=record.chemistry,
+        battery_model=record.model, inverter_efficiency=.92, ac_efficiency=.95,
+        input_power_factor=.95, dc_min_voltage=180, dc_max_voltage=480,
+        end_voltage_per_cell=1.67, max_charge_voltage_per_cell=2.35,
+        charger_current_a=20, module_kva=15,
+    )
+    cfg = SizingInput(**base, ups_requirements=requirements(
+        load_kva=10, output_power_factor=.9, input_phases=1, output_phases=1,
+        input_voltage=230, output_voltage=230, redundancy="N", available_frames=[15]))
+    evidence = product(
+        input_phases=1, output_phases=1, input_voltage=230, output_voltage=230,
+        topology="transformerless", operating_points=[UPSOperatingPoint(
+            load_percent=66.66666666666667, efficiency=.97, input_power_factor=.99, input_thdi_percent=4)])
+    results = calculate_sizing(cfg, record, ups_products=[evidence])
+    assert results["ups_selection"]["status"] == "product-backed"
+    assert results["ups"]["efficiency_at_normal_load_pct"] == pytest.approx(97)
+    assert results["ups"]["requirements_based"] is True
+    assert results["battery"]["parallel_strings"] > 0
+    legacy = calculate_sizing(SizingInput(**base), record)
+    assert results["battery"] == legacy["battery"]
+    assert size_ups(cfg.ups_requirements, [evidence])["selected"]["metrics"]["efficiency_pct"] == pytest.approx(97)
+
+
+def test_integrated_requirements_errors_and_legacy_fallback_warnings():
+    record = next(model for model in load_catalog() if model.model == "CSB HR1234W")
+    common = dict(
+        project_name="Integration errors", load_kva=10, output_power_factor=.9,
+        input_phases=1, output_phases=1, input_voltage=230, output_voltage=230,
+        autonomy_hours=0, autonomy_minutes=30, chemistry=record.chemistry,
+        battery_model=record.model, inverter_efficiency=.92, ac_efficiency=.95,
+        input_power_factor=.95, dc_min_voltage=180, dc_max_voltage=480,
+        end_voltage_per_cell=1.67, max_charge_voltage_per_cell=2.35,
+        charger_current_a=20, module_kva=10,
+    )
+    req = requirements(load_kva=100, available_frames=[10], redundancy="N", architecture_preference="monolithic")
+    with pytest.raises(SizingError, match="UPS requirements could not be satisfied"):
+        calculate_sizing(SizingInput(**common, ups_requirements=req), record)
+    legacy = calculate_sizing(SizingInput(**(common | {"load_kva": 10000})), record)
+    assert any("exceeds the bundled frame list" in warning for warning in legacy["warnings"])
+    assert legacy["ups"]["requirements_based"] is False

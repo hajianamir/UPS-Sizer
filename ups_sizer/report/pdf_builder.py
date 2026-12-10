@@ -43,6 +43,38 @@ def _para(value: Any, style: ParagraphStyle) -> Paragraph:
     return Paragraph(text, style)
 
 
+def transient_report_rows(ups_selection: dict | None) -> list[dict[str, Any]]:
+    """Return per-duty overload rows for PDF/Excel, including frame screens.
+
+    Product-backed selections carry assessed per-duty evidence in ``selected``.
+    The mathematical frame screen has no product evidence, so duties are
+    reported from the demand model with loading against surviving continuous
+    capacity and an explicit not-assessed status instead of an empty table.
+    """
+    if not ups_selection:
+        return []
+    selected = ups_selection.get("selected", {}) or {}
+    assessed = selected.get("transient_duties") or []
+    if assessed:
+        return list(assessed)
+    surviving_kva = selected.get("surviving_kva") or 0
+    surviving_kw = selected.get("surviving_kw") or 0
+    rows: list[dict[str, Any]] = []
+    demand_duties = ups_selection.get("demand", {}).get("transient_duties", []) or []
+    for duty in demand_duties:
+        kva = duty.get("kva") or 0
+        kw = duty.get("kw") or 0
+        rows.append({
+            "source": duty.get("source"), "name": duty.get("name"),
+            "required_kva": kva, "required_kw": kw,
+            "duration_s": duty.get("duration_s"),
+            "kva_load_pct": (kva / surviving_kva * 100.0) if surviving_kva else None,
+            "kw_load_pct": (kw / surviving_kw * 100.0) if surviving_kw else None,
+            "status": "frame screen — exact overload evidence not assessed",
+        })
+    return rows
+
+
 def _table(rows: list[list[Any]], widths: list[float], styles: ParagraphStyle, header: bool = True) -> LongTable:
     converted = [[_para(cell, styles) for cell in row] for row in rows]
     table = LongTable(converted, colWidths=widths, repeatRows=1 if header else 0, hAlign="LEFT")
@@ -110,12 +142,58 @@ def build_pdf_report(output_path: Path | str, project: dict, results: dict,
         "end_voltage_per_cell": "V/cell", "max_charge_voltage_per_cell": "V/cell",
     }
     for key, value in project.get("inputs", {}).items():
-        if key in ("duty_cycle", "kt_factors"):
+        if key in ("duty_cycle", "kt_factors", "ups_requirements"):
             continue
         input_rows.append([key.replace("_", " ").title(), value, unit_map.get(key, "")])
     story.append(_table(input_rows, [62 * mm, 62 * mm, 56 * mm], small))
 
-    story.append(Paragraph("2. Selected Battery and Sizing Calculations", heading))
+    story.append(Paragraph("2. Requirements-Based UPS Selection", heading))
+    ups_selection = results.get("ups_selection")
+    if ups_selection:
+        selected_ups = ups_selection.get("selected", {})
+        demand = ups_selection.get("demand", {})
+        ups_rows = [
+            ["Item", "Result"],
+            ["Selection status", ups_selection.get("status", "")],
+            ["Product-backed", "Yes" if ups_selection.get("product_backed") else "No — mathematical frame screen only"],
+            ["Design apparent power", f"{demand.get('design_load_kva', 0):.3f} kVA"],
+            ["Design active power", f"{demand.get('design_load_kw', 0):.3f} kW"],
+            ["Governing transient", f"{demand.get('governing_transient_kva', 0):.3f} kVA / {demand.get('governing_transient_kw', 0):.3f} kW for {demand.get('governing_transient_duration_s', 0):g} s ({demand.get('governing_transient_name', '')})"],
+            ["Selected module", f"{selected_ups.get('module_kva', 0):g} kVA"],
+            ["Total modules", selected_ups.get("total_modules", "")],
+            ["Installed capacity", f"{selected_ups.get('installed_kva', 0):g} kVA"],
+            ["Normal loading", f"{selected_ups.get('normal_load_pct', 0):.2f}%"],
+            ["Post-failure loading", f"{selected_ups.get('post_failure_load_pct', 0):.2f}%"],
+            ["Topology screen", selected_ups.get("topology", ups_selection.get("suggested_topology", ""))],
+            ["IEC class screen", selected_ups.get("iec_class", ups_selection.get("requirements", {}).get("required_iec_class", ""))],
+            ["Selection basis", ups_selection.get("selection_basis", selected_ups.get("basis", ""))],
+        ]
+        if ups_selection.get("product_backed"):
+            ups_rows.extend([
+                ["Manufacturer", selected_ups.get("manufacturer", "")],
+                ["Model", selected_ups.get("model", "")],
+                ["Evidence", selected_ups.get("evidence", "")],
+                ["Manufacturer conditions", selected_ups.get("conditions", "")],
+            ])
+        story.append(_table(ups_rows, [62 * mm, 118 * mm], small))
+        story.append(Spacer(1, 6))
+        story.append(Paragraph("Manufacturer evidence still required: " + "; ".join(ups_selection.get("required_manufacturer_data", [])), small))
+        transient_rows = [["Duty", "kVA", "kW", "Duration (s)", "kVA load", "kW load", "Exact overload evidence"]]
+        for duty in transient_report_rows(ups_selection):
+            kva_pct = duty.get("kva_load_pct")
+            kw_pct = duty.get("kw_load_pct")
+            transient_rows.append([
+                duty.get("name", ""), f"{duty.get('required_kva', 0):.3f}", f"{duty.get('required_kw', 0):.3f}",
+                f"{duty.get('duration_s', 0):g}",
+                "—" if kva_pct is None else f"{kva_pct:.2f}%",
+                "—" if kw_pct is None else f"{kw_pct:.2f}%", duty.get("status", ""),
+            ])
+        story.append(Spacer(1, 6))
+        story.append(_table(transient_rows, [38 * mm, 19 * mm, 19 * mm, 21 * mm, 21 * mm, 21 * mm, 41 * mm], small))
+    else:
+        story.append(Paragraph("Legacy explicit-module calculation; no requirements-based UPS selection was stored.", normal))
+
+    story.append(Paragraph("3. Selected Battery and Sizing Calculations", heading))
     battery = results.get("battery", {})
     selected = battery.get("selected", {})
     battery_rows = [
@@ -139,9 +217,27 @@ def build_pdf_report(output_path: Path | str, project: dict, results: dict,
             value = f"{value:,.3f}"
         calc_rows.append([row.get("item", ""), row.get("formula", ""), value, row.get("unit", "")])
     story.append(_table(calc_rows, [42 * mm, 78 * mm, 32 * mm, 28 * mm], small))
+    inrush = results.get("inrush", {})
+    story.append(Spacer(1, 8))
+    story.append(Paragraph("Startup / inrush battery screen", heading))
+    inrush_rows = [["Event", "Output kVA", "DC current (A)", "Per string (A)", "C-rate (h^-1)", "Energy (Ah)", "Terminal (V)", "High-rate evidence"]]
+    for event in inrush.get("events", []):
+        terminal = event.get("estimated_terminal_voltage_v")
+        inrush_rows.append([
+            event.get("name", ""), f"{event.get('output_kva', 0):.3f}", f"{event.get('dc_current_a', 0):.1f}",
+            f"{event.get('dc_current_per_string_a', 0):.1f}", f"{event.get('c_rate_per_string_h1', 0):.3f}",
+            f"{event.get('energy_required_ah', 0):.3f}", "Unknown" if terminal is None else f"{terminal:.1f}",
+            event.get("high_rate_current_status", "unknown"),
+        ])
+    story.append(_table(inrush_rows, [34 * mm, 19 * mm, 23 * mm, 23 * mm, 23 * mm, 20 * mm, 22 * mm, 26 * mm], small))
+    if inrush.get("warning"):
+        story.append(Paragraph(inrush["warning"], warning_style))
+    if inrush.get("kw_overload_evidence_note"):
+        story.append(Paragraph(inrush["kw_overload_evidence_note"], warning_style))
+    story.append(Paragraph(results.get("ups", {}).get("inrush_input_current_note", "UPS inrush input current is unknown without manufacturer overload input data."), warning_style))
 
     story.append(PageBreak())
-    story.append(Paragraph("3. Runtime, Charger and Ventilation", heading))
+    story.append(Paragraph("4. Runtime, Charger and Ventilation", heading))
     runtime_rows = [["Load", "Estimated runtime (min)", "Meets requested autonomy?"]]
     for load, minutes in results.get("runtime", {}).get("minutes_by_load_percent", {}).items():
         runtime_rows.append([f"{load}%", f"{minutes:.1f}", "Yes" if minutes >= autonomy.get("total_minutes", 0) else "No"])
@@ -160,7 +256,7 @@ def build_pdf_report(output_path: Path | str, project: dict, results: dict,
     ]
     story.append(_table(service_rows, [62 * mm, 118 * mm], small))
 
-    story.append(Paragraph("4. Redundancy", heading))
+    story.append(Paragraph("5. Redundancy", heading))
     red = results.get("redundancy", {})
     red_rows = [["State", "Available modules", "Load on remaining capacity"]]
     for state in red.get("states", []):
@@ -170,7 +266,7 @@ def build_pdf_report(output_path: Path | str, project: dict, results: dict,
     story.append(Paragraph(red.get("warning", ""), small))
 
     story.append(PageBreak())
-    story.append(Paragraph("5. Conceptual Single-Line Diagram", heading))
+    story.append(Paragraph("6. Conceptual Single-Line Diagram", heading))
     story.append(Paragraph("Not a wiring or construction document. All ratings and protection require engineering.", warning_style))
     with tempfile.TemporaryDirectory() as tmp:
         sld_image = None
@@ -186,22 +282,22 @@ def build_pdf_report(output_path: Path | str, project: dict, results: dict,
             story.append(Paragraph("SLD image was not supplied.", normal))
 
     story.append(PageBreak())
-    story.append(Paragraph("6. Curves", heading))
+    story.append(Paragraph("7. Curves", heading))
     for index, curve_path in enumerate(curve_pngs or [], start=1):
         image = _image(Path(curve_path), width_mm=170, max_height_mm=100)
         if image:
-            story.append(Paragraph(f"6.{index} Curve", heading))
+            story.append(Paragraph(f"7.{index} Curve", heading))
             story.append(image)
             story.append(Spacer(1, 6))
 
     story.append(PageBreak())
-    story.append(Paragraph("7. Bill of Materials", heading))
+    story.append(Paragraph("8. Bill of Materials", heading))
     bom_rows = [["Item", "Qty", "Specification", "Unit price", "Total"]]
     for row in results.get("bom", []):
         bom_rows.append([row.get("item", ""), row.get("qty", ""), row.get("spec", ""), row.get("unit_price", ""), row.get("total", "")])
     story.append(_table(bom_rows, [38 * mm, 15 * mm, 82 * mm, 22 * mm, 23 * mm], small))
 
-    story.append(Paragraph("8. Warnings and Engineering Review", heading))
+    story.append(Paragraph("9. Warnings and Engineering Review", heading))
     for warning in results.get("warnings", []):
         story.append(Paragraph(f"• {warning}", normal))
         story.append(Spacer(1, 2))
@@ -237,7 +333,15 @@ def build_excel_report(output_path: Path | str, project: dict, results: dict) ->
     summary["A6"] = "Battery"; summary["B6"] = results.get("battery", {}).get("selected", {}).get("display_name", "")
     summary["A7"] = "Configuration"; summary["B7"] = f"{results.get('battery', {}).get('series_blocks', 0)}s × {results.get('battery', {}).get('parallel_strings', 0)}p"
     summary["A8"] = "Sizing method"; summary["B8"] = results.get("battery", {}).get("sizing_method", "")
+    ups_selection = results.get("ups_selection")
+    if ups_selection:
+        selected_ups = ups_selection.get("selected", {})
+        summary["A9"] = "UPS status"; summary["B9"] = ups_selection.get("status", "")
+        summary["A10"] = "UPS selection"; summary["B10"] = f"{selected_ups.get('total_modules', '')} × {selected_ups.get('module_kva', '')} kVA ({selected_ups.get('installed_kva', '')} kVA installed)"
+        summary["A11"] = "UPS design load"; summary["B11"] = f"{ups_selection.get('demand', {}).get('design_load_kva', 0):.3f} kVA / {ups_selection.get('demand', {}).get('design_load_kw', 0):.3f} kW"
     summary.column_dimensions["A"].width = 24; summary.column_dimensions["B"].width = 85
+    if not ups_selection:
+        selected_ups = {}
 
     def sheet(name: str, headers: list[str], rows: list[list[Any]], widths: list[int] | None = None) -> None:
         ws = wb.create_sheet(name)
@@ -259,6 +363,40 @@ def build_excel_report(output_path: Path | str, project: dict, results: dict) ->
     sheet("Inputs", ["Parameter", "Value", "Unit"], [[k, excel_value(v), ""] for k, v in project.get("inputs", {}).items()], [34, 60, 16])
     sheet("Calculations", ["Item", "Formula / basis", "Value", "Unit"],
           [[r.get("item"), r.get("formula"), r.get("value"), r.get("unit")] for r in results.get("calculations", [])], [34, 75, 20, 16])
+    if ups_selection:
+        selected_ups = ups_selection.get("selected", {})
+        sheet("UPS Selection", ["Property", "Value"], [
+            ["status", ups_selection.get("status")], ["product_backed", ups_selection.get("product_backed")],
+            ["design_load_kva", ups_selection.get("demand", {}).get("design_load_kva")],
+            ["design_load_kw", ups_selection.get("demand", {}).get("design_load_kw")],
+            ["governing_transient_kva", ups_selection.get("demand", {}).get("governing_transient_kva")],
+            ["governing_transient_kw", ups_selection.get("demand", {}).get("governing_transient_kw")],
+            ["governing_transient_duration_s", ups_selection.get("demand", {}).get("governing_transient_duration_s")],
+            ["governing_transient_source", ups_selection.get("demand", {}).get("governing_transient_source")],
+            ["governing_transient_name", ups_selection.get("demand", {}).get("governing_transient_name")],
+            ["module_kva", selected_ups.get("module_kva")], ["total_modules", selected_ups.get("total_modules")],
+            ["installed_kva", selected_ups.get("installed_kva")], ["normal_load_pct", selected_ups.get("normal_load_pct")],
+            ["post_failure_load_pct", selected_ups.get("post_failure_load_pct")],
+            ["selection_basis", ups_selection.get("selection_basis", selected_ups.get("basis"))],
+            ["manufacturer", selected_ups.get("manufacturer")], ["model", selected_ups.get("model")],
+            ["evidence", selected_ups.get("evidence")], ["conditions", selected_ups.get("conditions")],
+        ], [34, 100])
+        sheet("UPS Candidates", ["Rank", "Manufacturer", "Model", "Modules", "Installed kVA", "Efficiency %", "THDi %", "Eligible", "Reasons"],
+              [[c.get("rank"), c.get("manufacturer"), c.get("model"), c.get("total_modules"), c.get("installed_kva"),
+                c.get("metrics", {}).get("efficiency_pct"), c.get("metrics", {}).get("input_thdi_percent"),
+                c.get("eligible"), "; ".join(c.get("rejection_reasons", []))] for c in ups_selection.get("ranked_products", [])],
+              [10, 24, 28, 12, 16, 16, 14, 12, 90])
+    inrush = results.get("inrush", {})
+    sheet("UPS Transient Duty", ["Source", "Name", "Required kVA", "Required kW", "Duration s", "kVA load %", "kW load %", "Evidence status"],
+          [[d.get("source"), d.get("name"), d.get("required_kva"), d.get("required_kw"), d.get("duration_s"),
+            d.get("kva_load_pct"), d.get("kw_load_pct"), d.get("status")] for d in transient_report_rows(ups_selection)],
+          [16, 28, 16, 16, 16, 16, 16, 42])
+    sheet("Inrush Startup", ["Event", "Aggregate output A", "Duration s", "Startup PF", "Output kVA", "Output kW", "DC current A", "DC current/string A", "C-rate h^-1", "Energy Ah", "Ohmic drop V", "Terminal V", "High-rate evidence"],
+          [[e.get("name"), e.get("aggregate_current_a"), e.get("duration_s"), e.get("power_factor"), e.get("output_kva"),
+            e.get("output_kw"), e.get("dc_current_a"), e.get("dc_current_per_string_a"), e.get("c_rate_per_string_h1"),
+            e.get("energy_required_ah"), e.get("voltage_drop_v"), e.get("estimated_terminal_voltage_v"),
+            e.get("high_rate_current_status")] for e in inrush.get("events", [])],
+          [28, 20, 16, 16, 16, 16, 18, 20, 16, 18, 18, 18, 42])
     battery = results.get("battery", {})
     sheet("Battery", ["Property", "Value"], [[k, v] for k, v in battery.items() if k != "selected"], [34, 90])
     sheet("Selected catalog row", ["Property", "Value"], [[k, v] for k, v in battery.get("selected", {}).items()], [34, 90])

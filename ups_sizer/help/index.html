@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UPS Sizer Engineering Help</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <p class="eyebrow">UPS Sizer · Engineering Reference</p>
+  <h1>Requirements-led UPS &amp; battery sizing</h1>
+  <p class="lead">Academic parameter help, formulas, evidence rules and standards context for the application's preliminary engineering screens.</p>
+</header>
+<nav aria-label="Help topics">
+  <a href="quick-help.html">Quick help</a>
+  <a href="ups-parameters.html">UPS parameters</a>
+  <a href="battery-parameters.html">Battery parameters</a>
+  <a href="standards.html">Standards &amp; limitations</a>
+  <a href="product-evidence.html">Product evidence</a>
+</nav>
+<main>
+<section>
+  <h2>Purpose and engineering status</h2>
+  <p>UPS Sizer is a preliminary screening tool. It calculates a transparent mathematical UPS frame/module screen from the protected load and requirements, and it can rank source-identified manufacturer products when exact performance evidence is imported. It does not certify an installation, replace a harmonic study, select protective devices, or prove compliance with a standard.</p>
+  <div class="callout warning"><strong>No fabricated product data.</strong> Efficiency, input power factor, THDi, overload capability, IEC classification, runtime, DC window, ambient and altitude limits are never invented for a product. Missing evidence produces an explicit rejection or “unknown”, not a guessed recommendation.</div>
+</section>
+<section>
+  <h2>Calculation sequence</h2>
+  <ol>
+    <li>Convert the protected load to apparent and active power.</li>
+    <li>Apply the UPS growth margin and evaluate every peak and startup/inrush event.</li>
+    <li>Determine base modules from both kVA and kW ratings; apply redundancy and evaluate surviving continuous and transient loading.</li>
+    <li>Apply the requested redundancy architecture and post-failure loading.</li>
+    <li>Screen topology, IEC class, environment, DC window and power-quality requirements.</li>
+    <li>If products are imported, require exact manufacturer operating and overload points and rank only eligible products.</li>
+    <li>Run the battery engine using the original protected load and requested autonomy. Separately screen each startup event for DC current, C-rate, energy and voltage sag; use the duty-cycle profile for time-sequenced loading.</li>
+  </ol>
+</section>
+<section>
+  <h2>Core equations</h2>
+  <div class="formula">Single phase: S = V × I &nbsp;&nbsp; | &nbsp;&nbsp; Three phase: S = √3 × V<sub>LL</sub> × I</div>
+  <div class="formula">P = S × PF &nbsp;&nbsp; | &nbsp;&nbsp; PF = P / S &nbsp;&nbsp; | &nbsp;&nbsp; η = P<sub>out</sub> / P<sub>in</sub></div>
+  <div class="formula">S<sub>design</sub> = S<sub>load</sub> × (1 + g) &nbsp;&nbsp; | &nbsp;&nbsp; P<sub>design</sub> = S<sub>design</sub> × PF<sub>load</sub></div>
+  <div class="formula">N<sub>base</sub> = ceil(max(S<sub>design</sub>/S<sub>module</sub>, P<sub>design</sub>/P<sub>module</sub>))</div>
+  <div class="formula">Loading(%) = 100 × demanded capacity / installed or surviving capacity</div>
+  <div class="formula">Inrush: S = √3 × V<sub>LL</sub> × I<sub>aggregate</sub>/1000 (3φ) &nbsp;&nbsp; | &nbsp;&nbsp; P = S × PF<sub>startup</sub></div>
+  <div class="formula">Battery startup: P<sub>DC</sub> = 1000P<sub>startup</sub>/η &nbsp;&nbsp; | &nbsp;&nbsp; I<sub>DC</sub> = P<sub>DC</sub>/V<sub>end</sub> &nbsp;&nbsp; | &nbsp;&nbsp; E = P<sub>DC</sub>t</div>
+  <p>Here <em>S</em> is apparent power in kVA, <em>P</em> is active power in kW, <em>g</em> is growth margin as a fraction, and capacities must use consistent units. A UPS must satisfy both its kVA and kW limits; a unity-kVA rating does not imply unity-kW output.</p>
+</section>
+<section>
+  <h2>How to use the help</h2>
+  <p>Each parameter topic states the physical meaning, the sizing effect, the governing equation, and the evidence or limitation that applies. Start with <a href="quick-help.html">Quick help</a> for the shortest route through a calculation. Detailed UPS and battery topics provide the engineering reference behind each result.</p>
+</section>
+</main>
+<footer>UPS Sizer · Preliminary engineering screening · Verify current manufacturer data and local requirements.</footer>
+</body>
+</html>

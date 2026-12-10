@@ -32,7 +32,7 @@ ups-sizer = "ups_sizer.__main__:main"
 include = ["ups_sizer*"]
 
 [tool.setuptools.package-data]
-ups_sizer = ["catalogs/*.json", "catalogs/referenced/*.json", "gui/resources/*.qss", "gui/resources/*.ico"]
+ups_sizer = ["catalogs/*.json", "catalogs/referenced/*.json", "gui/resources/*.qss", "gui/resources/*.ico", "help/*.html", "help/*.css", "help/*.hhp", "help/*.hhc", "help/*.hhk", "help/*.chm"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

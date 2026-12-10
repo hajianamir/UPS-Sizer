@@ -152,6 +152,43 @@ def redundancy_figure(result: dict):
     return fig
 
 
+def inrush_curve_figure(events: list[dict], *, design_kva: float,
+                        installed_kva: float, surviving_kva: float) -> plt.Figure:
+    """Plot user-entered startup duties and their battery-current screens."""
+    fig, (ax_power, ax_current) = plt.subplots(2, 1, figsize=(8, 6.2), sharex=True)
+    if not events:
+        ax_power.text(0.5, 0.5, "No inrush events entered", ha="center", va="center",
+                      transform=ax_power.transAxes, color="#52677f")
+        ax_current.text(0.5, 0.5, "Add aggregate startup current, duration and PF on the Inrush / startup tab",
+                        ha="center", va="center", transform=ax_current.transAxes, color="#52677f", fontsize=9)
+    else:
+        start = 0.0
+        for index, event in enumerate(events, start=1):
+            end = start + max(float(event["duration_s"]), 0.1)
+            label = f"{index}. {event['name']}"
+            ax_power.hlines(event["output_kva"], start, end, color="#c0392b", linewidth=3, label=label)
+            ax_power.vlines([start, end], 0, event["output_kva"], color="#c0392b", linewidth=1, alpha=0.5)
+            ax_current.hlines(event.get("dc_current_a", 0.0), start, end, color="#2980b9", linewidth=3)
+            ax_current.vlines([start, end], 0, event.get("dc_current_a", 0.0), color="#2980b9", linewidth=1, alpha=0.5)
+            ax_power.text((start + end) / 2, event["output_kva"], f" {event['output_kva']:.1f} kVA",
+                          va="bottom", ha="left", fontsize=8)
+            start = end + max(1.0, end * 0.08)
+    ax_power.axhline(design_kva, color="#27ae60", linestyle="--", label=f"Design {design_kva:g} kVA")
+    ax_power.axhline(installed_kva, color="#7f8c8d", linestyle=":", label=f"Installed {installed_kva:g} kVA")
+    ax_power.axhline(surviving_kva, color="#d35400", linestyle="-.", label=f"Surviving {surviving_kva:g} kVA")
+    ax_power.set_ylabel("UPS output apparent power (kVA)")
+    ax_power.set_title("Startup / inrush duty — USER INPUT, NOT PRODUCT OVERLOAD EVIDENCE")
+    ax_power.grid(True, alpha=0.3)
+    if events:
+        ax_power.legend(fontsize=7, loc="upper right")
+    ax_current.set_xlabel("Illustrative event time (s); events shown sequentially for comparison")
+    ax_current.set_ylabel("Battery DC current (A)")
+    ax_current.set_title("Battery DC current screen at end-discharge voltage — VERIFY HIGH-RATE DATA")
+    ax_current.grid(True, alpha=0.3)
+    fig.tight_layout()
+    return fig
+
+
 def save_figure(fig, path: Path | str):
     fig.savefig(str(path), dpi=150, bbox_inches="tight")
     plt.close(fig)

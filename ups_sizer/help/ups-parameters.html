@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UPS Parameters — UPS Sizer Help</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header><p class="eyebrow">Engineering Reference</p><h1>UPS sizing parameters</h1><p class="lead">Physical meaning, sizing effect, formulas and evidence requirements for the UPS power path.</p></header>
+<nav><a href="index.html">Start</a><a href="quick-help.html">Quick help</a><a href="battery-parameters.html">Battery parameters</a><a href="standards.html">Standards</a><a href="product-evidence.html">Product evidence</a></nav>
+<main>
+<section>
+<div class="callout info"><strong>UPS rating and battery autonomy are different design problems.</strong> Autonomy determines stored energy and charger capability. Once the load is known, a longer autonomy does not automatically require a larger UPS power rating; it requires a larger battery system and may require a larger charger.</div>
+
+<article class="parameter" id="protected-load">
+<h3>Protected load (kVA)</h3>
+<p><span class="meta">Physical meaning</span><br>The total apparent power that the UPS must supply continuously. Use measured or calculated load-schedule demand, not the desired UPS size and not a nameplate sum without a diversity rationale.</p>
+<p><span class="meta">Effect on sizing</span><br>Sets the base kVA requirement. Both kVA and kW limits are checked because a UPS may be current-limited at kVA and semiconductor-temperature-limited at kW.</p>
+<div class="formula">S<sub>load</sub> = Σ S<sub>i</sub> × diversity<sub>i</sub> &nbsp;&nbsp; | &nbsp;&nbsp; S<sub>design</sub> = S<sub>load</sub>(1 + g)</div>
+<p><span class="meta">Evidence</span><br>Prefer measured demand or a signed load schedule. Motor, transformer and UPS inrush must be evaluated separately as peak duty.</p>
+</article>
+
+<article class="parameter" id="power-factor">
+<h3>Load power factor (PF)</h3>
+<p><span class="meta">Physical meaning</span><br>The ratio of active power to apparent power at the protected load. It describes the phase relationship between voltage and current for the fundamental component; it is not efficiency.</p>
+<p><span class="meta">Effect on sizing</span><br>Converts kVA to kW. A lower PF increases the kW burden for the same kVA and can make the UPS kW rating govern before its kVA rating.</p>
+<div class="formula">PF = P/S &nbsp;&nbsp; | &nbsp;&nbsp; P<sub>design</sub>(kW) = S<sub>design</sub>(kVA) × PF</div>
+<p><span class="meta">Evidence</span><br>Use load-manufacturer data or measurement. Modern IT supplies are often near unity PF, but legacy and motor loads can be substantially lower.</p>
+</article>
+
+<article class="parameter" id="autonomy">
+<h3>Required backup autonomy (hours and minutes)</h3>
+<p><span class="meta">Physical meaning</span><br>The time the battery system must support the specified load after loss of the normal source.</p>
+<p><span class="meta">Effect on sizing</span><br>Drives battery energy, discharge-rate capability, charger recovery and runtime curves. It does not by itself increase UPS power capacity.</p>
+<div class="formula">t(min) = 60h + min &nbsp;&nbsp; | &nbsp;&nbsp; E(kWh) ≈ P<sub>out</sub>(kW) × t(h) / η<sub>inverter</sub></div>
+<p><span class="meta">Evidence</span><br>Autonomy must be tied to a load profile and battery end voltage. Manufacturer discharge tables or a validated duty-cycle method are required for final battery selection.</p>
+</article>
+
+<article class="parameter" id="growth">
+<h3>UPS growth margin (%)</h3>
+<p><span class="meta">Physical meaning</span><br>An explicit allowance for future load growth or demand uncertainty over the UPS service period.</p>
+<p><span class="meta">Effect on sizing</span><br>Multiplies protected kVA before module selection. It is intentionally separate from the battery design margin so UPS growth does not alter battery autonomy demand.</p>
+<div class="formula">S<sub>design</sub> = S<sub>load</sub> × (1 + g/100)</div>
+<p><span class="meta">Evidence</span><br>No universal growth percentage is mandated by the application. Record the planning basis. A 0% margin is valid only when future load is controlled elsewhere.</p>
+</article>
+
+<article class="parameter" id="peak">
+<h3>Peak load (kVA) and peak duration (s)</h3>
+<p><span class="meta">Physical meaning</span><br>A short-duration load above continuous demand, such as motor starting, transformer energization, compressor starting or a step load.</p>
+<p><span class="meta">Effect on sizing</span><br>Requires a manufacturer overload curve that covers both the requested percentage of the surviving UPS rating and the requested duration. No interpolation or extrapolation is used.</p>
+<div class="formula">Peak loading(%) = 100 × S<sub>peak</sub> / S<sub>surviving</sub></div>
+<p><span class="meta">Evidence</span><br>An exact published overload point at or above the required load and duration is required. Peak duty without evidence is reported as unknown and makes a product ineligible.</p>
+<p><span class="meta">Active-power limit</span><br>Both kVA and kW are checked: Peak kW loading(%) = 100 × (S<sub>peak</sub> × PF) / P<sub>surviving</sub>. If a catalog overload row includes <code>load_kw_percent</code>, required overload kW must not exceed that published value. A kVA curve alone must not be assumed to establish an independent kW overload curve.</p>
+</article>
+
+<article class="parameter" id="inrush">
+<h3>Load inrush and startup events</h3>
+<p><span class="meta">Physical meaning</span><br>A time-limited aggregate current at the UPS output during a simultaneous startup event. Enter the worst-case total line current, including starting equipment and already-running load. For three-phase systems this is line current, not phase current; for single-phase systems it is total current. Motor locked-rotor current alone is not the aggregate UPS duty unless nothing else is running.</p>
+<div class="formula">S<sub>inrush</sub>(kVA) = √3 × V<sub>LL</sub>(V) × I<sub>aggregate</sub>(A) / 1000 (3φ)<br>S<sub>inrush</sub>(kVA) = V<sub>LN</sub> × I<sub>aggregate</sub> / 1000 (1φ)<br>P<sub>inrush</sub>(kW) = S<sub>inrush</sub> × PF<sub>startup</sub></div>
+<p><span class="meta">Units</span><br>Enter aggregate current in amperes, duration in seconds and startup PF as a ratio from 0 to 1 (for example, 0.25). Derived kVA and kW appear beside each event.</p>
+<p><span class="meta">Effect on sizing</span><br>Each event is added to continuous and entered peak duty. The UPS screen compares the required kVA and kW with surviving continuous ratings after the configured redundancy. Exceeding either rating requires an exact published overload point for the event duration. Input current, input PF and efficiency during overload remain unknown unless the manufacturer publishes those conditions.</p>
+<p><span class="meta">Battery effect</span><br>Short startup usually affects battery discharge-current rate, internal-resistance voltage sag and protection rather than autonomy Ah. Long startup can add enough energy to govern capacity. See the <a href="battery-parameters.html#inrush">battery startup calculations</a> for DC current, C-rate, energy and voltage-sag formulas.</p>
+<p><span class="meta">Workflow</span><br>Add one row per credible simultaneous event on <b>Inrush / startup</b>. Use the event duration, not the complete acceleration time when peak current lasts only briefly. If events have different timings, screen each separately; if startup overlaps a defined autonomy sequence, model the ordered load-versus-time profile on <b>IEEE 485 duty cycle</b>.</p>
+<p><span class="meta">Evidence and limitations</span><br>Obtain motor/VFD/transformer starting data and the UPS manufacturer's overload curve. Battery checks require high-rate discharge-current capability, internal resistance, BMS/DC protection limits and thermal data. Missing values remain unknown. No harmonic spectrum, reverse power flow, cable protection or short-circuit withstand is inferred from aggregate RMS current.</p>
+</article>
+
+<article class="parameter" id="redundancy">
+<h3>Redundancy: N, N+1, N+2, 2N, 2(N+1)</h3>
+<p><span class="meta">Physical meaning</span><br>The number of capacity modules or independent power paths provided beyond the minimum needed for the design load.</p>
+<table><tr><th>Scheme</th><th>Capacity rule</th><th>Failure state screened</th></tr>
+<tr><td>N</td><td>N base modules</td><td>No redundant capacity; module failure is an outage</td></tr>
+<tr><td>N+1</td><td>N + 1 modules</td><td>One module failed</td></tr>
+<tr><td>N+2</td><td>N + 2 modules</td><td>Two modules failed</td></tr>
+<tr><td>2N</td><td>Two independent buses, N modules each</td><td>One complete bus lost; full load transferred</td></tr>
+<tr><td>2(N+1)</td><td>Two independent buses, N + 1 modules each</td><td>Bus loss plus one module failure on the surviving bus</td></tr></table>
+<div class="formula">N<sub>base</sub> = ceil(max(S<sub>design</sub>/S<sub>module</sub>, P<sub>design</sub>/P<sub>module</sub>))</div>
+<p><span class="meta">Limitation</span><br>Capacity arithmetic does not prove fault isolation, static-bypass rating, control synchronization, battery redundancy or successful load transfer. Those require system-level manufacturer evidence and engineering review.</p>
+</article>
+
+<article class="parameter" id="architecture">
+<h3>Architecture preference</h3>
+<p><span class="meta">Physical meaning</span><br>Whether the design prefers a monolithic unit, a modular frame, or an automatic mathematical choice.</p>
+<p><span class="meta">Effect on sizing</span><br>Monolithic requires one base module. Auto prefers a single base module when a bundled frame can carry the design load, then minimizes installed kVA. Modular evaluates multi-module frames.</p>
+<p><span class="meta">Limitation</span><br>The bundled frame list is a mathematical screening set, not a manufacturer catalog. A frame screen is not a purchasable product recommendation.</p>
+</article>
+
+<article class="parameter" id="iec-class">
+<h3>Required IEC 62040-3 class</h3>
+<p><span class="meta">Physical meaning</span><br>VFI means output voltage and frequency are independent of input variations; VI means voltage independent but frequency dependent; VFD means voltage and frequency dependent.</p>
+<p><span class="meta">Effect on sizing</span><br>Rejects products whose declared class is below the requirement. It does not size kVA directly but can change the eligible product set and topology.</p>
+<div class="formula">Class rank: VFD &lt; VI &lt; VFI</div>
+<p><span class="meta">Evidence</span><br>Use the manufacturer's IEC 62040-3 declaration. Topology names such as “online” or “double conversion” are not a substitute for the declared classification.</p>
+</article>
+
+<article class="parameter" id="dynamic-class">
+<h3>IEC dynamic performance class</h3>
+<p><span class="meta">Physical meaning</span><br>The IEC 62040-3 dynamic output-performance classification, with Class 1 the most stringent and Class 3 the least stringent of the implemented choices.</p>
+<p><span class="meta">Effect on sizing</span><br>Filters products whose declared dynamic class is lower than required. It is independent of the VFI/VI/VFD input-dependency class.</p>
+<p><span class="meta">Evidence</span><br>Only a manufacturer declaration or test report establishes the class. The application does not infer it from topology.</p>
+</article>
+
+<article class="parameter" id="topology">
+<h3>Topology preference and galvanic isolation</h3>
+<p><span class="meta">Physical meaning</span><br>Topology describes the power-conversion arrangement. Galvanic isolation separates the output circuit from the input galvanically, commonly through a transformer.</p>
+<p><span class="meta">Effect on sizing</span><br>Auto suggests transformerless VFI for clean IT loads and transformer-based VFI for isolation or inductive industrial duty. VI suggests line-interactive; VFD suggests offline. These are screening suggestions only.</p>
+<p><span class="meta">Evidence</span><br>Confirm actual construction, isolation, neutral arrangement, fault contribution and manufacturer IEC classification. A topology preference is not proof of performance.</p>
+</article>
+
+<article class="parameter" id="electrical">
+<h3>Input/output phases, voltage and frequency</h3>
+<p><span class="meta">Physical meaning</span><br>The electrical interface between source, UPS and load. For three-phase systems the application uses line-to-line voltage; for single-phase it uses line-to-neutral voltage.</p>
+<div class="formula">I<sub>1φ</sub> = 1000S/V &nbsp;&nbsp; | &nbsp;&nbsp; I<sub>3φ</sub> = 1000S/(√3 V<sub>LL</sub>)</div>
+<p><span class="meta">Effect on sizing</span><br>Products must match the requested phases, nominal voltages and frequency exactly in the current evidence model. Current estimates use these values and the fallback input PF/efficiency.</p>
+<p><span class="meta">Limitation</span><br>Voltage tolerance, bypass compatibility, neutral current, earthing and transformer arrangement require separate engineering.</p>
+</article>
+
+<article class="parameter" id="environment">
+<h3>Load character and industrial environment</h3>
+<p><span class="meta">Physical meaning</span><br>Whether the load is clean IT, mixed, or highly inductive, and whether the supply environment is industrial.</p>
+<p><span class="meta">Effect on sizing</span><br>Influences topology suggestions and warnings. It does not create a numeric derating or prove compatibility with motors, drives or unbalanced loads.</p>
+<p><span class="meta">Evidence</span><br>Use load manuals and manufacturer application data for starting current, crest factor, unbalanced load, short-circuit contribution and harmonic behavior.</p>
+</article>
+
+<article class="parameter" id="pulses">
+<h3>Rectifier pulse preference</h3>
+<p><span class="meta">Physical meaning</span><br>The number of pulses in the UPS input rectifier, commonly 6, 12 or 18 for larger systems.</p>
+<p><span class="meta">Effect on sizing</span><br>Filters products when a preference is specified. With Auto, the application uses a clearly labeled 6-pulse placeholder only for legacy battery/report compatibility.</p>
+<div class="formula">Ideal characteristic harmonic orders: h = kp ± 1, k = 1, 2, 3…</div>
+<p><span class="meta">Limitation</span><br>Pulse count alone does not determine THDi, TDD or IEEE 519 compliance. Real harmonic spectra depend on filters, loading, source impedance and parallel equipment.</p>
+</article>
+
+<article class="parameter" id="efficiency">
+<h3>Minimum efficiency (%)</h3>
+<p><span class="meta">Physical meaning</span><br>The ratio of UPS output active power to input active power at a stated operating point and mode.</p>
+<div class="formula">η = P<sub>out</sub>/P<sub>in</sub> &nbsp;&nbsp; | &nbsp;&nbsp; P<sub>loss</sub> = P<sub>out</sub>(1/η − 1)</div>
+<p><span class="meta">Effect on sizing</span><br>Does not change kVA rating directly. It filters products and affects heat rejection, operating cost and annual loss estimates. The comparison requires an exact manufacturer operating point at the calculated normal loading.</p>
+<p><span class="meta">Evidence</span><br>Efficiency must state load percentage, voltage, mode, PF, temperature and whether battery recharge is included. Efficiency at 50% cannot be assumed at 33.3%.</p>
+</article>
+
+<article class="parameter" id="thdi">
+<h3>Maximum input THDi (%)</h3>
+<p><span class="meta">Physical meaning</span><br>Total harmonic current distortion at the UPS input terminals, expressed as a percentage of fundamental input current at that operating point.</p>
+<div class="formula">THD<sub>i</sub> = 100 × √(Σ<sub>h=2…50</sub> I<sub>h</sub>²) / I<sub>1</sub></div>
+<p><span class="meta">Effect on sizing</span><br>A terminal screen limit for product eligibility. It does not establish IEEE 519 compliance at the point of common coupling.</p>
+<p><span class="meta">Evidence</span><br>Require the manufacturer's input THDi at the exact normal load and stated conditions. IEEE 519 uses TDD and individual harmonic limits based on maximum demand, not UPS terminal THDi alone.</p>
+</article>
+
+<article class="parameter" id="ambient-altitude">
+<h3>Maximum UPS ambient and site altitude</h3>
+<p><span class="meta">Physical meaning</span><br>The highest continuous ambient temperature and elevation at which the UPS must deliver its required rating.</p>
+<p><span class="meta">Effect on sizing</span><br>Products are rejected if their documented maximum ambient or altitude is below the site requirement. The application does not invent a generic temperature or altitude derating.</p>
+<div class="formula">Required rating at site = required rating / documented derating factor</div>
+<p><span class="meta">Evidence</span><br>Use manufacturer derating curves and room cooling design. Battery temperature and UPS ambient are separate inputs because they affect different limits.</p>
+</article>
+
+<article class="parameter" id="pcc">
+<h3>PCC voltage, short-circuit current and maximum demand current</h3>
+<p><span class="meta">Physical meaning</span><br>The point of common coupling is the electrical boundary with the utility or source owner. I<sub>sc</sub> is the available short-circuit current and I<sub>L</sub> is the maximum demand load current used by IEEE 519.</p>
+<div class="formula">I<sub>sc</sub>/I<sub>L</sub> = short-circuit ratio &nbsp;&nbsp; | &nbsp;&nbsp; TDD = 100 × √(Σ I<sub>h</sub>²)/I<sub>L</sub></div>
+<p><span class="meta">Effect on sizing</span><br>Selects the IEEE 519-2022 Table 2 current-distortion screening row for PCC voltages from 120 V through 69 kV. It does not calculate a harmonic spectrum.</p>
+<table><tr><th>Isc/IL</th><th>TDD limit</th><th>2 ≤ h &lt; 11</th><th>11 ≤ h &lt; 17</th><th>17 ≤ h &lt; 23</th><th>23 ≤ h &lt; 35</th><th>35 ≤ h ≤ 50</th></tr>
+<tr><td>&lt; 20</td><td>5%</td><td>4.0%</td><td>2.0%</td><td>1.5%</td><td>0.6%</td><td>0.3%</td></tr>
+<tr><td>20–&lt;50</td><td>8%</td><td>7.0%</td><td>3.5%</td><td>2.5%</td><td>1.0%</td><td>0.5%</td></tr>
+<tr><td>50–&lt;100</td><td>12%</td><td>10.0%</td><td>4.5%</td><td>4.0%</td><td>1.5%</td><td>0.7%</td></tr>
+<tr><td>100–&lt;1000</td><td>15%</td><td>12.0%</td><td>5.5%</td><td>5.0%</td><td>2.0%</td><td>1.0%</td></tr>
+<tr><td>≥ 1000</td><td>20%</td><td>15.0%</td><td>7.0%</td><td>6.0%</td><td>2.5%</td><td>1.4%</td></tr></table>
+<p><span class="meta">Limitation</span><br>Even harmonics have additional restrictions in the standard, and a complete assessment requires individual harmonic currents, measurement conditions and the utility agreement. The table is a screen, not a compliance certificate.</p>
+</article>
+
+<article class="parameter" id="ranking">
+<h3>Product ranking priority</h3>
+<p><span class="meta">Physical meaning</span><br>The explicit preference used to order eligible, source-identified products: balanced, efficiency, footprint or acquisition cost.</p>
+<p><span class="meta">Effect on sizing</span><br>Only eligible products are ranked. Missing cost or footprint data sorts as unknown and is never replaced with a guess. Balanced prioritizes the smallest installed kVA, then exact-point efficiency, footprint and cost. Cost ranking is disabled when records use different currencies.</p>
+<p><span class="meta">Evidence</span><br>Cost data must use one stated currency and equivalent scope. Footprint must include installation clearances if used for layout.</p>
+</article>
+</section>
+</main>
+<footer>UPS Sizer · Preliminary engineering screening · See Standards &amp; limitations before use.</footer>
+</body>
+</html>
