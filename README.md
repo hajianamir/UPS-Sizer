@@ -110,7 +110,7 @@ The `Scripts ... is not on PATH` warnings are harmless. The build commands below
 
 PyInstaller is platform-specific and cannot produce a Windows executable from Linux. The repository's GitHub Actions workflow builds and verifies the executable on Windows.
 
-Successful CI run: https://github.com/hajianamir/UPS-Sizer/actions/runs/48380484305
+Successful CI run: https://github.com/hajianamir/UPS-Sizer/actions/runs/48495795298
 
 That run completed all three jobs successfully:
 

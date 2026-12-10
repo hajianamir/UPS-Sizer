@@ -61,27 +61,25 @@ Prior run for ancestor help sources: https://github.com/hajianamir/UPS-Sizer/act
 
 ## GitHub Actions Windows runners
 
-Full packaging re-verification for the new inrush scope runs on push via `.github/workflows/windows-build.yml`. It is **pending** at manifest date; the prior evidence below covers ancestor commits (192-test scope, no inrush events).
-
-Prior evidence on this branch:
-
-- Successful packaging workflow run: https://github.com/hajianamir/UPS-Sizer/actions/runs/48425950673
-- Run commit: `f2e35a79438756d401937ccdd02724a0b28931ee`
-- Completed: 2026-12-09 23:04 UTC
+- Successful packaging workflow run: https://github.com/hajianamir/UPS-Sizer/actions/runs/48495795298
+- Run commit: `8ecf129fcb628a1d3047f033a744371b703fc551` (branch tip: inrush scope plus recompiled 29,464-byte CHM)
+- Completed: 2026-12-10 07:32 UTC
 
 | Job | Result | Evidence |
 |---|---|---|
-| `test` | **PASS** | Linux full suite, ≥90% core coverage gate, and source smoke test |
-| `windows-build` | **PASS** | Windows full suite, one-file windowed `UPSSizer.exe`, packaged smoke test with required `help_chm_present: true`, native Windows GUI readiness, shortcut creation/property/target verification |
+| `test` | **PASS** | Linux full suite (202 tests), ≥90% core coverage gate, and source smoke test |
+| `windows-build` | **PASS** | Windows full suite with coverage gate, one-file windowed `UPSSizer.exe`, packaged smoke test with required `help_chm_present: true` and asserted inrush screen, native Windows GUI readiness, shortcut creation/property/target verification |
 | `windows-clean-vm` | **PASS** | Fresh `windows-2022` runner; artifact-only download; no checkout or Python setup; empty dedicated `PATH`; repeated packaged smoke, native GUI, and shortcut-target checks |
 
 Published artifacts:
 
-- `UPSSizer-Windows-x64` — 86,812,866 bytes; executable, `.lnk`, documentation, build/verification scripts, and build verification evidence;
-- `UPSSizer-clean-Windows-verification` — 583,778 bytes; clean-VM verification evidence;
-- `test-and-smoke-results` — 611,886 bytes; Linux coverage and source smoke output.
+- `UPSSizer-Windows-x64` — 86,959,774 bytes; executable, `.lnk`, documentation, build/verification scripts, and build verification evidence;
+- `UPSSizer-clean-Windows-verification` — 696,411 bytes; clean-VM verification evidence;
+- `test-and-smoke-results` — 731,277 bytes; Linux coverage and source smoke output.
 
-In that predecessor run, the packaged Windows smoke test produced `smoke_result.json` with `"status": "PASS"` and `"help_chm_present": true`; the verification script fails the build if the CHM is absent. The native GUI launch test reported `platform_name: "windows"`, `main_window_created: true`, and `visible: true`. Verification recorded Python environment clearing, PATH isolation, shortcut target/icon/working-directory checks, and normal target startup.
+Both `test` jobs run the full suite with `--cov-fail-under=90`, so the 202-test suite and coverage gate hold on Linux and Windows CI. The packaged verification script fails the build unless the smoke result is `PASS` with `help_chm_present`, the GUI creates a visible main window on a native (non-offscreen) platform, shortcut target/working-directory/icon checks pass with a normal target launch, and no Python resolves on the isolated `PATH`; all of these gates passed in both `windows-build` and `windows-clean-vm`. The packaged smoke test itself raises unless the startup/inrush screen is populated, so the inrush path is covered in the packaged application.
+
+Prior run for ancestor commits (192-test scope, no inrush events): https://github.com/hajianamir/UPS-Sizer/actions/runs/48425950673 (2026-12-09).
 
 **Shortcut scope:** the headless runner cannot reliably activate a `.lnk` through interactive ShellExecute. CI validates the serialized shortcut target, working directory, icon, and arguments, then launches that exact target to confirm normal startup. Native GUI readiness is verified separately with `--gui-launch-test`. Interactive physical-desktop double-click testing remains recommended.
 

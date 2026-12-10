@@ -144,7 +144,7 @@ SLDs are conceptual single-line drawings. They do not establish wiring, conducto
 
 Reports include inputs, results, warnings, auditable calculations, the SLD, and available curves. Excel/BOM exports are screening artifacts, not purchase specifications. `.upsproj` uses deterministic JSON and stores validated inputs, models, custom data, results, diagram, and metadata.
 
-PyInstaller cannot cross-compile Windows binaries from Linux. The GitHub Actions Windows jobs build the executable and verify packaged smoke behavior, native GUI readiness, shortcut properties/target startup, and a fresh `windows-2022` artifact-only run with Python isolated from `PATH`. Successful run: https://github.com/hajianamir/UPS-Sizer/actions/runs/48370832287. See `packaging/ups_sizer.spec`, `packaging/create_shortcut.ps1`, and `packaging/verify_windows.ps1`.
+PyInstaller cannot cross-compile Windows binaries from Linux. The GitHub Actions Windows jobs build the executable and verify packaged smoke behavior, native GUI readiness, shortcut properties/target startup, and a fresh `windows-2022` artifact-only run with Python isolated from `PATH`. Successful run: https://github.com/hajianamir/UPS-Sizer/actions/runs/48495795298. See `packaging/ups_sizer.spec`, `packaging/create_shortcut.ps1`, and `packaging/verify_windows.ps1`.
 
 The headless runner cannot reliably activate a `.lnk` through interactive ShellExecute. Shortcut verification therefore validates the serialized target, working directory, icon, and arguments, then launches that exact target to confirm normal startup. Native GUI readiness is verified separately with `--gui-launch-test`.
 
@@ -159,7 +159,7 @@ Latest local Linux verification (branch `arena/bea8d9c8-ups-sizer`, 2026-12-10):
 - a local NumPy ABI warning was traced to dependency compatibility and remains a release follow-up (pin NumPy <2 or rebuild the affected binary dependency);
 - a nonfatal Matplotlib figure-retention warning remains a GUI export-test cleanup follow-up;
 - the committed `UPS_Sizer_Help.chm` predates the new quick-help/inrush topics and is recompiled by the `Build CHM engineering help` workflow on push;
-- Windows packaging and clean-VM re-verification for the new inrush scope runs on push via `.github/workflows/windows-build.yml`; prior same-branch evidence for ancestor commits is recorded in `CONFIRMATION_MANIFEST.md`;
+- Windows packaging run 48495795298 passed Linux tests/coverage/smoke, Windows tests/build, packaged smoke/native GUI/shortcut-target checks, and the fresh Windows clean-VM job on the branch tip;
 - the source application remains subject to the engineering limitations above.
 
 Not yet performed:
