@@ -38,6 +38,17 @@ def test_packaging_specs_bundle_resvg_and_launcher_freezes_multiprocessing():
     assert "Phylax_Help.chm" in verifier
 
 
+def test_desktop_verification_script_is_wired_into_packaging():
+    script = (ROOT / "packaging" / "manual_desktop_verification.ps1").read_text(encoding="utf-8")
+    assert "NonInteractive" in script
+    assert "desktop_verification.json" in script
+    assert "shortcut_activation" in script and "help_display" in script
+    assert "ITSF" in script
+    workflow = (ROOT / ".github" / "workflows" / "windows-build.yml").read_text(encoding="utf-8")
+    assert "manual_desktop_verification.ps1" in workflow
+    assert "Phylax_Help.chm packaging-output/Phylax/Phylax_Help.chm" in workflow
+
+
 def test_required_source_layout_exists():
     for relative in [
         "phylax/core/standards.py", "phylax/core/battery.py", "phylax/core/ups.py",

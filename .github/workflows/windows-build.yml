@@ -124,6 +124,8 @@ jobs:
           Copy-Item packaging/build_windows.ps1 packaging-output/Phylax/build_windows.ps1
           Copy-Item packaging/create_shortcut.ps1 packaging-output/Phylax/create_shortcut.ps1
           Copy-Item packaging/verify_windows.ps1 packaging-output/Phylax/verify_windows.ps1
+          Copy-Item packaging/manual_desktop_verification.ps1 packaging-output/Phylax/manual_desktop_verification.ps1
+          Copy-Item phylax/help/Phylax_Help.chm packaging-output/Phylax/Phylax_Help.chm
           Get-ChildItem packaging-output/Phylax | Format-Table Name,Length
       - name: Create Windows shortcut
         shell: pwsh
@@ -169,9 +171,22 @@ jobs:
               conclusion: 'failure',
               output: { title: 'Windows packaged-app verification failed', summary }
             });
+      - name: Attempt desktop shortcut/help activation (non-interactive)
+        shell: pwsh
+        run: |
+          ./packaging/manual_desktop_verification.ps1 -PortableDir packaging-output/Phylax -OutputDirectory packaging-output/desktop-verification -NonInteractive
+          $evidence = Get-Content packaging-output/desktop-verification/desktop_verification.json -Raw | ConvertFrom-Json
+          $lines = @("## Desktop verification (windows-build)", "", "- Mode: $($evidence.mode)", "- Overall: $($evidence.overall)")
+          foreach ($name in $evidence.checks.PSObject.Properties.Name) {
+            $check = $evidence.checks.$name
+            $lines += "- ${name}: $($check.status) — $($check.detail)"
+          }
+          $lines -join "`n" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
       - name: Copy verification evidence into portable folder
         shell: pwsh
-        run: Copy-Item packaging-output/smoke/windows_verification.json packaging-output/Phylax/windows_verification.json
+        run: |
+          Copy-Item packaging-output/smoke/windows_verification.json packaging-output/Phylax/windows_verification.json
+          Copy-Item packaging-output/desktop-verification/desktop_verification.json packaging-output/Phylax/desktop_verification.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -199,7 +214,15 @@ jobs:
           $shortcut = Join-Path $appDir "Phylax.lnk"
           & (Join-Path $appDir "create_shortcut.ps1") -Executable $exe -ShortcutPath $shortcut
           & (Join-Path $appDir "verify_windows.ps1") -Executable $exe -ShortcutPath $shortcut -OutputDirectory clean-vm/verification
+          & (Join-Path $appDir "manual_desktop_verification.ps1") -PortableDir $appDir -OutputDirectory clean-vm/verification/desktop-verification -NonInteractive
           Copy-Item clean-vm/verification/smoke/windows_verification.json (Join-Path $appDir "clean_vm_verification.json")
+          $evidence = Get-Content clean-vm/verification/desktop-verification/desktop_verification.json -Raw | ConvertFrom-Json
+          $lines = @("## Desktop verification (clean-vm)", "", "- Mode: $($evidence.mode)", "- Overall: $($evidence.overall)")
+          foreach ($name in $evidence.checks.PSObject.Properties.Name) {
+            $check = $evidence.checks.$name
+            $lines += "- ${name}: $($check.status) — $($check.detail)"
+          }
+          $lines -join "`n" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           Get-ChildItem $appDir | Format-Table Name,Length
       - uses: actions/upload-artifact@v4
         with:

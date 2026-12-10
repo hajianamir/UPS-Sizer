@@ -172,6 +172,8 @@ def run_gui_launch_test(output_path: Path) -> int:
         "main_window_created": True,
         "modules": [key for key, _, _ in MODULE_ORDER],
         "ups_embedded": window.pages["ups"] is window.ups_window,
+        "help_chm_present": (Path(__file__).parent / "help" / "Phylax_Help.chm").is_file(),
+        "help_html_present": (Path(__file__).parent / "help" / "index.html").is_file(),
         "visible": window.isVisible(),
         "window_title": window.windowTitle(),
         "platform_name": app.platformName(),
