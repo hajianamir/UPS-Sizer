@@ -10,6 +10,8 @@ import hashlib
 import json
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -45,17 +47,19 @@ def test_acceptance_scenario_a_golden_results(qtbot):
     ups = window.results["ups_selection"]
     assert battery["selected"]["model"] == "EnerSys DataSafe 12HX400"
     assert (battery["series_blocks"], battery["parallel_strings"], battery["total_blocks"]) == (38, 12, 456)
-    assert battery["installed_ah_per_string"] == 1092.0
+    # Floats use approx: correctly-rounded IEEE ops are identical everywhere,
+    # but fractional-power libm routines can differ by 1 ulp across platforms.
+    assert battery["installed_ah_per_string"] == pytest.approx(1092.0)
     assert battery["sizing_method"] == "energy-peukert"
-    assert window.results["runtime"]["minutes_by_load_percent"]["100"] == 63.079072560928736
+    assert window.results["runtime"]["minutes_by_load_percent"]["100"] == pytest.approx(63.079072560928736)
     assert ups["status"] == "frame-screen-only"
-    assert ups["selected"]["module_kva"] == 200.0
+    assert ups["selected"]["module_kva"] == pytest.approx(200.0)
     assert ups["selected"]["total_modules"] == 1
-    assert ups["selected"]["installed_kva"] == 200.0
-    assert ups["selected"]["normal_load_pct"] == 100.0
-    assert ups["selected"]["post_failure_load_pct"] == 100.0
-    assert ups["demand"]["design_load_kva"] == 200.0
-    assert ups["demand"]["design_load_kw"] == 180.0
+    assert ups["selected"]["installed_kva"] == pytest.approx(200.0)
+    assert ups["selected"]["normal_load_pct"] == pytest.approx(100.0)
+    assert ups["selected"]["post_failure_load_pct"] == pytest.approx(100.0)
+    assert ups["demand"]["design_load_kva"] == pytest.approx(200.0)
+    assert ups["demand"]["design_load_kw"] == pytest.approx(180.0)
     assert window.results["inputs"]["topology"] == "transformer-based"
     assert window.results["inputs"]["pulses"] == 18
     assert len(window.results["warnings"]) == 12
