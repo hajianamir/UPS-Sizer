@@ -117,19 +117,19 @@ The `Scripts ... is not on PATH` warnings are harmless. The build commands below
 
 PyInstaller is platform-specific and cannot produce a Windows executable from Linux. The repository's GitHub Actions workflow builds and verifies the executable on Windows.
 
-Successful CI run: https://github.com/hajianamir/UPS-Sizer/actions/runs/48495795298
+Successful CI run (four-module platform, 266 tests): https://github.com/hajianamir/UPS-Sizer/actions/runs/48510459962
 
 That run completed all three jobs successfully:
 
-- `test`: Linux tests, coverage, and source smoke test;
-- `windows-build`: Windows tests, one-file windowed build, packaged smoke test, native Windows GUI readiness, and shortcut verification;
+- `test`: Linux tests, coverage, and 4-module source smoke test;
+- `windows-build`: Windows tests, one-file windowed build, packaged 4-module smoke test, native Windows GUI readiness, and shortcut verification;
 - `windows-clean-vm`: fresh `windows-2022` runner, artifact-only download, no checkout or Python setup, empty dedicated `PATH`, and repeated packaged/GUI/shortcut-target verification.
 
 Published artifacts:
 
-- `UPSSizer-Windows-x64` — executable, shortcut, documentation, verification scripts, and build verification evidence;
-- `UPSSizer-clean-Windows-verification` — clean-VM verification evidence;
-- `test-and-smoke-results` — Linux coverage and source smoke output.
+- `UPSSizer-Windows-x64` (87,315,922 bytes) — executable, shortcut, documentation, verification scripts, and build verification evidence;
+- `UPSSizer-clean-Windows-verification` (956,265 bytes) — clean-VM verification evidence;
+- `test-and-smoke-results` (991,839 bytes) — Linux coverage and source smoke output.
 
 The headless runner cannot reliably activate a `.lnk` through interactive ShellExecute. CI therefore validates the shortcut's serialized target, working directory, icon, and arguments, then launches that exact target to confirm normal startup. Native GUI readiness is verified separately through the application's `--gui-launch-test` mode.
 

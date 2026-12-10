@@ -83,6 +83,39 @@ Prior run for ancestor commits (192-test scope, no inrush events): https://githu
 
 **Shortcut scope:** the headless runner cannot reliably activate a `.lnk` through interactive ShellExecute. CI validates the serialized shortcut target, working directory, icon, and arguments, then launches that exact target to confirm normal startup. Native GUI readiness is verified separately with `--gui-launch-test`. Interactive physical-desktop double-click testing remains recommended.
 
+## Extension: four-module screening platform (branch `arena/1c02b80e-ups-sizer`)
+
+The accepted UPS module above is preserved unchanged and embedded in a navigation shell with three new screening modules (Diesel Generator, Battery Charger DC, Solar PV Off-Grid), per-module PDF/Excel reports with export validation gates, block diagrams, and one app-level `.powersizer` workspace.
+
+### Extension scope
+
+| Area | Implementation | Evidence |
+|---|---|---|
+| UPS preservation | Engine, formulas, catalogs, GUI, help, outputs frozen; shell embeds `MainWindow` unchanged | `tests/test_ups_frozen.py`, `tests/ups_frozen_baseline.json` (59 files, line-ending-normalized hashes) |
+| Diesel generator | Running + starting kVA, 6×FLC default, NEC 700/701/702 + ISO 8528 classes, altitude/temperature derating, standard-frame selection, wet-stacking and step-load screens, subtransient dip estimate, fuel estimates | `core/generator/`, `catalogs/screening/generators.json`, `tests/test_generator.py` |
+| Battery charger DC | IEEE 946 `I=K·C/H+Lc`, NEMA snap to 200 A then 100 A steps, actual-recharge vs window check, AC input power/current, 3-phase preference | `core/charger_dc/`, `tests/test_charger_dc.py` |
+| Solar PV off-grid | Wh/day or schedule entry, design-month PSH, itemized loss budget, array/battery/inverter sizing, energy balance, monthly table | `core/solar/`, `catalogs/screening/pv_*.json` + `irradiance.json`, `tests/test_solar.py` |
+| Shell/workspace | Left-tree + stacked pages, per-module retention, shared theme, platform welcome, `.powersizer` save/load of all four modules | `gui/shell.py`, `gui/pages/`, `core/workspace.py`, `tests/test_shell.py`, `tests/test_workspace.py` |
+| Reports/diagrams | Per-module PDF/Excel builders, conceptual block diagrams with bundled DejaVu fonts | `report/module_reports.py`, `diagrams/block_diagram.py`, `tests/test_module_reports.py` |
+| Smoke/CI | 4-module smoke (UPS + 500 kVA / 50 A / 6-panel scenarios + workspace round-trip), Windows pytest log published as check run on failure | `ups_sizer/__main__.py`, `.github/workflows/windows-build.yml` |
+
+### Extension verification
+
+- Local Linux: **266 passed** (202 accepted + 64 new), new-module coverage **91.36%** (≥90% gate), total core coverage 93.63%; golden scenario A replays the accepted UPS results exactly (38s × 12p, 63.08 min, 1 × 200 kVA frame screen).
+- Module acceptance scenarios B–G verified through engines and GUI pages; scenario H (navigation retention) and export gates covered in `tests/test_shell.py` / `tests/test_module_pages.py`.
+- Module diagram PNGs visually verified with bundled-font text; UPS smoke artifacts unchanged (PDF 432,266 B, BOM 934 B, SLD 20,167 B).
+- Packaging run: https://github.com/hajianamir/UPS-Sizer/actions/runs/48510459962 — commit `679fd1a`, completed 2026-12-10 09:08 UTC; `test`, `windows-build`, and `windows-clean-vm` all **PASS**. The packaged `UPSSizer.exe` smoke test exercises all four modules, per-module PDFs, and the workspace round-trip, so scenario I is covered in the packaged application.
+- Artifacts: `UPSSizer-Windows-x64` 87,315,922 B; `UPSSizer-clean-Windows-verification` 956,265 B; `test-and-smoke-results` 991,839 B.
+- Windows-only fixes during verification (all covered by tests): CRLF-robust frozen hashes + LF checkout attributes; `pytest.approx` for libm-computed golden floats; QSettings boolean normalization (registry/INI backends return `"true"`/`"false"` strings).
+- No help sources changed, so no CHM rebuild was required; the committed 29,464-byte CHM remains valid.
+
+### Extension limitations (in addition to the UPS list below)
+
+- Generator fuel/derating/dip figures are generic screening values, not manufacturer curves; transient recovery, governor/AVR stability, harmonics, and NFPA 110 testing are not proven.
+- Charger K factors for Li-ion/Ni-Cd are screening assumptions; charge profile, temperature compensation, and manufacturer approval are not established.
+- Solar catalogs are generic templates and city PSH rows are illustrative values; string/MPPT design, protection, structures, shading, and dispatch are not designed.
+- Block diagrams are conceptual screening drawings, not wiring documents.
+
 ## Not verified / still required
 
 The following are **not confirmed** by this manifest:
