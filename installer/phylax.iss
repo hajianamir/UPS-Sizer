@@ -30,7 +30,7 @@ PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 ; NOTE: relative paths below resolve against this script's directory
-; (installer/), per Inno's SourceDir default — not the repository root.
+; (installer/), per Inno's SourceDir default -- not the repository root.
 LicenseFile=LICENSE.txt
 SetupIconFile=..\assets\app.ico
 UninstallDisplayIcon={app}\Phylax.exe
