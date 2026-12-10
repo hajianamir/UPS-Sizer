@@ -1,5 +1,5 @@
 {
-  "generated_from_commit": "bfb57934773e74f31b74e0fbb9c24fb7cf65b2f4",
+  "generated_from_commit": "130da1408038f08db17f00f34e74f984df938cc0",
   "note": "Phylax 2.0.0 freeze of the UPS engine/GUI/catalogs/tests/help sources. The compiled .chm is a CI build artifact (validated by test_help.py ITSF/size checks) and chm-build.log is transient; neither is hash-pinned. __main__.py entry/smoke is the only UPS-side file allowed to change (navigation shell). GUI skin (main_window.py icons/help delegation + light/dark QSS) deliberately modernized; engines, catalogs, help sources and accepted GUI behaviors unchanged. Full-GUI modernization rebaseline: deliberate skin touch set is main_window.py (Lucide icons, PS* editors, theme-manager delegation, plot/SLD theme hooks; all labels/suffixes/titles/messages unchanged), light/dark QSS (token-generated), app.ico (both copies), and pdf_builder.py (report palette hexes only). Engines, catalogs, validation, diagram generators, help sources, and all accepted behaviors unchanged; numeric parity pinned by tests/test_numeric_parity.py.",
   "files": {
     "phylax/catalogs/csb.json": "8d4edddd1084327a305f7d6b63217798068591309256775f19a77fbbea489024",
@@ -54,7 +54,7 @@
     "tests/test_gui.py": "16d30c65137155e0a11fb10e30c712e882e6cc3f9763f4a0a4b525aacebcb717",
     "tests/test_help.py": "75a9835e943487d35a8bb2c998c035e5f94bee08330573b1b2a32b1450f1ae98",
     "tests/test_inrush.py": "7c9e35b925ecbbbe08505e1c9eefe601e6ebf852edfb430994b6d7d730be93ea",
-    "tests/test_packaging.py": "3c5081ab45b4f4969bc5d7be31137f6f8efc7ecc5ec38353c08b56487e1508a2",
+    "tests/test_packaging.py": "a3c8583ddea5eed39d1488d6ff22588c416b68f808351ce81eb42bd29bb71d2d",
     "tests/test_performance_curves.py": "96edcab23f9b0a28c0fcf1e3c378f4dad5770136242b1cfba43d16bb047c843d",
     "tests/test_power_engineering.py": "a1dcd14a28e17490f92c7fcb5183de96511d418fdb192dfd24304f8378091305",
     "tests/test_protection_recharge.py": "1418628c271dee8721219f3c79373fb81bbf0f611cbc29ed70fc612b707efd32",
