@@ -5,6 +5,12 @@ first page; the three new screening modules are sibling pages. The shell
 owns module navigation, the window title, the theme toggle, and the
 app-level ``.phylax`` workspace save/load. Page widgets persist for the
 application lifetime, so per-module inputs and results survive navigation.
+
+Presentation in this module is token-driven (``phylax.gui.theme``): the
+navigation rail is a :class:`PSNavRail` with Lucide module glyphs, the
+toolbar/menu icons come from the bundled Lucide set, and theme changes flow
+through :class:`ThemeManager` (the ``dark_theme`` settings key stays in sync
+for the embedded window and the CI launch test).
 """
 from __future__ import annotations
 
@@ -13,19 +19,24 @@ from typing import Any
 
 from pydantic import ValidationError
 from PySide6.QtCore import QSettings, QSize, Qt
-from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
-    QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QLabel,
-    QMainWindow, QMessageBox, QSplitter, QStackedWidget, QStyle, QToolBar, QTreeWidget,
-    QTreeWidgetItem, QVBoxLayout, QWidget,
+    QFileDialog, QMainWindow, QMessageBox, QSplitter, QStackedWidget,
+    QToolBar, QTreeWidgetItem, QWidget,
 )
 
 from ..core.battery import BatteryModel
 from ..core.paths import data_dir
 from ..core.workspace import load_workspace, save_workspace
-from .help_viewer import help_badge_icon, open_engineering_help
+from .about_dialog import build_about_text
+from .help_viewer import open_engineering_help
+from .icons import icon as lucide_icon
 from .main_window import APP_VERSION, MainWindow
 from .pages import ChargerPage, GeneratorPage, SolarPage
+from .settings_dialog import SettingsDialog
+from .theme.manager import ThemeManager
+from .welcome import WelcomeDialog
+from .widgets.ps_nav_rail import PSNavRail
 
 MODULES = [
     ("ups", "UPS Sizing", "Accepted UPS & battery workspace (unchanged)."),
@@ -33,26 +44,6 @@ MODULES = [
     ("charger", "Battery Charger DC", "DC charger screening: NEMA snap, AC input."),
     ("solar", "Solar PV Off-Grid", "Off-grid solar screening: array, battery, energy balance."),
 ]
-
-MODULE_DOT_COLORS = {
-    "ups": "#0e7490",
-    "generator": "#d97706",
-    "charger": "#7c3aed",
-    "solar": "#16a34a",
-}
-
-
-def _module_dot(color: str) -> QIcon:
-    """Paint a small rounded module marker (no binary icon assets needed)."""
-    pixmap = QPixmap(14, 14)
-    pixmap.fill(Qt.transparent)
-    painter = QPainter(pixmap)
-    painter.setRenderHint(QPainter.Antialiasing)
-    painter.setBrush(QColor(color))
-    painter.setPen(Qt.NoPen)
-    painter.drawEllipse(1, 1, 12, 12)
-    painter.end()
-    return QIcon(pixmap)
 
 
 def settings_bool(settings: QSettings, key: str, default: bool = False) -> bool:
@@ -67,43 +58,21 @@ def settings_bool(settings: QSettings, key: str, default: bool = False) -> bool:
     return bool(value)
 
 
-class PlatformWelcomeDialog(QDialog):
-    """First-run welcome describing the four screening modules."""
+class PlatformWelcomeDialog(WelcomeDialog):
+    """First-run welcome describing the four screening modules.
 
-    def __init__(self, parent: QWidget | None = None):
-        super().__init__(parent)
-        self.setWindowTitle("Welcome to Phylax")
-        self.resize(640, 460)
-        layout = QVBoxLayout(self)
-        title = QLabel("Power Screening Desk — UPS • Generator • Charger • Solar")
-        title.setObjectName("Title")
-        layout.addWidget(title)
-        text = QLabel(
-            "<b>Preliminary engineering screening — not for installation or certification.</b><br><br>"
-            "1. Pick a module in the left navigation: <b>UPS Sizing</b>, <b>Diesel Generator</b>, "
-            "<b>Battery Charger DC</b> or <b>Solar PV Off-Grid</b>.<br>"
-            "2. Enter parameters, click <b>Calculate</b>, review warnings and the block diagram.<br>"
-            "3. Export a per-module <b>PDF/Excel</b> report, or save all four modules as one "
-            "<b>.phylax</b> workspace.<br><br>"
-            "Manufacturer data, protection, and local code compliance must be verified by a "
-            "qualified engineer. All catalogs and calculations are available offline."
-        )
-        text.setWordWrap(True)
-        layout.addWidget(text)
-        self.show_again = QCheckBox("Show this welcome screen on startup")
-        self.show_again.setChecked(True)
-        layout.addWidget(self.show_again)
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok)
-        buttons.accepted.connect(self.accept)
-        layout.addWidget(buttons)
+    Stable shell-level name for the shared :class:`WelcomeDialog`; the entry
+    point keeps importing this symbol.
+    """
 
 
 class ShellWindow(QMainWindow):
-    """Left-tree + stacked-pages application shell."""
+    """Left-rail + stacked-pages application shell."""
 
     def __init__(self):
         super().__init__()
         self.settings = QSettings("Phylax", "Phylax")
+        self.theme_manager = ThemeManager.instance()
         self.setWindowIcon(QIcon(str(Path(__file__).parent / "resources" / "app.ico")))
         self.resize(1500, 950)
         self.ups_window = MainWindow()
@@ -125,6 +94,7 @@ class ShellWindow(QMainWindow):
         self._build_ui()
         self._apply_theme()
         self._select_module("ups")
+        self.theme_manager.theme_changed.connect(self._on_theme_changed)
 
     # ------------------------------------------------------------------ UI
     def _build_ui(self) -> None:
@@ -133,27 +103,19 @@ class ShellWindow(QMainWindow):
         toolbar.setMovable(False)
         toolbar.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         toolbar.setIconSize(QSize(18, 18))
-        style = self.style()
-        toolbar.addAction(style.standardIcon(QStyle.SP_DialogSaveButton), "Save workspace", self.save_workspace)
-        toolbar.addAction(style.standardIcon(QStyle.SP_DialogOpenButton), "Open workspace", self.open_workspace)
+        toolbar.addAction(lucide_icon("save"), "Save workspace", self.save_workspace)
+        toolbar.addAction(lucide_icon("load"), "Open workspace", self.open_workspace)
         self.nav_action = toolbar.addAction(
-            style.standardIcon(QStyle.SP_FileDialogListView), "Hide navigation", self.toggle_navigation)
-        toolbar.addAction(style.standardIcon(QStyle.SP_DesktopIcon), "Theme", self.toggle_theme)
-        toolbar.addAction(help_badge_icon(), "Help", lambda: open_engineering_help(self))
+            lucide_icon("panel-left"), "Hide navigation", self.toggle_navigation)
+        self.theme_action = toolbar.addAction(
+            lucide_icon("theme"), "Theme", self.toggle_theme)
+        toolbar.addAction(lucide_icon("help"), "Help", lambda: open_engineering_help(self))
         self.addToolBar(toolbar)
         splitter = QSplitter(Qt.Horizontal)
         self.setCentralWidget(splitter)
-        self.tree = QTreeWidget()
-        self.tree.setHeaderHidden(True)
-        self.tree.setMinimumWidth(200)
-        self.tree.setMaximumWidth(300)
-        self.tree.setRootIsDecorated(False)
+        self.tree = PSNavRail()
         for key, title, tip in MODULES:
-            item = QTreeWidgetItem([title])
-            item.setData(0, Qt.UserRole, key)
-            item.setToolTip(0, tip)
-            item.setIcon(0, _module_dot(MODULE_DOT_COLORS[key]))
-            self.tree.addTopLevelItem(item)
+            self.tree.add_module_item(key, title, tip)
         self.tree.currentItemChanged.connect(self._on_tree_changed)
         splitter.addWidget(self.tree)
         self.stack = QStackedWidget()
@@ -166,16 +128,32 @@ class ShellWindow(QMainWindow):
         self.splitter = splitter
         self.statusBar().showMessage("Ready — pick a module and click Calculate.")
 
+    def _on_theme_changed(self, _mode: str) -> None:
+        """Refresh every themed surface (shell, embedded UPS, diagrams).
+
+        The manager emits only on real mode changes and each apply skips
+        unchanged stylesheets, so this handler cannot recurse.
+        """
+        self._apply_theme()
+        self.ups_window._apply_theme()
+        if hasattr(self, "tree"):
+            self.tree.refresh_icons()
+        for page in getattr(self, "pages", {}).values():
+            refresh = getattr(page, "refresh_diagram_theme", None)
+            if callable(refresh):
+                refresh()
+
     def _build_menus(self) -> None:
-        style = self.style()
         file_menu = self.menuBar().addMenu("&File")
-        file_menu.addAction(style.standardIcon(QStyle.SP_DialogSaveButton), "Save workspace", self.save_workspace, "Ctrl+S")
-        file_menu.addAction(style.standardIcon(QStyle.SP_DialogOpenButton), "Open workspace", self.open_workspace, "Ctrl+O")
+        file_menu.addAction(lucide_icon("save"), "Save workspace", self.save_workspace, "Ctrl+S")
+        file_menu.addAction(lucide_icon("load"), "Open workspace", self.open_workspace, "Ctrl+O")
+        file_menu.addSeparator()
+        file_menu.addAction(lucide_icon("settings"), "Settings", self.show_settings, "Ctrl+,")
         view_menu = self.menuBar().addMenu("&View")
         self.nav_menu_action = view_menu.addAction("Hide navigation", self.toggle_navigation)
         view_menu.addAction("Theme", self.toggle_theme)
         help_menu = self.menuBar().addMenu("&Help")
-        help_menu.addAction(help_badge_icon(), "Engineering help", lambda: open_engineering_help(self), "F1")
+        help_menu.addAction(lucide_icon("help"), "Engineering help", lambda: open_engineering_help(self), "F1")
         for key, label in (
             ("ups", "UPS parameters"),
             ("generator", "Generator parameters"),
@@ -184,18 +162,23 @@ class ShellWindow(QMainWindow):
         ):
             help_menu.addAction(label, lambda _checked=False, topic=key: open_engineering_help(self, topic))
         help_menu.addSeparator()
-        help_menu.addAction(
-            style.standardIcon(QStyle.SP_MessageBoxInformation), "About Phylax", self.show_about)
+        help_menu.addAction(lucide_icon("info"), "About Phylax", self.show_about)
 
     def show_about(self) -> None:
-        QMessageBox.about(
-            self,
-            "About Phylax",
-            f"<b>Phylax {APP_VERSION}</b><br>"
-            "Offline power screening desk: UPS, generator, charger, solar.<br><br>"
-            "Preliminary engineering screening — not for installation or certification.<br>"
-            "All catalogs and calculations are available offline.",
-        )
+        # Frozen contract (test_help_viewer): the Help-menu About action calls
+        # QMessageBox.about with the version in the body. The body keeps every
+        # previous line verbatim and appends runtime/bundle credits.
+        QMessageBox.about(self, "About Phylax", build_about_text(APP_VERSION))
+
+    def show_settings(self) -> None:
+        dialog = SettingsDialog(self)
+        if dialog.exec():
+            # The dialog persists + broadcasts (the theme_changed handler
+            # refreshes every surface); mirror the flag explicitly as well so
+            # both panes always agree.
+            self.ups_window._dark = self.theme_manager.is_dark
+            self._apply_theme()
+            self.ups_window._apply_theme()
 
     # ------------------------------------------------------------ navigation
     def _on_tree_changed(self, current: QTreeWidgetItem | None, _previous: QTreeWidgetItem | None) -> None:
@@ -225,14 +208,21 @@ class ShellWindow(QMainWindow):
 
     # ----------------------------------------------------------------- theme
     def toggle_theme(self) -> None:
-        self.ups_window.toggle_theme()
+        self.theme_manager.toggle()
+        # The theme_changed handler re-applies every surface; mirror the flag
+        # explicitly as well so the embedded window agrees even if a future
+        # caller disconnects the broadcast.
+        self.ups_window._dark = self.theme_manager.is_dark
         self._apply_theme()
+        self.ups_window._apply_theme()
 
     def _apply_theme(self) -> None:
         self.settings.sync()
-        dark = settings_bool(self.settings, "dark_theme", False)
-        qss = Path(__file__).parent / "resources" / ("dark.qss" if dark else "light.qss")
-        self.setStyleSheet(qss.read_text(encoding="utf-8") if qss.exists() else "")
+        # Window-level stylesheet (content identical to the generated QSS
+        # resource): children inherit it, and the pinned styleSheet() hook
+        # keeps working. Cheap when unchanged (manager skips re-polish).
+        self.theme_manager.apply(self)
+        self.ups_window._dark = self.theme_manager.is_dark
 
     # ------------------------------------------------------------- workspace
     def _collect_sections(self) -> dict[str, Any]:
@@ -296,3 +286,6 @@ class ShellWindow(QMainWindow):
                 page = self.pages[key]
                 assert hasattr(page, "apply_inputs")
                 page.apply_inputs(modules[key].model_dump(mode="json"))  # type: ignore[attr-defined]
+
+
+__all__ = ["MODULES", "PlatformWelcomeDialog", "ShellWindow", "settings_bool"]

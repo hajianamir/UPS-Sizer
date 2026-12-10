@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog,
     QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
     QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSpinBox,
-    QSplitter, QStyle, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
+    QSplitter, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from ..core.battery import BatteryModel, filter_catalog, import_custom_catalog, load_catalog
@@ -38,8 +38,14 @@ from ..diagrams.curves import (
 from ..diagrams.sld import generate_sld_svg, svg_to_png
 from ..report.pdf_builder import build_bom_csv, build_excel_report, build_pdf_report
 from ..validation.rules import validate_configuration
-from .help_viewer import help_badge_icon, open_help_file
+from .help_viewer import open_help_file
+from .icons import icon as lucide_icon
+from .theme.manager import ThemeManager
 from .widgets.plot_canvas import PlotCanvas
+from .widgets.plot_theme import apply_plot_theme
+from .widgets.ps_button import PSButton
+from .widgets.ps_inputs import PSCheckBox, PSComboBox, PSIntSpinBox, PSLineEdit, PSSpinBox
+from .widgets.svg_theme import recolor_svg
 
 APP_VERSION = "2.0.0"
 CHEMISTRIES = ["VRLA/AGM", "GEL", "Li-ion (LiFePO4)", "Ni-Cd", "Flooded Lead-Acid"]
@@ -104,6 +110,7 @@ class MainWindow(QMainWindow):
         self._chemistry_changed()
         self._update_model()
         self._apply_theme()
+        ThemeManager.instance().theme_changed.connect(self._on_manager_theme_changed)
         self._update_validation()
         self.statusBar().showMessage("Ready — enter parameters and click Calculate.")
 
@@ -120,12 +127,12 @@ class MainWindow(QMainWindow):
         title_box = QVBoxLayout(); title_box.addWidget(heading); title_box.addWidget(subtitle)
         header.addLayout(title_box); header.addStretch()
         help_button = QPushButton("Engineering help"); help_button.setObjectName("ToolButton")
-        help_button.setIcon(help_badge_icon())
+        help_button.setIcon(lucide_icon("help"))
         help_button.clicked.connect(self.open_help)
-        theme_button = QPushButton("Theme"); theme_button.setObjectName("ToolButton")
-        theme_button.setIcon(self.style().standardIcon(QStyle.SP_DesktopIcon))
-        theme_button.clicked.connect(self.toggle_theme)
-        header.addWidget(help_button); header.addWidget(theme_button)
+        self.theme_button = QPushButton("Theme"); self.theme_button.setObjectName("ToolButton")
+        self.theme_button.setIcon(lucide_icon("moon" if not self._dark else "sun"))
+        self.theme_button.clicked.connect(self.toggle_theme)
+        header.addWidget(help_button); header.addWidget(self.theme_button)
         outer.addLayout(header)
         self.alert = QLabel("PRELIMINARY ENGINEERING SCREEN — verify manufacturer data, protection and local code before use.")
         self.alert.setObjectName("Warning"); self.alert.setWordWrap(True); outer.addWidget(self.alert)
@@ -139,9 +146,12 @@ class MainWindow(QMainWindow):
         self.workspace_tabs.addTab(self._build_report_tab(), "Report & project")
         buttons = QHBoxLayout(); buttons.setSpacing(8); outer.addLayout(buttons)
         button_icons = {
-            "Calculate": QStyle.SP_MediaPlay,
-            "Save project": QStyle.SP_DialogSaveButton,
-            "Open project": QStyle.SP_DialogOpenButton,
+            "Calculate": "calculate",
+            "Save project": "save",
+            "Open project": "load",
+            "Export PDF": "export-pdf",
+            "Export Excel": "export-excel",
+            "Dark / light": "theme",
         }
         for label, callback in [
             ("Calculate", self.calculate), ("Save project", self.save_project), ("Open project", self.open_project),
@@ -151,7 +161,7 @@ class MainWindow(QMainWindow):
         ]:
             button = QPushButton(label); button.clicked.connect(callback)
             if label in button_icons:
-                button.setIcon(self.style().standardIcon(button_icons[label]))
+                button.setIcon(lucide_icon(button_icons[label]))
             buttons.addWidget(button)
 
 
@@ -182,8 +192,8 @@ class MainWindow(QMainWindow):
         self._number(load_form, "out_v", "Output voltage", 400, 1, 2000, " V", 1, "Nominal output line-to-line voltage for 3-phase; line-to-neutral for 1-phase.")
         load_form.addRow(self._section("Required backup time"))
         autonomy_row = QWidget(); autonomy_layout = QHBoxLayout(autonomy_row); autonomy_layout.setContentsMargins(0, 0, 0, 0)
-        self.fields["hours"] = QSpinBox(); self.fields["hours"].setRange(0, 1000); self.fields["hours"].setValue(0); self.fields["hours"].setSuffix(" h")
-        self.fields["minutes"] = QSpinBox(); self.fields["minutes"].setRange(0, 59); self.fields["minutes"].setValue(30); self.fields["minutes"].setSuffix(" min")
+        self.fields["hours"] = PSIntSpinBox(); self.fields["hours"].setRange(0, 1000); self.fields["hours"].setValue(0); self.fields["hours"].setSuffix(" h")
+        self.fields["minutes"] = PSIntSpinBox(); self.fields["minutes"].setRange(0, 59); self.fields["minutes"].setValue(30); self.fields["minutes"].setSuffix(" min")
         autonomy_layout.addWidget(self.fields["hours"]); autonomy_layout.addWidget(self.fields["minutes"])
         load_form.addRow("Backup autonomy", autonomy_row)
         self.fields["hours"].setToolTip("Required backup hours. Combined with minutes for battery sizing, runtime and reports.")
@@ -263,8 +273,8 @@ class MainWindow(QMainWindow):
         self.summary = QLabel("No battery calculation yet."); self.summary.setWordWrap(True); self.summary.setObjectName("Card")
         self.validation_label = QLabel(); self.validation_label.setWordWrap(True); self.validation_label.setObjectName("OK")
         overview_layout.addWidget(self.ups_summary); overview_layout.addWidget(self.summary); overview_layout.addWidget(self.validation_label)
-        self.calculate_button = QPushButton("Calculate UPS & battery"); self.calculate_button.setObjectName("PrimaryButton")
-        self.calculate_button.setIcon(self.style().standardIcon(QStyle.SP_MediaPlay)); overview_layout.addWidget(self.calculate_button)
+        self.calculate_button = PSButton("Calculate UPS & battery", variant="primary", icon_name="calculate"); self.calculate_button.setObjectName("PrimaryButton")
+        overview_layout.addWidget(self.calculate_button)
         overview_layout.addStretch(); right.addTab(overview_tab, "Overview")
 
         candidates_tab = QWidget(); candidates_layout = QVBoxLayout(candidates_tab); candidates_layout.setContentsMargins(12, 12, 12, 12)
@@ -279,7 +289,7 @@ class MainWindow(QMainWindow):
 
         sld_tab = QWidget(); sld_layout = QVBoxLayout(sld_tab); sld_layout.setContentsMargins(12, 12, 12, 12)
         sld_controls = QHBoxLayout(); sld_layout.addLayout(sld_controls)
-        self.sld_backend = QComboBox(); self.sld_backend.addItems(["Auto (uniwire → Graphviz → built-in)", "uniwire", "Graphviz", "Built-in SVG"])
+        self.sld_backend = PSComboBox(); self.sld_backend.addItems(["Auto (uniwire → Graphviz → built-in)", "uniwire", "Graphviz", "Built-in SVG"])
         sld_controls.addWidget(self.sld_backend)
         for label, callback in [("Regenerate SLD", self.regenerate_sld), ("Save SVG", lambda: self.export_sld("svg")), ("Save PNG", lambda: self.export_sld("png"))]:
             button = QPushButton(label); button.clicked.connect(callback); sld_controls.addWidget(button)
@@ -318,11 +328,11 @@ class MainWindow(QMainWindow):
         note = QLabel("50 source-linked records across CSB, GS Yuasa, EnerSys, Panasonic and clearly marked engineering templates. Missing datasheet fields remain blank; verify current manufacturer revisions.")
         note.setWordWrap(True); layout.addWidget(note)
         filters = QHBoxLayout(); layout.addLayout(filters)
-        self.catalog_brand = QComboBox(); self.catalog_brand.addItems(["All"]); filters.addWidget(self.catalog_brand)
-        self.catalog_chemistry = QComboBox(); self.catalog_chemistry.addItems(["All"] + CHEMISTRIES); filters.addWidget(self.catalog_chemistry)
-        self.catalog_voltage = QComboBox(); self.catalog_voltage.addItems(["All", "2 V", "6 V", "12 V", "51.2 V"]); filters.addWidget(self.catalog_voltage)
-        self.catalog_min_ah = QDoubleSpinBox(); self.catalog_min_ah.setRange(0, 100000); self.catalog_min_ah.setSuffix(" Ah"); filters.addWidget(self.catalog_min_ah)
-        self.catalog_max_ah = QDoubleSpinBox(); self.catalog_max_ah.setRange(0, 100000); self.catalog_max_ah.setValue(100000); self.catalog_max_ah.setSuffix(" Ah"); filters.addWidget(self.catalog_max_ah)
+        self.catalog_brand = PSComboBox(); self.catalog_brand.addItems(["All"]); filters.addWidget(self.catalog_brand)
+        self.catalog_chemistry = PSComboBox(); self.catalog_chemistry.addItems(["All"] + CHEMISTRIES); filters.addWidget(self.catalog_chemistry)
+        self.catalog_voltage = PSComboBox(); self.catalog_voltage.addItems(["All", "2 V", "6 V", "12 V", "51.2 V"]); filters.addWidget(self.catalog_voltage)
+        self.catalog_min_ah = PSSpinBox(); self.catalog_min_ah.setRange(0, 100000); self.catalog_min_ah.setSuffix(" Ah"); filters.addWidget(self.catalog_min_ah)
+        self.catalog_max_ah = PSSpinBox(); self.catalog_max_ah.setRange(0, 100000); self.catalog_max_ah.setValue(100000); self.catalog_max_ah.setSuffix(" Ah"); filters.addWidget(self.catalog_max_ah)
         refresh = QPushButton("Apply filters"); refresh.clicked.connect(self._refresh_catalog); filters.addWidget(refresh)
         import_button = QPushButton("Import CSV / JSON"); import_button.clicked.connect(self.import_catalog); filters.addWidget(import_button)
         self.catalog_table = QTableWidget(0, 10); self.catalog_table.setHorizontalHeaderLabels(["Brand", "Model", "Chemistry", "V", "C10 Ah", "C20 Ah", "Peukert", "Life yr", "Data status", "Terminal"])
@@ -503,18 +513,18 @@ class MainWindow(QMainWindow):
         label = QLabel(text); label.setObjectName("Section"); return label
 
     def _number(self, form: QFormLayout, key: str, label: str, value: float, lo: float, hi: float, suffix: str, decimals: int = 2, tip: str = "") -> QDoubleSpinBox:
-        widget = QDoubleSpinBox(); widget.setDecimals(decimals); widget.setRange(lo, hi); widget.setValue(value); widget.setSuffix(suffix); widget.setToolTip(tip or label)
+        widget = PSSpinBox(); widget.setDecimals(decimals); widget.setRange(lo, hi); widget.setValue(value); widget.setSuffix(suffix); widget.setToolTip(tip or label)
         self.fields[key] = widget; form.addRow(label, widget); return widget
 
     def _integer(self, form: QFormLayout, key: str, label: str, value: int, lo: int, hi: int, suffix: str, tip: str = "") -> QSpinBox:
-        widget = QSpinBox(); widget.setRange(lo, hi); widget.setValue(value); widget.setSuffix(suffix); widget.setToolTip(tip or label)
+        widget = PSIntSpinBox(); widget.setRange(lo, hi); widget.setValue(value); widget.setSuffix(suffix); widget.setToolTip(tip or label)
         self.fields[key] = widget; form.addRow(label, widget); return widget
 
     def _line(self, form: QFormLayout, key: str, label: str, value: str, tip: str = "") -> QLineEdit:
-        widget = QLineEdit(value); widget.setToolTip(tip or label); self.fields[key] = widget; form.addRow(label, widget); return widget
+        widget = PSLineEdit(value); widget.setToolTip(tip or label); self.fields[key] = widget; form.addRow(label, widget); return widget
 
     def _choice(self, form: QFormLayout, key: str, label: str, choices: list, default: Any = None, tip: str = "") -> QComboBox:
-        widget = QComboBox(); widget.setToolTip(tip or label)
+        widget = PSComboBox(); widget.setToolTip(tip or label)
         for choice in choices:
             if isinstance(choice, tuple):
                 widget.addItem(choice[0], choice[1])
@@ -527,7 +537,7 @@ class MainWindow(QMainWindow):
         self.fields[key] = widget; form.addRow(label, widget); return widget
 
     def _check(self, form: QFormLayout, key: str, label: str, checked: bool, tip: str = "") -> QCheckBox:
-        widget = QCheckBox(label); widget.setChecked(checked); widget.setToolTip(tip or label)
+        widget = PSCheckBox(label); widget.setChecked(checked); widget.setToolTip(tip or label)
         self.fields[key] = widget; form.addRow("", widget); return widget
 
     def _all_models(self) -> list[BatteryModel]:
@@ -1065,7 +1075,10 @@ class MainWindow(QMainWindow):
     def _render_sld(self) -> None:
         backend = ["auto", "uniwire", "graphviz", "builtin"][self.sld_backend.currentIndex()]
         self.sld_svg = generate_sld_svg(self._sld_config(), backend=backend)
-        self.sld.load(self.sld_svg.encode("utf-8"))
+        # Exports keep the print-ready light SVG; only the on-screen preview
+        # is recolored for dark mode (geometry-preserving transform).
+        themed = recolor_svg(self.sld_svg, ThemeManager.instance().resolved_mode())
+        self.sld.load(themed.encode("utf-8"))
         self.sld_renderer = "uniwire" if 'data-phylax-renderer="uniwire"' in self.sld_svg else ("graphviz" if 'data-phylax-renderer="graphviz"' in self.sld_svg else "builtin-svg")
         self.sld_status.setText(f"Renderer: {self.sld_renderer} | Conceptual only — not for wiring.")
 
@@ -1095,8 +1108,11 @@ class MainWindow(QMainWindow):
             ),
         }
         self.curve_figures = figures
+        mode = ThemeManager.instance().resolved_mode()
         for key, figure in figures.items():
-            self.plots[key].set_figure(figure)
+            # Chrome-only theming: the frozen curve generators keep emitting
+            # identical data; only figure/axes chrome follows the UI theme.
+            self.plots[key].set_figure(apply_plot_theme(figure, mode))
 
     def _update_report_preview(self) -> None:
         if not hasattr(self, "report_preview"):
@@ -1225,11 +1241,34 @@ class MainWindow(QMainWindow):
         open_help_file(self, chm, html)
 
     def toggle_theme(self) -> None:
-        self._dark = not self._dark; self.settings.setValue("dark_theme", self._dark); self._apply_theme()
+        ThemeManager.instance().toggle()
+        self._dark = ThemeManager.instance().is_dark
+        self._apply_theme()
+
+    def _on_manager_theme_changed(self, _mode: str) -> None:
+        # The manager emits only on real mode changes, so this cannot recurse
+        # through _apply_theme.
+        self._apply_theme()
 
     def _apply_theme(self) -> None:
-        qss = Path(__file__).parent / "resources" / ("dark.qss" if self._dark else "light.qss")
-        self.setStyleSheet(qss.read_text(encoding="utf-8") if qss.exists() else "")
+        manager = ThemeManager.instance()
+        manager.apply(self)
+        self._dark = manager.is_dark
+        if hasattr(self, "theme_button"):
+            self.theme_button.setIcon(lucide_icon("sun" if self._dark else "moon"))
+        # Re-tint the in-app plot chrome + SLD preview when the resolved mode
+        # actually changed. The raw figures/SVG (and therefore every export)
+        # are unaffected.
+        if getattr(self, "_last_visual_mode", None) == manager.resolved_mode():
+            return
+        self._last_visual_mode = manager.resolved_mode()
+        if getattr(self, "curve_figures", None):
+            for key, figure in self.curve_figures.items():
+                apply_plot_theme(figure, manager.resolved_mode())
+                if key in getattr(self, "plots", {}):
+                    self.plots[key].set_figure(figure)
+        if getattr(self, "sld_svg", "") and hasattr(self, "sld"):
+            self.sld.load(recolor_svg(self.sld_svg, manager.resolved_mode()).encode("utf-8"))
 
     def change_data_folder(self) -> None:
         current = self.settings.value("data_dir", str(data_dir()))

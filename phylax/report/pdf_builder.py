@@ -86,7 +86,7 @@ def _table(rows: list[list[Any]], widths: list[float], styles: ParagraphStyle, h
         ("FONTSIZE", (0, 0), (-1, -1), 8),
     ]
     if header:
-        commands += [("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#2c3e50")),
+        commands += [("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0c6e88")),
                      ("TEXTCOLOR", (0, 0), (-1, 0), colors.white)]
     table.setStyle(TableStyle(commands))
     return table
@@ -117,8 +117,8 @@ def build_pdf_report(output_path: Path | str, project: dict, results: dict,
     styles = getSampleStyleSheet()
     normal = ParagraphStyle("UPSNormal", parent=styles["Normal"], fontName=_font(), fontSize=8.5, leading=12)
     small = ParagraphStyle("UPSSmall", parent=normal, fontSize=7, leading=9)
-    title = ParagraphStyle("UPSTitle", parent=styles["Title"], fontName=_font() + "-Bold" if _font() == "DejaVuSans" else "Helvetica-Bold", fontSize=21, leading=25, textColor=colors.HexColor("#1f618d"))
-    heading = ParagraphStyle("UPSHeading", parent=styles["Heading2"], fontName=_font(), fontSize=13, leading=17, textColor=colors.HexColor("#2471a3"), spaceBefore=10, spaceAfter=6)
+    title = ParagraphStyle("UPSTitle", parent=styles["Title"], fontName=_font() + "-Bold" if _font() == "DejaVuSans" else "Helvetica-Bold", fontSize=21, leading=25, textColor=colors.HexColor("#0b5a70"))
+    heading = ParagraphStyle("UPSHeading", parent=styles["Heading2"], fontName=_font(), fontSize=13, leading=17, textColor=colors.HexColor("#0c6e88"), spaceBefore=10, spaceAfter=6)
     warning_style = ParagraphStyle("UPSWarning", parent=normal, textColor=colors.HexColor("#a93226"), backColor=colors.HexColor("#fdedec"), borderPadding=7, spaceAfter=8)
     centered = ParagraphStyle("UPSCentered", parent=normal, alignment=TA_CENTER)
 
@@ -350,7 +350,7 @@ def build_excel_report(output_path: Path | str, project: dict, results: dict) ->
             ws.append([json.dumps(v, ensure_ascii=False, sort_keys=True) if isinstance(v, (dict, list)) else v for v in row])
         for cell in ws[1]:
             cell.font = Font(bold=True, color="FFFFFF")
-            cell.fill = PatternFill("solid", fgColor="2C3E50")
+            cell.fill = PatternFill("solid", fgColor="0C6E88")
         ws.freeze_panes = "A2"
         ws.auto_filter.ref = ws.dimensions
         for index, width in enumerate(widths or [30] * len(headers), start=1):

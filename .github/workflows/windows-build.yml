@@ -139,6 +139,8 @@ jobs:
           New-Item -ItemType Directory -Force -Path packaging-output/Phylax | Out-Null
           Copy-Item dist/Phylax.exe packaging-output/Phylax/Phylax.exe
           Copy-Item README.md packaging-output/Phylax/README.md
+          Copy-Item LICENSES.md packaging-output/Phylax/LICENSES.md
+          Copy-Item installer/LICENSE.txt packaging-output/Phylax/LICENSE.txt
           Copy-Item CONFIRMATION_MANIFEST.md packaging-output/Phylax/CONFIRMATION_MANIFEST.md
           Copy-Item packaging/build_windows.ps1 packaging-output/Phylax/build_windows.ps1
           Copy-Item packaging/create_shortcut.ps1 packaging-output/Phylax/create_shortcut.ps1
@@ -222,11 +224,67 @@ jobs:
         run: |
           Copy-Item packaging-output/smoke/windows_verification.json packaging-output/Phylax/windows_verification.json
           Copy-Item packaging-output/desktop-verification/desktop_verification.json packaging-output/Phylax/desktop_verification.json
+      - name: Install Inno Setup 6 compiler
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+      - name: Build installer from the portable output
+        shell: pwsh
+        run: |
+          ./installer/build.ps1 -SourceDir packaging-output/Phylax -OutputDir installer-output
+          Get-ChildItem installer-output | Format-Table Name,Length
+      - name: Verify installer silently (install, upgrade, icons, uninstall)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $setup = (Resolve-Path installer-output/Phylax-Setup.exe).Path
+          $installDir = Join-Path (Resolve-Path .).Path "installer-test-app"
+          $log1 = Join-Path (Resolve-Path .).Path "installer-output/install-1.log"
+          $log2 = Join-Path (Resolve-Path .).Path "installer-output/install-2-upgrade.log"
+          # 1) Silent per-machine install of the exact portable payload.
+          & $setup /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG="$log1" /DIR="$installDir"
+          if ($LASTEXITCODE -ne 0) { throw "Silent install failed with exit code $LASTEXITCODE" }
+          $installedExe = Join-Path $installDir "Phylax.exe"
+          if (-not (Test-Path -LiteralPath $installedExe)) { throw "Installed executable missing: $installedExe" }
+          $portableHash = (Get-FileHash packaging-output/Phylax/Phylax.exe -Algorithm SHA256).Hash
+          $installedHash = (Get-FileHash $installedExe -Algorithm SHA256).Hash
+          if ($portableHash -ne $installedHash) { throw "Installed exe differs from the portable exe" }
+          # 2) Installed-app parity: the installed binary passes the packaged smoke test.
+          & $installedExe --smoke-test --output-dir installer-output/installed-smoke
+          if ($LASTEXITCODE -ne 0) { throw "Installed-app smoke test failed" }
+          $smoke = Get-Content installer-output/installed-smoke/smoke_result.json -Raw | ConvertFrom-Json
+          if ($smoke.status -ne "PASS") { throw "Installed-app smoke status: $($smoke.status)" }
+          # 3) Upgrade in place: reinstalling keeps one Add/Remove Programs entry.
+          & $setup /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG="$log2" /DIR="$installDir"
+          if ($LASTEXITCODE -ne 0) { throw "Silent upgrade failed with exit code $LASTEXITCODE" }
+          $entries = @(Get-ChildItem HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall |
+            Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like "Phylax*" })
+          if ($entries.Count -ne 1) { throw "Expected exactly one Phylax ARP entry, found $($entries.Count)" }
+          if ($entries[0].DisplayVersion -notlike "2.0.0*") { throw "ARP version mismatch: $($entries[0].DisplayVersion)" }
+          # 4) Icon consistency: the Start Menu shortcut targets the installed exe.
+          $shell = New-Object -ComObject WScript.Shell
+          $startMenu = [IO.Path]::Combine($env:ProgramData, "Microsoft\Windows\Start Menu\Programs\Phylax.lnk")
+          if (-not (Test-Path -LiteralPath $startMenu)) { throw "Start Menu shortcut missing: $startMenu" }
+          $target = $shell.CreateShortcut($startMenu).TargetPath
+          if ($target -ne $installedExe) { throw "Shortcut target mismatch: $target" }
+          # 5) Silent uninstall removes the app but keeps user data by default.
+          $uninstaller = Join-Path $installDir "unins000.exe"
+          & $uninstaller /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+          if ($LASTEXITCODE -ne 0) { throw "Silent uninstall failed with exit code $LASTEXITCODE" }
+          if (Test-Path -LiteralPath $installDir) { throw "Install directory survived uninstall: $installDir" }
+          $leftovers = @(Get-ChildItem HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall |
+            Get-ItemProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like "Phylax*" })
+          if ($leftovers.Count -ne 0) { throw "ARP entry survived uninstall" }
+          "INSTALLER SILENT VERIFICATION PASSED"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: Phylax-Windows-x64
           path: packaging-output/
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Phylax-Setup
+          path: installer-output/
           retention-days: 30
 
   windows-clean-vm:
@@ -241,6 +299,11 @@ jobs:
         with:
           name: Phylax-Windows-x64
           path: clean-vm
+      - name: Download installer artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: Phylax-Setup
+          path: clean-vm-installer
       - name: Recreate shortcut for clean-VM path and verify without Python
         shell: pwsh
         run: |
@@ -259,6 +322,23 @@ jobs:
           }
           $lines -join "`n" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           Get-ChildItem $appDir | Format-Table Name,Length
+      - name: Verify installer on the clean VM (silent install, smoke, uninstall)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $setup = (Resolve-Path clean-vm-installer/Phylax-Setup.exe).Path
+          $installDir = Join-Path (Resolve-Path .).Path "clean-vm-app"
+          & $setup /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="$installDir"
+          if ($LASTEXITCODE -ne 0) { throw "Clean-VM silent install failed with exit code $LASTEXITCODE" }
+          $installedExe = Join-Path $installDir "Phylax.exe"
+          & $installedExe --smoke-test --output-dir clean-vm-installer/installed-smoke
+          if ($LASTEXITCODE -ne 0) { throw "Clean-VM installed-app smoke test failed" }
+          $smoke = Get-Content clean-vm-installer/installed-smoke/smoke_result.json -Raw | ConvertFrom-Json
+          if ($smoke.status -ne "PASS") { throw "Clean-VM installed-app smoke status: $($smoke.status)" }
+          & (Join-Path $installDir "unins000.exe") /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+          if ($LASTEXITCODE -ne 0) { throw "Clean-VM silent uninstall failed with exit code $LASTEXITCODE" }
+          if (Test-Path -LiteralPath $installDir) { throw "Clean-VM install directory survived uninstall" }
+          "CLEAN-VM INSTALLER VERIFICATION PASSED"
       - name: Publish clean-VM desktop evidence as a check run
         if: always()
         uses: actions/github-script@v7

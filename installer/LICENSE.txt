@@ -1,0 +1,23 @@
+PHYLAX 2.0.0 - INSTALLER LICENSE INFORMATION
+=============================================
+
+Phylax is preliminary engineering-screening software. It must not be used
+for installation, procurement, protection settings, or certification. A
+successful calculation is NOT evidence of product compatibility, code
+compliance, fault protection, ventilation adequacy, or installed autonomy.
+Manufacturer data, protection, and local code compliance must be verified
+by a qualified engineer.
+
+The installer wraps the same single-file executable that ships as the
+portable folder. It installs no Python interpreter, drivers, or
+third-party runtimes, and it makes no network connections.
+
+Bundled third-party assets
+--------------------------
+- Interface icons: Lucide (ISC License; some icons derived from the
+  Feather project under the MIT License).
+- Display typeface Inter and monospace JetBrains Mono:
+  SIL Open Font License 1.1.
+
+The full bundled-license texts ship as LICENSES.md next to this installer
+and inside the installed application folder.

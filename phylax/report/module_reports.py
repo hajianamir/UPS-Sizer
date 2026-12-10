@@ -90,8 +90,8 @@ def build_module_pdf(output_path: Path | str, module: str, project_name: str,
     _register_fonts()
     styles = getSampleStyleSheet()
     normal = ParagraphStyle("mnormal", parent=styles["Normal"], fontName=_font(), fontSize=9, leading=12)
-    title_style = ParagraphStyle("mtitle", parent=styles["Title"], fontName=_font(), fontSize=18, leading=22)
-    heading = ParagraphStyle("mheading", parent=styles["Heading2"], fontName=_font(), fontSize=12, leading=15)
+    title_style = ParagraphStyle("mtitle", parent=styles["Title"], fontName=_font(), fontSize=18, leading=22, textColor="#0b5a70")
+    heading = ParagraphStyle("mheading", parent=styles["Heading2"], fontName=_font(), fontSize=12, leading=15, textColor="#0c6e88")
     disclaimer_style = ParagraphStyle("mdisc", parent=normal, textColor="#a93226")
     doc = SimpleDocTemplate(str(output_path), pagesize=A4,
                             leftMargin=15 * mm, rightMargin=15 * mm, topMargin=15 * mm, bottomMargin=15 * mm,
@@ -168,7 +168,7 @@ def build_module_excel(output_path: Path | str, module: str, project_name: str, 
             ws.append([json.dumps(v, ensure_ascii=False, sort_keys=True) if isinstance(v, (dict, list)) else v for v in row])
         for cell in ws[1]:
             cell.font = Font(bold=True, color="FFFFFF")
-            cell.fill = PatternFill("solid", fgColor="2C3E50")
+            cell.fill = PatternFill("solid", fgColor="0C6E88")
         ws.freeze_panes = "A2"
         ws.auto_filter.ref = ws.dimensions
         for index, width in enumerate(widths, start=1):
