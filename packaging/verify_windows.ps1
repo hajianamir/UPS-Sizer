@@ -76,7 +76,7 @@ try {
     $result | Add-Member -NotePropertyName gui_platform -NotePropertyValue $guiResult.platform_name
     $result | Add-Member -NotePropertyName gui_window_title -NotePropertyValue $guiResult.window_title
     $result | Add-Member -NotePropertyName gui_modules_navigated -NotePropertyValue ($guiResult.modules_navigated -join ",")
-    $result | Add-Member -NotePropertyName help_resolved -NotePropertyValue $guiResult.help_resolved
+    $result | Add-Member -NotePropertyName gui_help_resolved -NotePropertyValue $guiResult.help_resolved
 
     $shortcutResult = "NOT_REQUESTED"
     if ($ShortcutPath) {
