@@ -18,7 +18,11 @@ def test_frozen_ups_files_are_byte_identical():
     assert baseline["generated_from_commit"] == "b5dd062437f12122b11614ba380d7034d420c873"
     mismatched = []
     for relative, expected in baseline["files"].items():
-        actual = hashlib.sha256((ROOT / relative).read_bytes()).hexdigest()
+        content = (ROOT / relative).read_bytes()
+        if not relative.endswith((".ico", ".chm")):
+            # Line-ending insensitive: Windows checkouts may use CRLF.
+            content = content.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+        actual = hashlib.sha256(content).hexdigest()
         if actual != expected:
             mismatched.append(relative)
     assert not mismatched, f"Frozen UPS files were modified: {mismatched}"

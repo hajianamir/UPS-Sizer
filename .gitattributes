@@ -1,2 +1,22 @@
-# Auto detect text files and perform LF normalization
+# Deterministic cross-platform checkouts: code and data as LF text,
+# binaries untouched. The UPS frozen-regression test additionally
+# normalizes line endings before hashing.
 * text=auto
+*.py text eol=lf
+*.json text eol=lf
+*.html text eol=lf
+*.htm text eol=lf
+*.qss text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+*.csv text eol=lf
+*.spec text eol=lf
+*.ps1 text eol=lf
+*.chm binary
+*.ico binary
+*.png binary
+*.pdf binary
+*.xlsx binary
+*.lnk binary
