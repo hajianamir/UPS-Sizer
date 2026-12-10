@@ -29,12 +29,14 @@ PrivilegesRequired=admin
 PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-LicenseFile=installer\LICENSE.txt
-SetupIconFile=assets\app.ico
+; NOTE: relative paths below resolve against this script's directory
+; (installer/), per Inno's SourceDir default — not the repository root.
+LicenseFile=LICENSE.txt
+SetupIconFile=..\assets\app.ico
 UninstallDisplayIcon={app}\Phylax.exe
 WizardStyle=modern
-WizardImageFile=installer\wizard.bmp
-WizardSmallImageFile=installer\wizard-small.bmp
+WizardImageFile=wizard.bmp
+WizardSmallImageFile=wizard-small.bmp
 OutputDir=installer-output
 OutputBaseFilename=Phylax-Setup
 Compression=lzma2/ultra64

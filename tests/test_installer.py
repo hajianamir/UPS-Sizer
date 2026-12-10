@@ -88,9 +88,14 @@ def test_installer_wraps_portable_output_and_prompts_on_uninstall():
 
 def test_installer_branding_is_consistent():
     iss = ISS.read_text(encoding="utf-8")
-    assert "SetupIconFile=assets\\app.ico" in iss
+    # Paths are relative to installer/ (Inno SourceDir default); both must resolve.
+    assert "SetupIconFile=..\\assets\\app.ico" in iss
+    assert (ROOT / "assets" / "app.ico").is_file()
     assert "UninstallDisplayIcon={app}\\Phylax.exe" in iss
-    assert "LicenseFile=installer\\LICENSE.txt" in iss
+    assert "LicenseFile=LICENSE.txt" in iss
+    assert (ROOT / "installer" / "LICENSE.txt").is_file()
+    assert "WizardImageFile=wizard.bmp" in iss
+    assert "WizardSmallImageFile=wizard-small.bmp" in iss
     assert "OutputBaseFilename=Phylax-Setup" in iss
     for name in ("wizard.bmp", "wizard-small.bmp"):
         data = (ROOT / "installer" / name).read_bytes()

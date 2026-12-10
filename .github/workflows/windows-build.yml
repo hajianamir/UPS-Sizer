@@ -228,10 +228,37 @@ jobs:
         shell: pwsh
         run: choco install innosetup --no-progress -y
       - name: Build installer from the portable output
+        id: installer
         shell: pwsh
         run: |
-          ./installer/build.ps1 -SourceDir packaging-output/Phylax -OutputDir installer-output
-          Get-ChildItem installer-output | Format-Table Name,Length
+          New-Item -ItemType Directory -Force -Path installer-output | Out-Null
+          $transcript = Join-Path (Resolve-Path installer-output).Path "installer-build-transcript.log"
+          try {
+            Start-Transcript -Path $transcript | Out-Null
+            ./installer/build.ps1 -SourceDir packaging-output/Phylax -OutputDir installer-output
+            Get-ChildItem installer-output | Format-Table Name,Length
+          }
+          finally {
+            Stop-Transcript | Out-Null
+          }
+      - name: Publish installer diagnostics as a check run
+        if: always() && steps.installer.outcome == 'failure'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const file = 'installer-output/installer-build-transcript.log';
+            const summary = fs.existsSync(file)
+              ? `## ${file}\n\n\`\`\`text\n${fs.readFileSync(file, 'utf8')}\n\`\`\``
+              : 'Installer build failed without a transcript.';
+            await github.rest.checks.create({
+              ...context.repo,
+              name: 'Installer build diagnostics',
+              head_sha: context.sha,
+              status: 'completed',
+              conclusion: 'failure',
+              output: { title: 'Installer build failed', summary: summary.slice(0, 65000) }
+            });
       - name: Verify installer silently (install, upgrade, icons, uninstall)
         shell: pwsh
         run: |
