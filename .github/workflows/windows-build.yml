@@ -316,7 +316,9 @@ jobs:
 
   windows-clean-vm:
     runs-on: windows-2022
-    timeout-minutes: 20
+    # Sized for two artifact downloads plus full portable AND installer
+    # verification with first-run antivirus scanning on every binary.
+    timeout-minutes: 45
     needs: windows-build
     # Deliberately no checkout and no setup-python: this is a fresh Windows VM
     # receiving only the built portable artifact and using bundled PowerShell.
