@@ -1,6 +1,6 @@
 # UPS product evidence catalog
 
-UPS Sizer does not bundle manufacturer UPS performance data. The **UPS products** tab imports a JSON catalog whose records identify the manufacturer source and exact operating conditions. Without eligible records, the application returns a mathematical frame screen rather than a product recommendation.
+Phylax does not bundle manufacturer UPS performance data. The **UPS products** tab imports a JSON catalog whose records identify the manufacturer source and exact operating conditions. Without eligible records, the application returns a mathematical frame screen rather than a product recommendation.
 
 ## File shape
 
@@ -67,4 +67,4 @@ Optional ranking fields are `footprint_m2`, `weight_kg`, `acquisition_cost` and 
 - A product is rejected if any mandatory requirement lacks evidence. Rejection reasons appear in the candidate table and reports.
 - The example values in the help are schema illustrations only. Never treat them as manufacturer data.
 
-The imported catalog is saved as `ups_products.json` in the UPS Sizer user-data folder. Project files store the requirements and calculation results; retain the controlled product catalog alongside the project for a complete audit trail.
+The imported catalog is saved as `ups_products.json` in the Phylax user-data folder. Project files store the requirements and calculation results; retain the controlled product catalog alongside the project for a complete audit trail.

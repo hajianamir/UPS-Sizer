@@ -1,6 +1,6 @@
 param(
     [string]$Python = "py",
-    [string]$Spec = (Join-Path $PSScriptRoot "..\build\ups_sizer.spec"),
+    [string]$Spec = (Join-Path $PSScriptRoot "..\build\phylax.spec"),
     [switch]$SkipInstall,
     [switch]$CreateShortcut,
     [switch]$Verify
@@ -9,8 +9,8 @@ param(
 $ErrorActionPreference = "Stop"
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $specPath = if ([System.IO.Path]::IsPathRooted($Spec)) { $Spec } else { Join-Path $root $Spec }
-$exe = Join-Path $root "dist\UPSSizer.exe"
-$shortcut = Join-Path $root "dist\UPSSizer.lnk"
+$exe = Join-Path $root "dist\Phylax.exe"
+$shortcut = Join-Path $root "dist\Phylax.lnk"
 
 if ($Python -eq "py" -and -not (Get-Command py -ErrorAction SilentlyContinue)) {
     if (Get-Command python -ErrorAction SilentlyContinue) { $Python = "python" }
@@ -23,7 +23,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Unable to run Python interpreter '$Python'." }
 
     if (-not $SkipInstall) {
-        Write-Host "Installing UPS Sizer and packaging dependencies..."
+        Write-Host "Installing Phylax and packaging dependencies..."
         # The Scripts directory is intentionally not required on PATH because all
         # commands below use `python -m`. Suppress only that benign pip notice.
         $pipArgs = @("-m", "pip", "install", "--disable-pip-version-check", "--no-warn-script-location", "-e", ".[dev,packaging]")

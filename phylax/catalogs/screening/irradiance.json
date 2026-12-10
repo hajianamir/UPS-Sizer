@@ -1,0 +1,12 @@
+{
+  "description": "Illustrative monthly peak-sun-hour screening values (kWh/m2/day) for design-month selection. These are NOT site measurements. Verify with site solar data, PVGIS, or NASA POWER before design.",
+  "months": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+  "sites": [
+    {"city": "Berlin, DE", "psh_monthly": [1.0, 1.6, 2.7, 3.8, 4.6, 4.9, 4.8, 4.3, 3.3, 2.1, 1.2, 0.8]},
+    {"city": "Cairo, EG", "psh_monthly": [3.8, 4.6, 5.6, 6.4, 7.0, 7.4, 7.3, 6.9, 6.2, 5.2, 4.2, 3.6]},
+    {"city": "Riyadh, SA", "psh_monthly": [4.2, 5.0, 5.9, 6.6, 7.2, 7.6, 7.4, 7.1, 6.5, 5.6, 4.7, 4.1]},
+    {"city": "Mumbai, IN", "psh_monthly": [4.5, 5.2, 5.9, 6.3, 6.0, 4.5, 3.8, 3.9, 4.5, 5.0, 4.7, 4.4]},
+    {"city": "Sao Paulo, BR", "psh_monthly": [4.6, 4.5, 4.2, 3.8, 3.4, 3.2, 3.4, 4.0, 4.2, 4.5, 4.8, 4.9]},
+    {"city": "Sydney, AU", "psh_monthly": [5.6, 5.0, 4.3, 3.4, 2.6, 2.2, 2.4, 3.1, 4.1, 4.9, 5.5, 5.9]}
+  ]
+}

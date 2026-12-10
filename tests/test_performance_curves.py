@@ -1,9 +1,9 @@
 import pytest
 from pydantic import ValidationError
-from ups_sizer.core.performance import UPSPerformance, assess_performance, check_overload
-from ups_sizer.core.ups import overload_capability, pulse_characteristics
-from ups_sizer.validation.rules import validate_configuration
-from ups_sizer.diagrams.curves import discharge_curve_figure, charge_curve_figure
+from phylax.core.performance import UPSPerformance, assess_performance, check_overload
+from phylax.core.ups import overload_capability, pulse_characteristics
+from phylax.validation.rules import validate_configuration
+from phylax.diagrams.curves import discharge_curve_figure, charge_curve_figure
 from matplotlib import pyplot as plt
 
 # Synthetic data for software behavior only, not a real manufacturer's product.

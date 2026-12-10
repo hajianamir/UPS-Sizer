@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from ups_sizer.core.battery import BatteryModel, filter_catalog, import_custom_catalog, load_catalog
+from phylax.core.battery import BatteryModel, filter_catalog, import_custom_catalog, load_catalog
 
 
 def test_embedded_catalog_has_four_required_brands_and_templates():

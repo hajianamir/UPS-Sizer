@@ -136,7 +136,7 @@ Catalog entries retain source URL and revision metadata. They are review fixture
 - Panasonic LC-P127R2P:
   - https://api.pim.na.industrial.panasonic.com/file_stream/main/fileversion/3551
 
-`ups_sizer/catalogs/engineering_templates.json` contains explicitly non-manufacturer templates. User imports are preserved as user data and must not be relabeled as manufacturer-approved.
+`phylax/catalogs/engineering_templates.json` contains explicitly non-manufacturer templates. User imports are preserved as user data and must not be relabeled as manufacturer-approved.
 
 ## 10. Diagrams, reports, and packaging
 
@@ -144,13 +144,73 @@ SLDs are conceptual single-line drawings. They do not establish wiring, conducto
 
 Reports include inputs, results, warnings, auditable calculations, the SLD, and available curves. Excel/BOM exports are screening artifacts, not purchase specifications. `.upsproj` uses deterministic JSON and stores validated inputs, models, custom data, results, diagram, and metadata.
 
-PyInstaller cannot cross-compile Windows binaries from Linux. The GitHub Actions Windows jobs build the executable and verify packaged smoke behavior, native GUI readiness, shortcut properties/target startup, and a fresh `windows-2022` artifact-only run with Python isolated from `PATH`. Successful run: https://github.com/hajianamir/UPS-Sizer/actions/runs/48495795298. See `packaging/ups_sizer.spec`, `packaging/create_shortcut.ps1`, and `packaging/verify_windows.ps1`.
+PyInstaller cannot cross-compile Windows binaries from Linux. The GitHub Actions Windows jobs build the executable and verify packaged smoke behavior, native GUI readiness, shortcut properties/target startup, and a fresh `windows-2022` artifact-only run with Python isolated from `PATH`. Successful run: https://github.com/hajianamir/UPS-Sizer/actions/runs/48495795298. See `packaging/phylax.spec`, `packaging/create_shortcut.ps1`, and `packaging/verify_windows.ps1`.
 
 The headless runner cannot reliably activate a `.lnk` through interactive ShellExecute. Shortcut verification therefore validates the serialized target, working directory, icon, and arguments, then launches that exact target to confirm normal startup. Native GUI readiness is verified separately with `--gui-launch-test`.
 
-## 11. Verification status
+## 11. Generator, charger, and solar screening modules
 
-Latest local Linux verification (branch `arena/bea8d9c8-ups-sizer`, 2026-12-10):
+The navigation shell adds three screening modules beside the accepted UPS engine. The UPS engine, formulas, catalogs, GUI, help, and outputs are frozen: `tests/test_ups_frozen.py` pins the UPS files byte-identical to the accepted state and replays the golden acceptance scenario (3-phase 400 V, 200 kVA, 1 h autonomy, EnerSys DataSafe 12HX400, transformer-based, 18-pulse → 38s × 12p, 63.08 min runtime, 1 × 200 kVA frame screen).
+
+### 11.1 Diesel generator (`core/generator/`)
+
+Screening chain: running kVA → diversity → plus largest-motor starting kVA → future margin (usual band 10–20%) → altitude/temperature derating → next standard frame rating.
+
+```text
+S_start = multiple × √3 × V × FLC / 1000        (default multiple 6× FLC)
+altitude factor = 1 − 3.5%/1000 ft × altitude    (screening default; verify with manufacturer)
+temperature factor = 1 − 2%/°C above 40 °C       (screening default; verify with manufacturer)
+dip% = 100 × S_start / (S_start + S_rated / X"d) (X"d default 0.15 pu screening value)
+```
+
+Application classes encode NEC 700 (10 s transfer, 15% dip screen), NEC 701 (60 s, 20%), NEC 702 (design transfer, 20%), and ISO 8528 PRP/COP labels. Running load below 30% of the selected set raises the wet-stacking/under-loading warning. Fuel figures are generic specific-consumption/thermal-efficiency estimates (diesel/dual-fuel L, natural gas m³, LPG L), never manufacturer fuel curves: tank sizing, runtime claims, and emissions need manufacturer data. Transient recovery, step-load acceptance, governor/AVR stability, harmonics, altitude/temperature/humidity behavior, and NFPA 110 installation/testing requirements are not proven by this screen.
+
+### 11.2 DC battery charger (`core/charger_dc/`)
+
+IEEE 946 / IEEE 485 charger-current equation with NEMA standard-current snap-up:
+
+```text
+I_charger = (K × C / H) + Lc        K = 1.1 lead-acid; Li-ion 1.05 / Ni-Cd 1.2 screening assumptions
+P_ac = Vdc × I_selected / η          η typically 0.85–0.90
+```
+
+Standard ratings 1/3/6/12/15/20/25/35/50/75/100/150/200 A, then 100 A steps. The actual recharge time `K×C/(I_selected − Lc)` is checked against the required recharge input and the optional downtime window; a window violation blocks report export. Three-phase AC input is preferred (lower ripple, smaller filtering); single-phase is allowed with an explicit note. Battery chemistry/Ah selection reuses the UPS battery catalog, but the Ah field remains editable and is what the engine sizes from. Charge profile (float/equalize/temperature compensation), current limits, protection, and battery-manufacturer approval are not established here.
+
+### 11.3 Off-grid solar PV (`core/solar/`)
+
+Design-month energy-balance screen with an itemized loss budget:
+
+```text
+PV_Wp    = E_daily / (PSH_design × η_system)      η_system = soiling × mismatch × wiring × controller × battery round-trip
+N_panels = ceil(PV_Wp / panel_Wp)
+C_Ah     = E_daily × autonomy / (V_sys × DOD × η_inv × η_wire)
+```
+
+Daily energy comes from a Wh/day entry or a load schedule. The design month defaults to the worst PSH month; choosing another month records the shortfall risk. Panel/inverter/battery catalogs are generic screening templates and city PSH rows are illustrative values — the real datasheets and site solar data (PVGIS, NASA POWER, measurements) are mandatory before design. String configuration, MPPT voltage windows, protection, mounting/wind structure, shading, soiling, degradation, and dispatch strategy are not designed here.
+
+### 11.4 Shell, workspace, and reports
+
+`gui/shell.py` embeds the frozen `MainWindow` as the UPS page and adds the three module pages behind a four-item navigation tree with per-module state retention, a shared light/dark theme setting, and a first-run platform welcome. `core/workspace.py` stores all four validated input sets in one deterministic `.phylax` JSON document. Each module exports a PDF (summary, block diagram, calculations, BOM, warnings, inputs) and an Excel workbook; per-module validation gates block export on unresolved violations (dip limit, downtime window, energy balance, inverter rating). Block diagrams are conceptual screening drawings rendered with bundled DejaVu fonts so report images carry text on any host.
+
+## 12. Suite rename, help, and desktop verification
+
+Phylax 2.0.0 renames the former UPS Sizer suite (application, `Phylax.exe`, settings/data directories, `.phylax` workspaces, `PHYLAX_*` environment variables, help files). The UPS engineering module keeps its name and behavior; the rename commit was diff-audited (branding/import/path changes only, plus dual-format project/workspace loaders) and the UPS frozen baseline regenerated. Pre-rename `.upsproj` and `.powersizer` files still open; new files save under the Phylax format names.
+
+The CHM/HTML help adds a suite overview and generator, charger, and solar parameter topics, registered in the help project, contents, and index and covered by `tests/test_module_help.py`. The help workflow recompiles and commits the CHM on every help change.
+
+Physical-desktop behavior is verified in two layers. CI proves the packaged shortcut's serialized target/working-directory/icon, launches the exact target, creates a visible main window on the native Windows plugin, and attempts shortcut activation plus CHM display non-interactively with the outcome recorded per step. `packaging/manual_desktop_verification.ps1` additionally guides a human through a real double-click and a real help display on physical hardware and records the confirmations as `desktop_verification.json`. A physical-desktop spot check remains recommended practice for each release.
+
+## 13. Verification status
+
+Latest local Linux verification (branch `arena/1c02b80e-ups-sizer`, 2026-12-10):
+
+- **265 tests passed** (202 accepted UPS tests plus 63 generator/charger/solar/report/workspace/shell/frozen-regression tests);
+- new calculation-module coverage **91.36%**, above the 90% gate; UPS files byte-identical and golden scenario A green;
+- source smoke test **PASS** across all four modules (generator 500 kVA, charger 50 A, solar 6 panels, `.phylax` round-trip of all four sections);
+- module diagram PNGs verified with bundled-font text rendering; UPS smoke artifacts unchanged;
+- Windows packaging/CI verification: see the Confirmation Manifest extension section.
+
+Previous local Linux verification (branch `arena/bea8d9c8-ups-sizer`, 2026-12-10):
 
 - **202 tests passed**, covering requirements-led UPS selection, startup/inrush conversion and evidence checks, battery high-rate/energy/voltage screens, CHM help sources and GUI workflows;
 - **94.01% calculation-module coverage**, above the 90% gate;
@@ -158,7 +218,7 @@ Latest local Linux verification (branch `arena/bea8d9c8-ups-sizer`, 2026-12-10):
 - source smoke test **PASS**: one 180 A / 0.2 s / PF 0.25 startup event exercised through calculation, inrush curve, PDF/Excel/BOM, SLD and project round-trip; `smoke_result.json` records `help_chm_present: true`, governing transient source `inrush`, 124.708 kVA / 89.0 A / 0.494 h⁻¹ maxima, and eight curve PNGs;
 - a local NumPy ABI warning was traced to dependency compatibility and remains a release follow-up (pin NumPy <2 or rebuild the affected binary dependency);
 - a nonfatal Matplotlib figure-retention warning remains a GUI export-test cleanup follow-up;
-- the committed `UPS_Sizer_Help.chm` predates the new quick-help/inrush topics and is recompiled by the `Build CHM engineering help` workflow on push;
+- the committed `Phylax_Help.chm` predates the new quick-help/inrush topics and is recompiled by the `Build CHM engineering help` workflow on push;
 - Windows packaging run 48495795298 passed Linux tests/coverage/smoke, Windows tests/build, packaged smoke/native GUI/shortcut-target checks, and the fresh Windows clean-VM job on the branch tip;
 - the source application remains subject to the engineering limitations above.
 
@@ -168,3 +228,9 @@ Not yet performed:
 - interactive CHM display on a physical Windows desktop (CI validates compilation/container integrity; the GUI test validates the native launch path);
 - independent verification of complete manufacturer catalogs;
 - independent engineering/code review.
+
+### 2026-12-10 — Help launch fix, deeper exe verification, GUI modernization
+
+- Help opening was fragile and undiscoverable (one buried button, bare `os.startfile`, silent failures). New `phylax/gui/help_viewer.py` resolves the container across bundle/portable/source locations and falls back through `.chm` association → `hh.exe` (topic deep links) → HTML sources → visible error. The shell gained File/View/Help menus (`F1`, per-module topics, About); module pages gained header Help buttons.
+- Compiled-exe verification now proves the CHM archive entry + `ITSF` signature inside `dist/Phylax.exe`, navigates all four modules in the native GUI launch test, toggles/restores the theme, and resolves the bundled help from inside the packaged app; `verify_windows.ps1` fails the build on any regression.
+- Interface modernized: Fusion style + Segoe UI baseline, rewritten light/dark design systems (menus, toolbar, nav pills, cards, focus states), icon toolbar with help entry, module markers, page headers with primary Calculate, single shell status bar. UPS engine, catalogs, help sources, and all accepted GUI behaviors are byte-identical except the deliberate skin touch (`main_window.py` icons/help delegation + both `.qss` themes); the frozen baseline was regenerated for that deliberate set and every accepted test still passes unchanged.

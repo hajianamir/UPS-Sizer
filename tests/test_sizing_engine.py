@@ -2,9 +2,9 @@ import math
 
 import pytest
 
-from ups_sizer.core.battery import load_catalog
-from ups_sizer.core.sizing import SizingError, SizingInput, calculate_sizing
-from ups_sizer.core.standards import temperature_assessment
+from phylax.core.battery import load_catalog
+from phylax.core.sizing import SizingError, SizingInput, calculate_sizing
+from phylax.core.standards import temperature_assessment
 
 
 def battery(model):
@@ -152,7 +152,7 @@ def test_autonomy_label_hours_and_minutes():
 
 
 def test_string_configuration_never_undersizes():
-    from ups_sizer.core.battery import string_configuration
+    from phylax.core.battery import string_configuration
     result = string_configuration(101, 100, 12, 240)
     assert result["n_series"] == 20
     assert result["n_parallel"] == 2
@@ -160,7 +160,7 @@ def test_string_configuration_never_undersizes():
 
 
 def test_peukert_exponent_from_two_ratings():
-    from ups_sizer.core.battery import estimate_peukert_exponent
+    from phylax.core.battery import estimate_peukert_exponent
     exponent = estimate_peukert_exponent(100, 20, 80, 10)
     assert 1 < exponent < 2
     with pytest.raises(ValueError):

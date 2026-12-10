@@ -4,7 +4,7 @@ import multiprocessing
 def main() -> int:
     # Required before importing GUI/native modules in a frozen Windows build.
     multiprocessing.freeze_support()
-    from ups_sizer.__main__ import main as app_main
+    from phylax.__main__ import main as app_main
     return app_main()
 
 

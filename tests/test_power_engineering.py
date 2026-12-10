@@ -1,10 +1,10 @@
 import math
 import pytest
-from ups_sizer.core.discharge import size_constant_power
-from ups_sizer.core.ups import input_current, output_current, suggest_frame_size
-from ups_sizer.core.ventilation import required_airflow, estimate_float_current
-from ups_sizer.core.charger import charger_check
-from ups_sizer.core.redundancy import modules_needed
+from phylax.core.discharge import size_constant_power
+from phylax.core.ups import input_current, output_current, suggest_frame_size
+from phylax.core.ventilation import required_airflow, estimate_float_current
+from phylax.core.charger import charger_check
+from phylax.core.redundancy import modules_needed
 
 # CSB HR1234W RA240531: per 12 V block at 25 C, to 1.67 V/cell.
 TABLE = [{'runtime_minutes': 15, 'end_voltage_per_cell': 1.67, 'watts_per_block': 206},
@@ -60,8 +60,8 @@ def test_redundancy_does_not_invent_overload_window():
     with pytest.raises(ValueError):
         modules_needed(500, 0, '2N')
 
-from ups_sizer.core.battery import ieee485_required_ah, string_configuration
-from ups_sizer.core.transfer import check_dual_bus
+from phylax.core.battery import ieee485_required_ah, string_configuration
+from phylax.core.transfer import check_dual_bus
 
 def test_energy_estimate_requires_explicit_temperature_factor():
     args = dict(load_w=1000, autonomy_hours=2, string_voltage=240, chemistry='VRLA/AGM')
@@ -98,7 +98,7 @@ def test_single_module_on_bus_fails_without_redistribution():
     assert result['a_single_module_failure_pct_no_transfer'] is None
     assert result['bus_loss_survives_screening'] is None
 
-from ups_sizer.core.referenced_catalog import load_referenced_catalog, size_from_extract
+from phylax.core.referenced_catalog import load_referenced_catalog, size_from_extract
 
 def test_referenced_catalog_cross_brand_and_temperature():
     rows = load_referenced_catalog()

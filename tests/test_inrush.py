@@ -3,9 +3,9 @@ import math
 import pytest
 from pydantic import ValidationError
 
-from ups_sizer.core.battery import load_catalog
-from ups_sizer.core.sizing import SizingInput, calculate_sizing
-from ups_sizer.core.ups_sizing import UPSOperatingPoint, UPSOverloadPoint, UPSProduct, UPSRequirements, size_ups
+from phylax.core.battery import load_catalog
+from phylax.core.sizing import SizingInput, calculate_sizing
+from phylax.core.ups_sizing import UPSOperatingPoint, UPSOverloadPoint, UPSProduct, UPSRequirements, size_ups
 
 
 def event(name="Motors", current=300, duration=1, pf=.25):
@@ -119,7 +119,7 @@ def test_battery_without_inrush_has_zero_inrush_results_and_unchanged_autonomy()
 
 
 def test_validation_rejects_bad_inrush_and_warns_on_overload():
-    from ups_sizer.validation.rules import validate_configuration
+    from phylax.validation.rules import validate_configuration
 
     base = dict(kva=10, input_voltage=230, output_voltage=230, output_phases=1,
                 autonomy_hours=0, autonomy_minutes=30, chemistry="VRLA/AGM",
@@ -134,7 +134,7 @@ def test_validation_rejects_bad_inrush_and_warns_on_overload():
 
 
 def test_gui_inrush_round_trip_calculation_and_reports(qtbot, monkeypatch, tmp_path):
-    from ups_sizer.gui.main_window import MainWindow
+    from phylax.gui.main_window import MainWindow
 
     window = MainWindow(); qtbot.addWidget(window)
     window._add_inrush_row("Compressor", 30, 2, .3)
@@ -153,15 +153,15 @@ def test_gui_inrush_round_trip_calculation_and_reports(qtbot, monkeypatch, tmp_p
     assert restored._inrush_events()[0]["aggregate_current_a"] == 30
     assert restored.inputs()["ups_requirements"]["inrush_events"][0]["duration_s"] == 2
     path = tmp_path / "roundtrip.upsproj"
-    monkeypatch.setattr("ups_sizer.gui.main_window.QFileDialog.getSaveFileName", lambda *args: (str(path), "UPS project (*.upsproj)"))
+    monkeypatch.setattr("phylax.gui.main_window.QFileDialog.getSaveFileName", lambda *args: (str(path), "UPS project (*.upsproj)"))
     window.save_project()
-    from ups_sizer.core.project import load_project
+    from phylax.core.project import load_project
     project = load_project(path)
     assert project["inputs"].ups_requirements.inrush_events[0].name == "Compressor"
 
 
 def test_exact_battery_current_evidence_can_add_parallel_strings():
-    from ups_sizer.core.battery import CurrentRow
+    from phylax.core.battery import CurrentRow
 
     battery = battery_model().model_copy(deep=True)
     battery.internal_resistance_mohm = None
@@ -176,8 +176,8 @@ def test_exact_battery_current_evidence_can_add_parallel_strings():
 
 def test_excel_and_curve_include_inrush(tmp_path):
     from openpyxl import load_workbook
-    from ups_sizer.diagrams.curves import inrush_curve_figure
-    from ups_sizer.report.pdf_builder import build_excel_report
+    from phylax.diagrams.curves import inrush_curve_figure
+    from phylax.report.pdf_builder import build_excel_report
 
     results = calculate_sizing(config([event()]), battery_model())
     path = tmp_path / "inrush.xlsx"

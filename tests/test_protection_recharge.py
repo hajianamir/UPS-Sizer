@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
-from ups_sizer.core.protection import DCProtectionInputs, screen_dc_protection
-from ups_sizer.core.recharge import RechargeInputs, screen_recharge
+from phylax.core.protection import DCProtectionInputs, screen_dc_protection
+from phylax.core.recharge import RechargeInputs, screen_recharge
 
 PROTECTION = dict(max_system_dc_v=500., device_dc_voltage_rating_v=600.,
                   device_continuous_rating_a=200., max_continuous_current_a=150.,

@@ -3,12 +3,12 @@ name: Build CHM engineering help
 on:
   push:
     paths:
-      - "ups_sizer/help/**"
+      - "phylax/help/**"
       - "packaging/build_help.ps1"
       - ".github/workflows/help-build.yml"
   pull_request:
     paths:
-      - "ups_sizer/help/**"
+      - "phylax/help/**"
       - "packaging/build_help.ps1"
       - ".github/workflows/help-build.yml"
   workflow_dispatch:
@@ -44,7 +44,7 @@ jobs:
       - name: Validate CHM container
         shell: pwsh
         run: |
-          $path = "ups_sizer\help\UPS_Sizer_Help.chm"
+          $path = "phylax\help\Phylax_Help.chm"
           if (-not (Test-Path $path)) { throw "CHM was not created" }
           $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $path))
           if ($bytes.Length -lt 1024) { throw "CHM is unexpectedly small" }
@@ -57,7 +57,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add ups_sizer/help/UPS_Sizer_Help.chm
+          git add phylax/help/Phylax_Help.chm
           if (-not (git diff --cached --quiet)) {
             git commit -m "Add compiled CHM engineering help [skip ci]"
             git push origin "HEAD:$env:GITHUB_REF_NAME"
@@ -65,11 +65,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: UPS-Sizer-CHM-build-log
-          path: ups_sizer/help/chm-build.log
+          name: Phylax-CHM-build-log
+          path: phylax/help/chm-build.log
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
-          name: UPS-Sizer-CHM-help
-          path: ups_sizer/help/UPS_Sizer_Help.chm
+          name: Phylax-CHM-help
+          path: phylax/help/Phylax_Help.chm
           if-no-files-found: error

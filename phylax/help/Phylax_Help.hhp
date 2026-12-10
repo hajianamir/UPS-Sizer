@@ -1,0 +1,28 @@
+[OPTIONS]
+Compiled file=Phylax_Help.chm
+Contents file=Phylax_Help.hhc
+Index file=Phylax_Help.hhk
+Default topic=index.html
+Title=Phylax Engineering Help
+Auto Index=Yes
+Auto TOC=Yes
+Binary TOC=No
+Binary Index=No
+Default Window=main
+Language=0x409 English (United States)
+
+[WINDOWS]
+main=,"Phylax Engineering Help","Phylax_Help.hhc","Phylax_Help.hhk","index.html",,,,,0x420,180,0x184,[40,40,900,650],0xB0D0,,,0
+
+[FILES]
+index.html
+quick-help.html
+ups-parameters.html
+battery-parameters.html
+standards.html
+product-evidence.html
+suite-overview.html
+generator-parameters.html
+charger-parameters.html
+solar-parameters.html
+styles.css

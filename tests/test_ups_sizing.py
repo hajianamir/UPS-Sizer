@@ -3,9 +3,9 @@ import math
 import pytest
 from pydantic import ValidationError
 
-from ups_sizer.core.battery import load_catalog
-from ups_sizer.core.sizing import SizingError, SizingInput, calculate_sizing
-from ups_sizer.core.ups_sizing import (
+from phylax.core.battery import load_catalog
+from phylax.core.sizing import SizingError, SizingInput, calculate_sizing
+from phylax.core.ups_sizing import (
     UPSOperatingPoint, UPSOverloadPoint, UPSProduct, UPSRequirements,
     ieee519_current_limits, size_ups,
 )
@@ -136,7 +136,7 @@ def test_product_requires_source_identity_and_consistent_ratings():
 
 def test_reports_include_requirements_based_ups_selection(tmp_path):
     from openpyxl import load_workbook
-    from ups_sizer.report.pdf_builder import build_excel_report
+    from phylax.report.pdf_builder import build_excel_report
 
     battery = next(model for model in load_catalog() if model.model == "CSB HR1234W")
     req = requirements(load_kva=10, output_power_factor=.9, input_phases=1, output_phases=1,
@@ -183,7 +183,7 @@ def test_ups_growth_and_redundancy_do_not_change_battery_engine_results():
 
 
 def test_requirements_drive_product_efficiency_and_battery_engine_remains_invariant():
-    from ups_sizer.core.ups_sizing import size_ups
+    from phylax.core.ups_sizing import size_ups
 
     record = next(model for model in load_catalog() if model.model == "CSB HR1234W")
     base = dict(

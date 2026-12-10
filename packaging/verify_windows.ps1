@@ -13,13 +13,13 @@ $originalPath = $env:PATH
 $originalQtPlatform = $env:QT_QPA_PLATFORM
 $originalPythonHome = $env:PYTHONHOME
 $originalPythonPath = $env:PYTHONPATH
-$originalGuiHook = $env:UPS_SIZER_GUI_TEST_OUTPUT
+$originalGuiHook = $env:PHYLAX_GUI_TEST_OUTPUT
 $isolatedPath = Join-Path $OutputDirectory "isolated-path"
 New-Item -ItemType Directory -Force -Path $isolatedPath | Out-Null
 $env:PATH = $isolatedPath
 $env:PYTHONHOME = $null
 $env:PYTHONPATH = $null
-$env:UPS_SIZER_DATA_DIR = Join-Path $OutputDirectory "user-data"
+$env:PHYLAX_DATA_DIR = Join-Path $OutputDirectory "user-data"
 
 function Assert-GuiLaunchResult {
     param([Parameter(Mandatory=$true)][string]$Path, [Parameter(Mandatory=$true)][string]$Label)
@@ -52,7 +52,8 @@ try {
     }
     $result = Get-Content (Join-Path $smokeOutput "smoke_result.json") -Raw | ConvertFrom-Json
     if ($result.status -ne "PASS") { throw "Packaged smoke result was not PASS" }
-    if (-not $result.help_chm_present) { throw "Packaged application did not include UPS_Sizer_Help.chm" }
+    if (-not $result.help_chm_present) { throw "Packaged application did not include Phylax_Help.chm" }
+    if (-not $result.help_resolved_exists) { throw "Packaged smoke could not resolve its bundled help file ($($result.help_resolved))" }
     $missingArtifacts = @($result.artifacts.PSObject.Properties | Where-Object { $_.Value -le 0 })
     if ($missingArtifacts.Count -gt 0) { throw "Packaged smoke reported empty artifacts" }
 
@@ -67,9 +68,15 @@ try {
         throw "Packaged GUI launch test failed with exit code $($gui.ExitCode): $detail"
     }
     $guiResult = Assert-GuiLaunchResult -Path $guiOutput -Label "Packaged GUI"
+    $missingModules = @(@("ups", "generator", "charger", "solar") | Where-Object { $guiResult.modules_navigated -notcontains $_ })
+    if ($missingModules.Count -gt 0) { throw "Packaged GUI did not navigate all modules: $($missingModules -join ', ')" }
+    if (-not $guiResult.theme_toggle_restored) { throw "Packaged GUI theme toggle did not restore the original theme" }
+    if (-not $guiResult.help_resolved_exists) { throw "Packaged GUI could not resolve its bundled help file ($($guiResult.help_resolved))" }
     $result | Add-Member -NotePropertyName gui_launch -NotePropertyValue "PASS"
     $result | Add-Member -NotePropertyName gui_platform -NotePropertyValue $guiResult.platform_name
     $result | Add-Member -NotePropertyName gui_window_title -NotePropertyValue $guiResult.window_title
+    $result | Add-Member -NotePropertyName gui_modules_navigated -NotePropertyValue ($guiResult.modules_navigated -join ",")
+    $result | Add-Member -NotePropertyName gui_help_resolved -NotePropertyValue $guiResult.help_resolved
 
     $shortcutResult = "NOT_REQUESTED"
     if ($ShortcutPath) {
@@ -114,5 +121,5 @@ finally {
     if ($null -ne $originalQtPlatform) { $env:QT_QPA_PLATFORM = $originalQtPlatform } else { Remove-Item Env:QT_QPA_PLATFORM -ErrorAction SilentlyContinue }
     if ($null -ne $originalPythonHome) { $env:PYTHONHOME = $originalPythonHome } else { Remove-Item Env:PYTHONHOME -ErrorAction SilentlyContinue }
     if ($null -ne $originalPythonPath) { $env:PYTHONPATH = $originalPythonPath } else { Remove-Item Env:PYTHONPATH -ErrorAction SilentlyContinue }
-    if ($null -ne $originalGuiHook) { $env:UPS_SIZER_GUI_TEST_OUTPUT = $originalGuiHook } else { Remove-Item Env:UPS_SIZER_GUI_TEST_OUTPUT -ErrorAction SilentlyContinue }
+    if ($null -ne $originalGuiHook) { $env:PHYLAX_GUI_TEST_OUTPUT = $originalGuiHook } else { Remove-Item Env:PHYLAX_GUI_TEST_OUTPUT -ErrorAction SilentlyContinue }
 }

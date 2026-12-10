@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suite Overview — Phylax Engineering Help</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header><p class="eyebrow">Suite Overview</p><h1>Four screening modules, one workspace</h1><p class="lead">How the navigation shell, module pages, reports and the <b>.phylax</b> workspace fit together.</p></header>
+<nav><a href="index.html">Start</a><a href="quick-help.html">Quick help</a><a href="generator-parameters.html">Generator parameters</a><a href="charger-parameters.html">Charger parameters</a><a href="solar-parameters.html">Solar parameters</a></nav>
+<main>
+<section>
+<div class="callout warning"><strong>Preliminary engineering only.</strong> Every module produces a documented screening result with explicit assumptions and warnings. Nothing in this suite is a product approval, installation design, protection study or certification.</div>
+<h2 id="modules">The four modules</h2>
+<table>
+<tr><th>Module</th><th>Screens</th><th>Reference</th></tr>
+<tr><td>UPS Sizing</td><td>Requirements-led UPS frame/module selection, battery string, runtime, startup/inrush duty, curves</td><td><a href="ups-parameters.html">UPS parameters</a>, <a href="battery-parameters.html">Battery parameters</a></td></tr>
+<tr><td>Diesel Generator</td><td>Running + motor-starting kVA, application class, derating, frame selection, voltage dip, fuel</td><td><a href="generator-parameters.html">Generator parameters</a></td></tr>
+<tr><td>Battery Charger DC</td><td>Charger current equation, NEMA standard snap, recharge window, AC input power</td><td><a href="charger-parameters.html">Charger parameters</a></td></tr>
+<tr><td>Solar PV Off-Grid</td><td>Energy demand, design-month irradiation, loss budget, array, battery bank, inverter, energy balance</td><td><a href="solar-parameters.html">Solar parameters</a></td></tr>
+</table>
+<p>Pick a module in the left navigation tree. The window title always names the active module. Each page keeps its own inputs and results: navigating away and back never recalculates or clears anything.</p>
+</section>
+<section>
+<h2 id="workflow">Module workflow</h2>
+<ol>
+<li><strong>Enter parameters.</strong> Every field carries its unit and a tooltip explaining the engineering meaning.</li>
+<li><strong>Click Calculate.</strong> Invalid inputs are rejected with the offending parameter named; the engine never guesses.</li>
+<li><strong>Read Results, Block diagram, Calculations and Warnings.</strong> The Calculations tab shows every intermediate value with its formula basis.</li>
+<li><strong>Export PDF/Excel.</strong> Export is blocked until the module validation gate passes: unresolved violations must be fixed in the inputs, not in the report.</li>
+</ol>
+</section>
+<section>
+<h2 id="workspace">The .phylax workspace</h2>
+<p>The shell toolbar saves all four validated input sets into one deterministic <b>.phylax</b> JSON workspace. Opening a workspace restores every module page; results are intentionally cleared so each module is recalculated from the restored inputs. Workspaces saved under the former suite brand (<b>.powersizer</b> / <b>PowerSizer.workspace</b>) still open. The UPS page additionally keeps its own <b>.upsproj</b> project files, which also load pre-rename documents.</p>
+</section>
+<section>
+<h2 id="reports">Reports and diagrams</h2>
+<p>Each module exports its own PDF (summary, block diagram, calculations, bill of materials, warnings, inputs) and Excel workbook (Summary, Inputs, Calculations, BOM, Warnings, plus a Monthly irradiation sheet for solar). Block diagrams are conceptual screening drawings — never wiring or construction documents. Diagram images embed their own fonts so report figures carry text on any host.</p>
+</section>
+</main>
+</body>
+</html>

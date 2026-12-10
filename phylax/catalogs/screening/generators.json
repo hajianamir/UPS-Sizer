@@ -1,0 +1,25 @@
+{
+  "description": "Generic standard generator frame ratings and screening defaults. Ratings are standard frame sizes used for mathematical selection, not manufacturer offers. Fuel and derating defaults are screening assumptions. Verify every selection against manufacturer data, ISO 8528 rating definitions, and local codes.",
+  "standard_ratings_kva": [20, 30, 50, 100, 150, 200, 250, 300, 400, 500, 750, 1000],
+  "application_classes": {
+    "NEC700": {"label": "Emergency (NEC 700)", "transfer_seconds": 10, "dip_limit_pct": 15, "note": "Emergency systems: 10-second transfer; most stringent transient expectation."},
+    "NEC701": {"label": "Legally required standby (NEC 701)", "transfer_seconds": 60, "dip_limit_pct": 20, "note": "Legally required standby: 60-second transfer."},
+    "NEC702": {"label": "Optional standby (NEC 702)", "transfer_seconds": null, "dip_limit_pct": 20, "note": "Optional standby: transfer time by design."},
+    "PRP": {"label": "Prime power (ISO 8528 PRP)", "transfer_seconds": null, "dip_limit_pct": 20, "note": "Prime power for variable load; verify 24 h average-load limits with the manufacturer."},
+    "COP": {"label": "Continuous power (ISO 8528 COP)", "transfer_seconds": null, "dip_limit_pct": 20, "note": "Continuous constant-load duty; no overload allowance."}
+  },
+  "fuel_defaults": {
+    "diesel": {"label": "Diesel", "sfc_g_per_kwh": 260, "density_kg_per_l": 0.85, "unit": "L", "note": "Screening estimate only; verify with manufacturer fuel curves."},
+    "dual-fuel": {"label": "Dual-fuel (diesel/gas)", "sfc_g_per_kwh": 260, "density_kg_per_l": 0.85, "unit": "L", "note": "Diesel-equivalent screening estimate; gas substitution varies by manufacturer."},
+    "natural-gas": {"label": "Natural gas", "thermal_efficiency": 0.35, "energy_kwh_per_m3": 9.7, "unit": "m3", "note": "Screening estimate only; verify with manufacturer fuel curves."},
+    "lpg": {"label": "LPG", "thermal_efficiency": 0.35, "energy_kwh_per_l": 6.5, "unit": "L", "note": "Screening estimate only; verify with manufacturer fuel curves."}
+  },
+  "screening_defaults": {
+    "altitude_derate_pct_per_1000ft": 3.5,
+    "temp_derate_pct_per_c_above_40": 2.0,
+    "subtransient_reactance_pu": 0.15,
+    "step_load_limit_pct": 50.0,
+    "wet_stacking_min_loading_pct": 30.0,
+    "motor_starting_multiple": 6.0
+  }
+}

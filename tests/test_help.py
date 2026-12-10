@@ -3,7 +3,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parent.parent
-HELP = ROOT / "ups_sizer" / "help"
+HELP = ROOT / "phylax" / "help"
 
 
 def test_academic_help_sources_cover_parameters_formulas_and_limitations():
@@ -22,12 +22,12 @@ def test_academic_help_sources_cover_parameters_formulas_and_limitations():
 
 
 def test_html_help_project_lists_all_topics_and_packaging_bundles_help():
-    project = (HELP / "UPS_Sizer_Help.hhp").read_text(encoding="utf-8")
+    project = (HELP / "Phylax_Help.hhp").read_text(encoding="utf-8")
     for filename in ("index.html", "quick-help.html", "ups-parameters.html", "battery-parameters.html", "standards.html", "product-evidence.html", "styles.css"):
         assert filename in project
         assert (HELP / filename).is_file()
-    for relative in ("build/ups_sizer.spec", "packaging/ups_sizer.spec"):
-        assert '"ups_sizer/help"' in (ROOT / relative).read_text(encoding="utf-8")
+    for relative in ("build/phylax.spec", "packaging/phylax.spec"):
+        assert '"phylax/help"' in (ROOT / relative).read_text(encoding="utf-8")
     assert "help/*.chm" in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
 
 
@@ -47,10 +47,10 @@ def test_html_help_links_anchors_and_chm_maps_resolve():
             if anchor:
                 assert path_part in pages, (filename, target)
                 assert anchor in re.findall(r'\bid="([^"]+)"', pages[path_part]), (filename, target)
-    project = (HELP / "UPS_Sizer_Help.hhp").read_text(encoding="utf-8")
+    project = (HELP / "Phylax_Help.hhp").read_text(encoding="utf-8")
     for filename in pages:
         assert filename in project
-    for map_name in ("UPS_Sizer_Help.hhc", "UPS_Sizer_Help.hhk"):
+    for map_name in ("Phylax_Help.hhc", "Phylax_Help.hhk"):
         mapping = (HELP / map_name).read_text(encoding="utf-8")
         for target in re.findall(r'VALUE="([^"]+\.html(?:#[^"]+)?)"', mapping):
             path_part, _, anchor = unquote(target).partition("#")
@@ -60,7 +60,7 @@ def test_html_help_links_anchors_and_chm_maps_resolve():
 
 
 def test_compiled_chm_is_present_and_has_valid_container_signature():
-    chm = HELP / "UPS_Sizer_Help.chm"
+    chm = HELP / "Phylax_Help.chm"
     assert chm.is_file()
     data = chm.read_bytes()
     assert data[:4] == b"ITSF"

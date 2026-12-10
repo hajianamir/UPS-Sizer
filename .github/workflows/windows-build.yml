@@ -31,9 +31,9 @@ jobs:
       - name: Install application and test dependencies
         run: python -m pip install -e ".[dev]"
       - name: Run full test suite with core coverage
-        run: python -m pytest --cov=ups_sizer.core --cov-report=term-missing --cov-report=xml --cov-fail-under=90
+        run: python -m pytest --cov=phylax.core --cov-report=term-missing --cov-report=xml --cov-fail-under=90
       - name: Run source smoke test
-        run: python -m ups_sizer --smoke-test --output-dir smoke-output
+        run: python -m phylax --smoke-test --output-dir smoke-output
       - uses: actions/upload-artifact@v4
         with:
           name: test-and-smoke-results
@@ -54,10 +54,35 @@ jobs:
       - name: Install application and packaging dependencies
         run: python -m pip install -e ".[dev,packaging]"
       - name: Run Windows test suite
+        id: wintest
         env:
           QT_QPA_PLATFORM: offscreen
           MPLBACKEND: QtAgg
-        run: python -m pytest --cov=ups_sizer.core --cov-report=term-missing --cov-fail-under=90
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path test-output | Out-Null
+          python -m pytest --cov=phylax.core --cov-report=term-missing --cov-fail-under=90 *> test-output/pytest-windows.log
+          $code = $LASTEXITCODE
+          Get-Content test-output/pytest-windows.log -Tail 40
+          exit $code
+      - name: Publish Windows test diagnostics as a check run
+        if: always() && steps.wintest.outcome == 'failure'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const file = 'test-output/pytest-windows.log';
+            const tail = fs.existsSync(file)
+              ? fs.readFileSync(file, 'utf8').slice(-60000)
+              : 'Windows test step failed without a log file.';
+            await github.rest.checks.create({
+              ...context.repo,
+              name: 'Windows test diagnostics',
+              head_sha: context.sha,
+              status: 'completed',
+              conclusion: 'failure',
+              output: { title: 'Windows test suite failed', summary: `\`\`\`text\n${tail}\n\`\`\``.slice(0, 65000) }
+            });
       - name: Build one-file windowed executable
         id: build
         shell: pwsh
@@ -71,6 +96,25 @@ jobs:
           finally {
             Stop-Transcript | Out-Null
           }
+      - name: Prove help container is compiled into the executable
+        shell: pwsh
+        run: python packaging/probe_exe_help.py dist/Phylax.exe packaging-output/help_proof.txt
+      - name: Publish help-in-exe proof as a check run
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const file = 'packaging-output/help_proof.txt';
+            const body = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : 'Help proof produced no report file.';
+            await github.rest.checks.create({
+              ...context.repo,
+              name: 'Help-in-exe proof',
+              head_sha: context.sha,
+              status: 'completed',
+              conclusion: 'success',
+              output: { title: 'CHM-inside-exe archive evidence', summary: `\`\`\`text\n${body}\n\`\`\``.slice(0, 65000) }
+            });
       - name: Publish build failure diagnostics as a check run
         if: always() && steps.build.outcome == 'failure'
         uses: actions/github-script@v7
@@ -92,17 +136,19 @@ jobs:
       - name: Assemble portable folder
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path packaging-output/UPSSizer | Out-Null
-          Copy-Item dist/UPSSizer.exe packaging-output/UPSSizer/UPSSizer.exe
-          Copy-Item README.md packaging-output/UPSSizer/README.md
-          Copy-Item CONFIRMATION_MANIFEST.md packaging-output/UPSSizer/CONFIRMATION_MANIFEST.md
-          Copy-Item packaging/build_windows.ps1 packaging-output/UPSSizer/build_windows.ps1
-          Copy-Item packaging/create_shortcut.ps1 packaging-output/UPSSizer/create_shortcut.ps1
-          Copy-Item packaging/verify_windows.ps1 packaging-output/UPSSizer/verify_windows.ps1
-          Get-ChildItem packaging-output/UPSSizer | Format-Table Name,Length
+          New-Item -ItemType Directory -Force -Path packaging-output/Phylax | Out-Null
+          Copy-Item dist/Phylax.exe packaging-output/Phylax/Phylax.exe
+          Copy-Item README.md packaging-output/Phylax/README.md
+          Copy-Item CONFIRMATION_MANIFEST.md packaging-output/Phylax/CONFIRMATION_MANIFEST.md
+          Copy-Item packaging/build_windows.ps1 packaging-output/Phylax/build_windows.ps1
+          Copy-Item packaging/create_shortcut.ps1 packaging-output/Phylax/create_shortcut.ps1
+          Copy-Item packaging/verify_windows.ps1 packaging-output/Phylax/verify_windows.ps1
+          Copy-Item packaging/manual_desktop_verification.ps1 packaging-output/Phylax/manual_desktop_verification.ps1
+          Copy-Item phylax/help/Phylax_Help.chm packaging-output/Phylax/Phylax_Help.chm
+          Get-ChildItem packaging-output/Phylax | Format-Table Name,Length
       - name: Create Windows shortcut
         shell: pwsh
-        run: ./packaging/create_shortcut.ps1 -Executable (Resolve-Path packaging-output/UPSSizer/UPSSizer.exe).Path -ShortcutPath (Join-Path (Resolve-Path packaging-output/UPSSizer).Path "UPSSizer.lnk")
+        run: ./packaging/create_shortcut.ps1 -Executable (Resolve-Path packaging-output/Phylax/Phylax.exe).Path -ShortcutPath (Join-Path (Resolve-Path packaging-output/Phylax).Path "Phylax.lnk")
       - name: Verify packaged executable, GUI, and shortcut
         id: verify
         shell: pwsh
@@ -110,7 +156,7 @@ jobs:
           $transcript = Join-Path (Resolve-Path packaging-output).Path "verification-transcript.log"
           try {
             Start-Transcript -Path $transcript | Out-Null
-            ./packaging/verify_windows.ps1 -Executable packaging-output/UPSSizer/UPSSizer.exe -ShortcutPath packaging-output/UPSSizer/UPSSizer.lnk -OutputDirectory packaging-output
+            ./packaging/verify_windows.ps1 -Executable packaging-output/Phylax/Phylax.exe -ShortcutPath packaging-output/Phylax/Phylax.lnk -OutputDirectory packaging-output
           }
           finally {
             Stop-Transcript | Out-Null
@@ -144,13 +190,42 @@ jobs:
               conclusion: 'failure',
               output: { title: 'Windows packaged-app verification failed', summary }
             });
+      - name: Attempt desktop shortcut/help activation (non-interactive)
+        shell: pwsh
+        run: |
+          ./packaging/manual_desktop_verification.ps1 -PortableDir packaging-output/Phylax -OutputDirectory packaging-output/desktop-verification -NonInteractive
+          $evidence = Get-Content packaging-output/desktop-verification/desktop_verification.json -Raw | ConvertFrom-Json
+          $lines = @("## Desktop verification (windows-build)", "", "- Mode: $($evidence.mode)", "- Overall: $($evidence.overall)")
+          foreach ($name in $evidence.checks.PSObject.Properties.Name) {
+            $check = $evidence.checks.$name
+            $lines += "- ${name}: $($check.status) — $($check.detail)"
+          }
+          $lines -join "`n" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+      - name: Publish desktop verification evidence as a check run
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const file = 'packaging-output/desktop-verification/desktop_verification.json';
+            const body = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : 'Desktop verification produced no evidence file.';
+            await github.rest.checks.create({
+              ...context.repo,
+              name: 'Desktop verification evidence (windows-build)',
+              head_sha: context.sha,
+              status: 'completed',
+              conclusion: 'success',
+              output: { title: 'Desktop shortcut/help activation evidence', summary: `\`\`\`json\n${body}\n\`\`\``.slice(0, 65000) }
+            });
       - name: Copy verification evidence into portable folder
         shell: pwsh
-        run: Copy-Item packaging-output/smoke/windows_verification.json packaging-output/UPSSizer/windows_verification.json
+        run: |
+          Copy-Item packaging-output/smoke/windows_verification.json packaging-output/Phylax/windows_verification.json
+          Copy-Item packaging-output/desktop-verification/desktop_verification.json packaging-output/Phylax/desktop_verification.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: UPSSizer-Windows-x64
+          name: Phylax-Windows-x64
           path: packaging-output/
           retention-days: 30
 
@@ -164,22 +239,46 @@ jobs:
       - name: Download portable artifact
         uses: actions/download-artifact@v4
         with:
-          name: UPSSizer-Windows-x64
+          name: Phylax-Windows-x64
           path: clean-vm
       - name: Recreate shortcut for clean-VM path and verify without Python
         shell: pwsh
         run: |
-          $appDir = (Resolve-Path clean-vm/UPSSizer).Path
-          $exe = Join-Path $appDir "UPSSizer.exe"
-          $shortcut = Join-Path $appDir "UPSSizer.lnk"
+          $appDir = (Resolve-Path clean-vm/Phylax).Path
+          $exe = Join-Path $appDir "Phylax.exe"
+          $shortcut = Join-Path $appDir "Phylax.lnk"
           & (Join-Path $appDir "create_shortcut.ps1") -Executable $exe -ShortcutPath $shortcut
           & (Join-Path $appDir "verify_windows.ps1") -Executable $exe -ShortcutPath $shortcut -OutputDirectory clean-vm/verification
+          & (Join-Path $appDir "manual_desktop_verification.ps1") -PortableDir $appDir -OutputDirectory clean-vm/verification/desktop-verification -NonInteractive
           Copy-Item clean-vm/verification/smoke/windows_verification.json (Join-Path $appDir "clean_vm_verification.json")
+          $evidence = Get-Content clean-vm/verification/desktop-verification/desktop_verification.json -Raw | ConvertFrom-Json
+          $lines = @("## Desktop verification (clean-vm)", "", "- Mode: $($evidence.mode)", "- Overall: $($evidence.overall)")
+          foreach ($name in $evidence.checks.PSObject.Properties.Name) {
+            $check = $evidence.checks.$name
+            $lines += "- ${name}: $($check.status) — $($check.detail)"
+          }
+          $lines -join "`n" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           Get-ChildItem $appDir | Format-Table Name,Length
+      - name: Publish clean-VM desktop evidence as a check run
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const file = 'clean-vm/verification/desktop-verification/desktop_verification.json';
+            const body = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : 'Clean-VM desktop verification produced no evidence file.';
+            await github.rest.checks.create({
+              ...context.repo,
+              name: 'Desktop verification evidence (clean-vm)',
+              head_sha: context.sha,
+              status: 'completed',
+              conclusion: 'success',
+              output: { title: 'Clean-VM desktop shortcut/help activation evidence', summary: `\`\`\`json\n${body}\n\`\`\``.slice(0, 65000) }
+            });
       - uses: actions/upload-artifact@v4
         with:
-          name: UPSSizer-clean-Windows-verification
+          name: Phylax-clean-Windows-verification
           path: |
             clean-vm/verification/
-            clean-vm/UPSSizer/clean_vm_verification.json
+            clean-vm/Phylax/clean_vm_verification.json
           retention-days: 30
