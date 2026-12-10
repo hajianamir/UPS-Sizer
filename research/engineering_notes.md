@@ -148,9 +148,61 @@ PyInstaller cannot cross-compile Windows binaries from Linux. The GitHub Actions
 
 The headless runner cannot reliably activate a `.lnk` through interactive ShellExecute. Shortcut verification therefore validates the serialized target, working directory, icon, and arguments, then launches that exact target to confirm normal startup. Native GUI readiness is verified separately with `--gui-launch-test`.
 
-## 11. Verification status
+## 11. Generator, charger, and solar screening modules
 
-Latest local Linux verification (branch `arena/bea8d9c8-ups-sizer`, 2026-12-10):
+The navigation shell adds three screening modules beside the accepted UPS engine. The UPS engine, formulas, catalogs, GUI, help, and outputs are frozen: `tests/test_ups_frozen.py` pins the UPS files byte-identical to the accepted state and replays the golden acceptance scenario (3-phase 400 V, 200 kVA, 1 h autonomy, EnerSys DataSafe 12HX400, transformer-based, 18-pulse → 38s × 12p, 63.08 min runtime, 1 × 200 kVA frame screen).
+
+### 11.1 Diesel generator (`core/generator/`)
+
+Screening chain: running kVA → diversity → plus largest-motor starting kVA → future margin (usual band 10–20%) → altitude/temperature derating → next standard frame rating.
+
+```text
+S_start = multiple × √3 × V × FLC / 1000        (default multiple 6× FLC)
+altitude factor = 1 − 3.5%/1000 ft × altitude    (screening default; verify with manufacturer)
+temperature factor = 1 − 2%/°C above 40 °C       (screening default; verify with manufacturer)
+dip% = 100 × S_start / (S_start + S_rated / X"d) (X"d default 0.15 pu screening value)
+```
+
+Application classes encode NEC 700 (10 s transfer, 15% dip screen), NEC 701 (60 s, 20%), NEC 702 (design transfer, 20%), and ISO 8528 PRP/COP labels. Running load below 30% of the selected set raises the wet-stacking/under-loading warning. Fuel figures are generic specific-consumption/thermal-efficiency estimates (diesel/dual-fuel L, natural gas m³, LPG L), never manufacturer fuel curves: tank sizing, runtime claims, and emissions need manufacturer data. Transient recovery, step-load acceptance, governor/AVR stability, harmonics, altitude/temperature/humidity behavior, and NFPA 110 installation/testing requirements are not proven by this screen.
+
+### 11.2 DC battery charger (`core/charger_dc/`)
+
+IEEE 946 / IEEE 485 charger-current equation with NEMA standard-current snap-up:
+
+```text
+I_charger = (K × C / H) + Lc        K = 1.1 lead-acid; Li-ion 1.05 / Ni-Cd 1.2 screening assumptions
+P_ac = Vdc × I_selected / η          η typically 0.85–0.90
+```
+
+Standard ratings 1/3/6/12/15/20/25/35/50/75/100/150/200 A, then 100 A steps. The actual recharge time `K×C/(I_selected − Lc)` is checked against the required recharge input and the optional downtime window; a window violation blocks report export. Three-phase AC input is preferred (lower ripple, smaller filtering); single-phase is allowed with an explicit note. Battery chemistry/Ah selection reuses the UPS battery catalog, but the Ah field remains editable and is what the engine sizes from. Charge profile (float/equalize/temperature compensation), current limits, protection, and battery-manufacturer approval are not established here.
+
+### 11.3 Off-grid solar PV (`core/solar/`)
+
+Design-month energy-balance screen with an itemized loss budget:
+
+```text
+PV_Wp    = E_daily / (PSH_design × η_system)      η_system = soiling × mismatch × wiring × controller × battery round-trip
+N_panels = ceil(PV_Wp / panel_Wp)
+C_Ah     = E_daily × autonomy / (V_sys × DOD × η_inv × η_wire)
+```
+
+Daily energy comes from a Wh/day entry or a load schedule. The design month defaults to the worst PSH month; choosing another month records the shortfall risk. Panel/inverter/battery catalogs are generic screening templates and city PSH rows are illustrative values — the real datasheets and site solar data (PVGIS, NASA POWER, measurements) are mandatory before design. String configuration, MPPT voltage windows, protection, mounting/wind structure, shading, soiling, degradation, and dispatch strategy are not designed here.
+
+### 11.4 Shell, workspace, and reports
+
+`gui/shell.py` embeds the frozen `MainWindow` as the UPS page and adds the three module pages behind a four-item navigation tree with per-module state retention, a shared light/dark theme setting, and a first-run platform welcome. `core/workspace.py` stores all four validated input sets in one deterministic `.powersizer` JSON document. Each module exports a PDF (summary, block diagram, calculations, BOM, warnings, inputs) and an Excel workbook; per-module validation gates block export on unresolved violations (dip limit, downtime window, energy balance, inverter rating). Block diagrams are conceptual screening drawings rendered with bundled DejaVu fonts so report images carry text on any host.
+
+## 12. Verification status
+
+Latest local Linux verification (branch `arena/1c02b80e-ups-sizer`, 2026-12-10):
+
+- **265 tests passed** (202 accepted UPS tests plus 63 generator/charger/solar/report/workspace/shell/frozen-regression tests);
+- new calculation-module coverage **91.36%**, above the 90% gate; UPS files byte-identical and golden scenario A green;
+- source smoke test **PASS** across all four modules (generator 500 kVA, charger 50 A, solar 6 panels, `.powersizer` round-trip of all four sections);
+- module diagram PNGs verified with bundled-font text rendering; UPS smoke artifacts unchanged;
+- Windows packaging/CI verification: see the Confirmation Manifest extension section.
+
+Previous local Linux verification (branch `arena/bea8d9c8-ups-sizer`, 2026-12-10):
 
 - **202 tests passed**, covering requirements-led UPS selection, startup/inrush conversion and evidence checks, battery high-rate/energy/voltage screens, CHM help sources and GUI workflows;
 - **94.01% calculation-module coverage**, above the 90% gate;

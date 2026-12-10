@@ -14,10 +14,14 @@ from PySide6.QtCore import QSettings, Qt
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QDialog
 
-from .gui.main_window import APP_VERSION, MainWindow, WelcomeDialog
+from .gui.main_window import APP_VERSION, MainWindow
+from .gui.shell import MODULES as MODULE_ORDER, PlatformWelcomeDialog, ShellWindow
 from .core.project import load_project, save_project
+from .core.workspace import load_workspace, save_workspace
+from .diagrams.block_diagram import diagram_to_png
 from .diagrams.sld import svg_to_png
 from .report.pdf_builder import build_bom_csv, build_excel_report, build_pdf_report
+from .report.module_reports import build_module_excel, build_module_pdf
 
 
 def _package_version(name: str) -> str:
@@ -67,6 +71,7 @@ def run_smoke_test(output_dir: Path) -> int:
     reloaded = load_project(project_path)
     if reloaded["inputs"].model_dump(mode="json") != window.results["inputs"]:
         raise RuntimeError("Project round-trip mismatch")
+    module_results = _run_module_smoke_tests(output_dir)
     artifacts = {path.name: path.stat().st_size for path in output_dir.iterdir() if path.is_file()}
     if any(size <= 0 for size in artifacts.values()):
         raise RuntimeError("One or more smoke artifacts are empty")
@@ -89,6 +94,7 @@ def run_smoke_test(output_dir: Path) -> int:
             "max_c_rate_per_string_h1": window.results["inrush"]["max_c_rate_per_string_h1"],
             "governing_transient_source": window.results["ups_selection"]["demand"]["governing_transient_source"],
         },
+        "modules": module_results,
         "help_chm_present": (Path(__file__).parent / "help" / "UPS_Sizer_Help.chm").is_file(),
         "runtime_minutes": window.results["runtime"]["minutes_by_load_percent"],
         "artifacts": artifacts,
@@ -98,18 +104,74 @@ def run_smoke_test(output_dir: Path) -> int:
     return 0
 
 
+def _run_module_smoke_tests(output_dir: Path) -> dict:
+    """Drive the generator/charger/solar pages and the workspace round-trip."""
+    shell = ShellWindow()
+    generator = shell.pages["generator"]
+    generator.fields["load_mode"].setCurrentIndex(generator.fields["load_mode"].findData("kw"))
+    generator.fields["load_value"].setValue(120)
+    generator.fields["motor_mode"].setCurrentIndex(generator.fields["motor_mode"].findData("flc"))
+    generator.fields["motor_flc_a"].setValue(60)
+    generator.calculate()
+    if generator.results is None or generator.results["selected_rating_kva"] != 500:
+        raise RuntimeError("Generator smoke calculation failed: " + generator.output.toPlainText())
+    charger = shell.pages["charger"]
+    charger.fields["load_current_a"].setValue(10)
+    charger.fields["battery_ah"].setValue(200)
+    charger.fields["recharge_hours"].setValue(8)
+    charger.calculate()
+    if charger.results is None or charger.results["selected_current_a"] != 50.0:
+        raise RuntimeError("Charger smoke calculation failed: " + charger.output.toPlainText())
+    solar = shell.pages["solar"]
+    solar.fields["panel_model"].setCurrentIndex(solar.fields["panel_model"].findData("Mono 400W template"))
+    for index in range(12):
+        solar.fields[f"psh_{index}"].setValue(4.5)
+    solar.calculate()
+    if solar.results is None or solar.results["panel_count"] != 6:
+        raise RuntimeError("Solar smoke calculation failed: " + solar.output.toPlainText())
+    modules: dict[str, dict] = {}
+    for key in ("generator", "charger", "solar"):
+        page = shell.pages[key]
+        diagram_png = diagram_to_png(page.diagram_svg, output_dir / f"{key}_diagram.png")
+        build_module_pdf(output_dir / f"{key}_report.pdf", key,
+                         page.results["inputs"]["project_name"], page.results,
+                         diagram_png_path=diagram_png)
+        build_module_excel(output_dir / f"{key}_report.xlsx", key,
+                           page.results["inputs"]["project_name"], page.results)
+    workspace_path = output_dir / "smoke.powersizer"
+    sections = shell._collect_sections()
+    save_workspace(workspace_path, ups=sections["ups"], generator=sections["generator"],
+                   charger=sections["charger"], solar=sections["solar"], metadata={"smoke_test": True})
+    reloaded = load_workspace(workspace_path)
+    for key, model in sections.items():
+        expected = model.model_dump(mode="json") if hasattr(model, "model_dump") else model
+        if reloaded["modules"][key].model_dump(mode="json") != expected:
+            raise RuntimeError(f"Workspace round-trip mismatch for {key}")
+    selections = {
+        "generator_kva": generator.results["selected_rating_kva"],
+        "charger_a": charger.results["selected_current_a"],
+        "solar_panels": solar.results["panel_count"],
+    }
+    shell.load_workspace_file(workspace_path)
+    modules = dict(selections, workspace_modules=sorted(reloaded["modules"].keys()))
+    shell.close()
+    return modules
+
+
 def run_gui_launch_test(output_path: Path) -> int:
     """Create and show the real workspace using the native Qt platform plugin."""
     output_path.parent.mkdir(parents=True, exist_ok=True)
     app = QApplication.instance() or QApplication([sys.argv[0]])
     app.setApplicationName("UPS Sizer")
     app.setOrganizationName("UPS Sizer")
-    window = MainWindow()
+    window = ShellWindow()
     window.show()
     app.processEvents()
     result = {
         "status": "PASS" if window.isVisible() else "FAIL",
         "main_window_created": True,
+        "modules": [key for key, _, _ in MODULE_ORDER],
+        "ups_embedded": window.pages["ups"] is window.ups_window,
         "visible": window.isVisible(),
         "window_title": window.windowTitle(),
         "platform_name": app.platformName(),
@@ -154,10 +216,10 @@ def main() -> int:
     app.setWindowIcon(QIcon(str(Path(__file__).parent / "gui" / "resources" / "app.ico")))
     settings = QSettings("UPS Sizer", "UPS Sizer")
     if not settings.value("welcome_ok", False):
-        welcome = WelcomeDialog()
+        welcome = PlatformWelcomeDialog()
         if welcome.exec() == QDialog.Accepted:
             settings.setValue("welcome_ok", not welcome.show_again.isChecked())
-    window = MainWindow()
+    window = ShellWindow()
     window.show()
     return app.exec()
 

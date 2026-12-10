@@ -1,0 +1,9 @@
+{
+  "description": "Generic off-grid inverter screening templates. These are NOT manufacturer datasheets. Verify continuous/surge ratings, DC input window, and efficiency against the real datasheet before procurement.",
+  "inverters": [
+    {"brand": "Screening template", "model": "Off-grid 3 kVA template", "continuous_kva": 3.0, "surge_kva": 6.0, "surge_seconds": 5, "dc_input_v": 48, "efficiency": 0.93, "output_phases": 1, "output_voltage_v": 230},
+    {"brand": "Screening template", "model": "Off-grid 5 kVA template", "continuous_kva": 5.0, "surge_kva": 10.0, "surge_seconds": 5, "dc_input_v": 48, "efficiency": 0.94, "output_phases": 1, "output_voltage_v": 230},
+    {"brand": "Screening template", "model": "Off-grid 8 kVA template", "continuous_kva": 8.0, "surge_kva": 16.0, "surge_seconds": 5, "dc_input_v": 48, "efficiency": 0.94, "output_phases": 1, "output_voltage_v": 230},
+    {"brand": "Screening template", "model": "Off-grid 10 kVA template", "continuous_kva": 10.0, "surge_kva": 20.0, "surge_seconds": 5, "dc_input_v": 48, "efficiency": 0.95, "output_phases": 3, "output_voltage_v": 400}
+  ]
+}

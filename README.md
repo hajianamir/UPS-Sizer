@@ -2,8 +2,11 @@
 
 **Preliminary engineering screen — not for installation, procurement, protection settings, or certification.**
 
-UPS Sizer is a local PySide6 desktop application for exploring UPS/battery configurations, documenting assumptions, and exporting reviewable calculations. It integrates:
+UPS Sizer is a local PySide6 desktop application for exploring UPS/battery configurations, documenting assumptions, and exporting reviewable calculations. A left-navigation shell hosts four screening modules — **UPS Sizing** (the accepted engine, embedded unchanged), **Diesel Generator**, **Battery Charger DC**, and **Solar PV Off-Grid** — with per-module PDF/Excel reports and one app-level `.powersizer` workspace file. It integrates:
 
+- diesel generator screening from running load, largest-motor starting kVA, ISO 8528 / NEC application classes, altitude/temperature derating, fuel estimates, and a starting-voltage-dip screen;
+- DC battery charger screening with the IEEE 946 `I = K·C/H + Lc` equation, NEMA standard-current snap, and AC input power/current checks;
+- off-grid solar screening with design-month peak sun hours, an itemized loss budget, array/battery/inverter sizing, and a daily energy balance;
 - requirements-led UPS frame/module sizing from protected load, autonomy, growth, redundancy and duty;
 - evidence-backed UPS product ranking with exact manufacturer operating and overload points;
 - concise quick help and a formula-based engineering reference packaged as Microsoft CHM;
@@ -73,6 +76,8 @@ Use the GUI catalog controls to filter models and import a user JSON catalog. Cu
 
 UPS products are intentionally not bundled. Use **UPS products → Import UPS product JSON** to load source-identified manufacturer records. The required schema and evidence rules are documented in [docs/ups-product-catalog.md](docs/ups-product-catalog.md). The application never interpolates efficiency/THDi or assumes overload capability; exact published points are required.
 
+`ups_sizer/catalogs/screening/` holds the generator, PV panel/inverter/battery, and irradiation screening catalogs. They are **clearly labeled generic templates and illustrative values, not manufacturer datasheets or site measurements**. Every selection must be verified against the real datasheet and site solar data before procurement. The DC charger module reuses the UPS battery catalog above for chemistry/Ah selection.
+
 ## Engineering help (CHM)
 
 The **Engineering help** button opens the packaged Microsoft Compiled HTML Help file, `ups_sizer/help/UPS_Sizer_Help.chm`, on Windows. Source HTML remains available as a fallback on other platforms. Start with **Quick help** for the workflow, governing-result guide, input checklist and formula card. Detailed UPS and battery topics explain each parameter's physical meaning, sizing effect, formulas, evidence requirements and standards limitations, including startup/inrush calculations and their limits.
@@ -89,9 +94,11 @@ The dedicated `Build CHM engineering help` GitHub Actions workflow compiles and 
 
 - PDF includes inputs, requirements-based UPS selection, per-event transient/inrush results, battery results, warnings, auditable equations, the SLD, and available curves.
 - Excel provides structured inputs, calculations, UPS selection/candidates, UPS transient duty, inrush/startup battery checks, and catalog context.
+- Each new module exports its own PDF (summary, block diagram, calculations, BOM, warnings, inputs) and Excel workbook (Summary, Inputs, Calculations, BOM, Warnings, plus a Monthly irradiation sheet for solar). Exports are blocked until the module calculation passes its validation gate.
 - BOM CSV is a screening list, not a purchasing specification.
-- SLD output is conceptual only. Static/maintenance bypass, DC protection, conductor sizing, grounding, ratings, and selectivity require engineering design.
+- SLD/block-diagram output is conceptual only. Static/maintenance bypass, DC protection, conductor sizing, grounding, ratings, and selectivity require engineering design.
 - `.upsproj` files store validated inputs, selected models, custom models, results, diagram, and metadata as deterministic JSON.
+- `.powersizer` workspace files store the validated inputs of all four modules (plus UPS custom-battery models) as deterministic JSON; use the shell toolbar to save/load them.
 
 ## Tests
 
@@ -100,7 +107,7 @@ python -m pip install -e ".[dev]"
 QT_QPA_PLATFORM=offscreen python -m pytest
 ```
 
-The test suite covers requirements-led UPS selection, startup/inrush conversion and evidence checks, battery high-rate/energy/voltage screens, battery engineering, power/redundancy, catalog validation, charts, SLD rendering, exports/projects, CHM quick help and reference sources, packaging configuration, and GUI workflows. Core coverage is configured with a 90% gate. A nonfatal Matplotlib figure-retention warning can appear in GUI tests; close figures after use to avoid unnecessary memory growth. A NumPy ABI warning can appear if a plotting/binary dependency was built against NumPy 1.x; treat that as a dependency compatibility issue and pin a supported NumPy 1.x line or rebuild the affected dependency against NumPy 2 before release.
+The test suite covers requirements-led UPS selection, startup/inrush conversion and evidence checks, battery high-rate/energy/voltage screens, battery engineering, power/redundancy, catalog validation, charts, SLD rendering, exports/projects, CHM quick help and reference sources, packaging configuration, and GUI workflows. It also pins the accepted UPS module byte-identical plus a golden acceptance scenario, and covers the generator/charger/solar engines, module reports, workspace round-trip, and shell navigation. Core coverage is configured with a 90% gate. A nonfatal Matplotlib figure-retention warning can appear in GUI tests; close figures after use to avoid unnecessary memory growth. A NumPy ABI warning can appear if a plotting/binary dependency was built against NumPy 1.x; treat that as a dependency compatibility issue and pin a supported NumPy 1.x line or rebuild the affected dependency against NumPy 2 before release.
 
 ## Windows package
 

@@ -1,0 +1,9 @@
+{
+  "description": "Generic solar battery screening templates. These are NOT manufacturer datasheets. Verify capacity, voltage, cycle life, DOD limits, and charge requirements against the real datasheet before procurement.",
+  "batteries": [
+    {"brand": "Screening template", "model": "GEL 12V 200Ah template", "chemistry": "GEL", "voltage_v": 12, "capacity_ah": 200, "max_dod": 0.5},
+    {"brand": "Screening template", "model": "AGM 12V 150Ah template", "chemistry": "VRLA/AGM", "voltage_v": 12, "capacity_ah": 150, "max_dod": 0.5},
+    {"brand": "Screening template", "model": "LiFePO4 48V 100Ah template", "chemistry": "Li-ion (LiFePO4)", "voltage_v": 48, "capacity_ah": 100, "max_dod": 0.8},
+    {"brand": "Screening template", "model": "LiFePO4 12V 280Ah template", "chemistry": "Li-ion (LiFePO4)", "voltage_v": 12, "capacity_ah": 280, "max_dod": 0.8}
+  ]
+}
