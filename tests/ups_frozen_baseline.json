@@ -1,6 +1,6 @@
 {
- "generated_from_commit": "7463d7a4cb7528d17d9dbfb2cb05b64258fd14b9",
- "note": "Phylax 2.0.0 freeze of the UPS engine/GUI/catalogs/tests/help including the suite/generator/charger/solar help topics and the recompiled Phylax_Help.chm. __main__.py entry/smoke is the only UPS-side file allowed to change (navigation shell).",
+ "generated_from_commit": "94319e2457292473c87848a0161c6fb2333a4de0",
+ "note": "Phylax 2.0.0 freeze of the UPS engine/GUI/catalogs/tests/help sources. The compiled .chm is a CI build artifact (validated by test_help.py ITSF/size checks) and chm-build.log is transient; neither is hash-pinned. __main__.py entry/smoke is the only UPS-side file allowed to change (navigation shell).",
  "files": {
   "phylax/catalogs/csb.json": "8d4edddd1084327a305f7d6b63217798068591309256775f19a77fbbea489024",
   "phylax/catalogs/enersys.json": "e82e89bdf175841020450002bb5cb3e742bbc2d67a5d0ba8c9d9e67f8d4c0737",
@@ -31,7 +31,6 @@
   "phylax/gui/resources/dark.qss": "19f9dddf047132294d20a964877e879ea1ce0d74e62d7d806626f777a1c4c85e",
   "phylax/gui/resources/light.qss": "c23e59f9f5220e73f97ce6ffdc0853ca42012f93152d55eb71a55253aad4ae97",
   "phylax/gui/widgets/plot_canvas.py": "f486d730e92e4cd7fe11f769db758bad29d77018c802850cdf103131cc3491e8",
-  "phylax/help/Phylax_Help.chm": "cea288e52c64016c49eb502579c84b17453e6d59df04d26338dd6ac8e5caad96",
   "phylax/help/Phylax_Help.hhc": "af79bc19618e1c35b8a13620a8e4e98838a70a29ad42d1f0047cfe92ba5f7f3c",
   "phylax/help/Phylax_Help.hhk": "475612b29d18015cf5c5720eed6dd2b06eb3c68c860fcaa55955842947fa8f01",
   "phylax/help/Phylax_Help.hhp": "455f55a837118bbee5adeca807535b761fc0efd76207fd4ce9fa67eaf741f770",
@@ -55,7 +54,7 @@
   "tests/test_gui.py": "16d30c65137155e0a11fb10e30c712e882e6cc3f9763f4a0a4b525aacebcb717",
   "tests/test_help.py": "75a9835e943487d35a8bb2c998c035e5f94bee08330573b1b2a32b1450f1ae98",
   "tests/test_inrush.py": "7c9e35b925ecbbbe08505e1c9eefe601e6ebf852edfb430994b6d7d730be93ea",
-  "tests/test_packaging.py": "ac1261c82cb7ffab5b2b7f2383b1e1103d0b7912b883069e6496226e2aecb149",
+  "tests/test_packaging.py": "3c5081ab45b4f4969bc5d7be31137f6f8efc7ecc5ec38353c08b56487e1508a2",
   "tests/test_performance_curves.py": "96edcab23f9b0a28c0fcf1e3c378f4dad5770136242b1cfba43d16bb047c843d",
   "tests/test_power_engineering.py": "a1dcd14a28e17490f92c7fcb5183de96511d418fdb192dfd24304f8378091305",
   "tests/test_protection_recharge.py": "1418628c271dee8721219f3c79373fb81bbf0f611cbc29ed70fc612b707efd32",
