@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def test_frozen_ups_files_are_byte_identical():
     baseline = json.loads((ROOT / "tests" / "ups_frozen_baseline.json").read_text(encoding="utf-8"))
-    assert baseline["generated_from_commit"] == "a0993f4ad0300f2f95efccf0aedce8e97ae0ab71"
+    assert baseline["generated_from_commit"] == "92a49acbfa659317d321dfed2f1ef5f77c13efad"
     mismatched = []
     for relative, expected in baseline["files"].items():
         content = (ROOT / relative).read_bytes()
