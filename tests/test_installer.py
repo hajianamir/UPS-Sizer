@@ -39,6 +39,9 @@ def test_installer_files_exist():
 def test_app_id_is_stable_and_versions_agree():
     iss = ISS.read_text(encoding="utf-8")
     assert f"AppId={{{APP_ID}}}" in iss  # Inno doubles literal braces
+    # /D overrides are processed before the script: defaults must be guarded.
+    assert "#ifndef AppVersion" in iss
+    assert "#ifndef SourceDir" in iss
     app_version = _app_version()
     with (ROOT / "pyproject.toml").open("rb") as handle:
         assert tomllib.load(handle)["project"]["version"] == app_version

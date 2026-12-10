@@ -10,8 +10,15 @@
 ; Compile from the repository root with installer/build.ps1, or directly:
 ;   iscc /DAppVersion=2.0.0 /DSourceDir=packaging-output\Phylax /Oinstaller-output installer\phylax.iss
 
+; Defaults when iscc runs without /D overrides. Command-line /D defines are
+; processed BEFORE the script, so these must be #ifndef-guarded — a plain
+; #define would silently overwrite the /D value passed by build.ps1.
+#ifndef AppVersion
 #define AppVersion "2.0.0"
+#endif
+#ifndef SourceDir
 #define SourceDir "packaging-output\Phylax"
+#endif
 
 [Setup]
 AppId={{1A51358F-EC57-4648-A4CF-6146D7DB1F59}}
