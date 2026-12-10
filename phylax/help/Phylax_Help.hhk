@@ -29,6 +29,14 @@
 	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="temperature"><PARAM NAME="Local" VALUE="battery-parameters.html#temperature"></OBJECT>
 	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="THDi"><PARAM NAME="Local" VALUE="ups-parameters.html#thdi"></OBJECT>
 	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="topology"><PARAM NAME="Local" VALUE="ups-parameters.html#topology"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="generator starting kVA"><PARAM NAME="Local" VALUE="generator-parameters.html#motor"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="voltage dip"><PARAM NAME="Local" VALUE="generator-parameters.html#dip"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="derating"><PARAM NAME="Local" VALUE="generator-parameters.html#derating"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="NEMA charger current"><PARAM NAME="Local" VALUE="charger-parameters.html#nema"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="recharge window"><PARAM NAME="Local" VALUE="charger-parameters.html#window"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="peak sun hours"><PARAM NAME="Local" VALUE="solar-parameters.html#psh"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="energy balance"><PARAM NAME="Local" VALUE="solar-parameters.html#balance"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="phylax workspace"><PARAM NAME="Local" VALUE="suite-overview.html#workspace"></OBJECT>
 </UL>
 </BODY>
 </HTML>

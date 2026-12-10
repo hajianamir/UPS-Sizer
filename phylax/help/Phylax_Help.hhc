@@ -36,6 +36,38 @@
 		</UL>
 		<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Standards and limitations"><PARAM NAME="Local" VALUE="standards.html"></OBJECT>
 		<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="UPS product evidence"><PARAM NAME="Local" VALUE="product-evidence.html"></OBJECT>
+		<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Suite overview"><PARAM NAME="Local" VALUE="suite-overview.html"></OBJECT>
+		<UL>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="The four modules"><PARAM NAME="Local" VALUE="suite-overview.html#modules"></OBJECT>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Module workflow"><PARAM NAME="Local" VALUE="suite-overview.html#workflow"></OBJECT>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="The .phylax workspace"><PARAM NAME="Local" VALUE="suite-overview.html#workspace"></OBJECT>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Reports and diagrams"><PARAM NAME="Local" VALUE="suite-overview.html#reports"></OBJECT>
+		</UL>
+		<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Generator parameters"><PARAM NAME="Local" VALUE="generator-parameters.html"></OBJECT>
+		<UL>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Running load and power factor"><PARAM NAME="Local" VALUE="generator-parameters.html#load"></OBJECT>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Largest-motor starting"><PARAM NAME="Local" VALUE="generator-parameters.html#motor"></OBJECT>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Application class"><PARAM NAME="Local" VALUE="generator-parameters.html#application"></OBJECT>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Derating and frame selection"><PARAM NAME="Local" VALUE="generator-parameters.html#derating"></OBJECT>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Starting voltage dip"><PARAM NAME="Local" VALUE="generator-parameters.html#dip"></OBJECT>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Fuel estimates"><PARAM NAME="Local" VALUE="generator-parameters.html#fuel"></OBJECT>
+		</UL>
+		<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Charger parameters"><PARAM NAME="Local" VALUE="charger-parameters.html"></OBJECT>
+		<UL>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="The charger current equation"><PARAM NAME="Local" VALUE="charger-parameters.html#equation"></OBJECT>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="NEMA standard snap"><PARAM NAME="Local" VALUE="charger-parameters.html#nema"></OBJECT>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Actual recharge and the downtime window"><PARAM NAME="Local" VALUE="charger-parameters.html#window"></OBJECT>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="AC input power"><PARAM NAME="Local" VALUE="charger-parameters.html#ac-input"></OBJECT>
+		</UL>
+		<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Solar parameters"><PARAM NAME="Local" VALUE="solar-parameters.html"></OBJECT>
+		<UL>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Daily energy and autonomy"><PARAM NAME="Local" VALUE="solar-parameters.html#energy"></OBJECT>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Design-month peak sun hours"><PARAM NAME="Local" VALUE="solar-parameters.html#psh"></OBJECT>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Itemized loss budget"><PARAM NAME="Local" VALUE="solar-parameters.html#losses"></OBJECT>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Array sizing"><PARAM NAME="Local" VALUE="solar-parameters.html#array"></OBJECT>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Battery bank sizing"><PARAM NAME="Local" VALUE="solar-parameters.html#battery"></OBJECT>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Inverter check and energy balance"><PARAM NAME="Local" VALUE="solar-parameters.html#balance"></OBJECT>
+		</UL>
 	</UL>
 </UL>
 </BODY>

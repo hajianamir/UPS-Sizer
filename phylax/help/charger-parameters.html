@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Charger Parameters — Phylax Engineering Help</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header><p class="eyebrow">Battery Charger DC</p><h1>DC charger screening parameters</h1><p class="lead">Charger current equation, NEMA standard snap, recharge window and AC input power.</p></header>
+<nav><a href="index.html">Start</a><a href="suite-overview.html">Suite overview</a><a href="quick-help.html">Quick help</a><a href="generator-parameters.html">Generator parameters</a><a href="solar-parameters.html">Solar parameters</a></nav>
+<main>
+<section>
+<div class="callout warning"><strong>Screening, not a charger specification.</strong> Charge profile, temperature compensation, current limits, protection and battery-manufacturer approval are not established here.</div>
+<h2 id="equation">The charger current equation</h2>
+<p>Following the IEEE 946 / IEEE 485 method, the charger must simultaneously carry the continuous DC load and restore the battery within the required recharge time:</p>
+<div class="formula">I<sub>charger</sub> = (K × C / H) + L<sub>c</sub></div>
+<p>K = 1.1 for lead-acid (VRLA/AGM, GEL). The Li-ion (1.05) and Ni-Cd (1.2) factors are documented screening assumptions: verify recharge efficiency with the battery manufacturer. Battery chemistry and capacity selection reuses the UPS battery catalog, but the Ah field stays editable and is what the engine sizes from.</p>
+<h2 id="nema">NEMA standard snap</h2>
+<p>The calculated current is snapped <b>up</b> to the nearest NEMA standard rating: 1/3/6/12/15/20/25/35/50/75/100/150/200 A, then 100 A steps. Snap-up guarantees the selected charger always has recharge headroom above the continuous load.</p>
+<h2 id="window">Actual recharge and the downtime window</h2>
+<p>The actual recharge time at the selected rating is checked against the required recharge input and the optional downtime window:</p>
+<div class="formula">H<sub>actual</sub> = K × C / (I<sub>selected</sub> − L<sub>c</sub>)</div>
+<p>A downtime-window violation blocks report export: the battery cannot be restored within the available outage. The result is a current-based screen, not a verified charge profile with taper, equalize stages or temperature effects.</p>
+<h2 id="ac-input">AC input power</h2>
+<p>AC input power and current follow from the DC output and charger efficiency (typically 0.85–0.90):</p>
+<div class="formula">P<sub>ac</sub> = V<sub>dc</sub> × I<sub>selected</sub> / η</div>
+<p>Three-phase input is preferred: lower ripple, smaller filtering and less distortion than single-phase. Single-phase input is allowed with an explicit report note.</p>
+</section>
+</main>
+</body>
+</html>

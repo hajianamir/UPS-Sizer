@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solar Parameters — Phylax Engineering Help</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header><p class="eyebrow">Solar PV Off-Grid</p><h1>Off-grid solar screening parameters</h1><p class="lead">Energy demand, design-month irradiation, loss budget, array, battery bank, inverter and energy balance.</p></header>
+<nav><a href="index.html">Start</a><a href="suite-overview.html">Suite overview</a><a href="quick-help.html">Quick help</a><a href="generator-parameters.html">Generator parameters</a><a href="charger-parameters.html">Charger parameters</a></nav>
+<main>
+<section>
+<div class="callout warning"><strong>Screening, not a system design.</strong> String configuration, MPPT voltage windows, protection, structures, shading, soiling, degradation and dispatch strategy are not designed here. Verify equipment datasheets and site solar data before any commitment.</div>
+<h2 id="energy">Daily energy and autonomy</h2>
+<p>Enter daily demand directly in Wh/day or build a load schedule of power × hours rows. Autonomy days set the cloudy-day reserve carried by the battery bank; less than one day leaves no full-day reserve and is flagged.</p>
+<h2 id="psh">Design-month peak sun hours</h2>
+<p>Peak sun hours (kWh/m²/day) size the array for the weakest month so the energy balance holds when the sun is lowest. The design month defaults to the worst PSH month; choosing another month records the shortfall risk in the report. Catalog city rows are illustrative screening values: verify with site measurements, PVGIS or NASA POWER.</p>
+<h2 id="losses">Itemized loss budget</h2>
+<p>Every efficiency factor is shown separately so the system efficiency is auditable:</p>
+<div class="formula">η<sub>system</sub> = soiling × mismatch × wiring × controller × battery round-trip</div>
+<h2 id="array">Array sizing</h2>
+<div class="formula">PV<sub>Wp</sub> = E<sub>daily</sub> / (PSH<sub>design</sub> × η<sub>system</sub>) &nbsp;&nbsp; | &nbsp;&nbsp; N<sub>panels</sub> = ceil(PV<sub>Wp</sub> / panel<sub>Wp</sub>)</div>
+<h2 id="battery">Battery bank sizing</h2>
+<div class="formula">C<sub>Ah</sub> = E<sub>daily</sub> × autonomy / (V<sub>sys</sub> × DOD × η<sub>inv</sub> × η<sub>wire</sub>)</div>
+<p>Series count follows from system voltage over unit voltage; parallel strings round up to cover the required amp-hours. Depth of discharge above the battery screening limit is flagged for cycle-life review. Panel, inverter and battery catalogs are generic screening templates, not manufacturer datasheets.</p>
+<h2 id="balance">Inverter check and energy balance</h2>
+<p>Peak AC load is checked against the inverter continuous rating; an overload blocks report export. The design-month balance (produced versus demanded Wh/day, including the monthly production table) must clear before export.</p>
+</section>
+</main>
+</body>
+</html>
