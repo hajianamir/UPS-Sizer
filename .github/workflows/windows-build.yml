@@ -347,11 +347,45 @@ jobs:
           $lines -join "`n" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           Get-ChildItem $appDir | Format-Table Name,Length
       - name: Verify installer on the clean VM (silent install, smoke, uninstall)
+        id: cleanvminstallerverify
         shell: pwsh
         run: |
           $appDir = (Resolve-Path clean-vm/Phylax).Path
-          & (Join-Path $appDir "verify_installer.ps1") -SetupExe (Resolve-Path clean-vm-installer/Phylax-Setup.exe).Path -WorkDir clean-vm/install-verify
+          $transcript = Join-Path (Resolve-Path clean-vm).Path "install-verify-transcript.log"
+          try {
+            Start-Transcript -Path $transcript | Out-Null
+            & (Join-Path $appDir "verify_installer.ps1") -SetupExe (Resolve-Path clean-vm-installer/Phylax-Setup.exe).Path -WorkDir clean-vm/install-verify
+          }
+          finally {
+            Stop-Transcript | Out-Null
+          }
           "CLEAN-VM INSTALLER VERIFICATION PASSED"
+      - name: Publish clean-VM installer verification diagnostics as a check run
+        if: always() && steps.cleanvminstallerverify.outcome == 'failure'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const files = [
+              'clean-vm/install-verify-transcript.log',
+              'clean-vm/install-verify/install-1.log',
+              'clean-vm/install-verify/install-2-upgrade.log',
+            ];
+            const sections = [];
+            for (const file of files) {
+              if (fs.existsSync(file)) {
+                sections.push(`## ${file}\n\n\`\`\`text\n${fs.readFileSync(file, 'utf8')}\n\`\`\``);
+              }
+            }
+            const summary = sections.join('\n\n').slice(0, 65000) || 'Clean-VM installer verification failed without diagnostic files.';
+            await github.rest.checks.create({
+              ...context.repo,
+              name: 'Clean-VM installer verification diagnostics',
+              head_sha: context.sha,
+              status: 'completed',
+              conclusion: 'failure',
+              output: { title: 'Clean-VM silent installer verification failed', summary }
+            });
       - name: Publish clean-VM desktop evidence as a check run
         if: always()
         uses: actions/github-script@v7
@@ -374,4 +408,6 @@ jobs:
           path: |
             clean-vm/verification/
             clean-vm/Phylax/clean_vm_verification.json
+            clean-vm/install-verify-transcript.log
+            clean-vm/install-verify/
           retention-days: 30

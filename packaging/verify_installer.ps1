@@ -31,8 +31,24 @@ Write-Host "User: $([Security.Principal.WindowsIdentity]::GetCurrent().Name) | E
 function Invoke-Step([string]$File, [string[]]$Arguments, [string]$Label) {
     Write-Host "--- $Label"
     Write-Host "Command: $File $($Arguments -join ' ')"
-    & $File @Arguments
-    if ($LASTEXITCODE -ne 0) { throw "$Label failed with exit code $LASTEXITCODE" }
+    # NOTE: the call operator (&) does NOT wait for GUI-subsystem executables
+    # (Inno Setup and Phylax.exe are both GUI-subsystem) and leaves $LASTEXITCODE
+    # unset, so a naive "& $File" returns instantly with a $null exit code.
+    # Start-Process -Wait is the only correct way to run them synchronously.
+    $proc = Start-Process -FilePath $File -ArgumentList $Arguments -Wait -PassThru -NoNewWindow
+    Write-Host "Exit code: $($proc.ExitCode)"
+    if ($proc.ExitCode -ne 0) { throw "$Label failed with exit code $($proc.ExitCode)" }
+}
+
+function Wait-ForCondition([string]$Label, [scriptblock]$Test, [int]$TimeoutSeconds = 180) {
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    do {
+        $ok = $false
+        try { $ok = & $Test } catch { $ok = $false }
+        if ($ok) { Write-Host "$Label satisfied"; return }
+        Start-Sleep -Seconds 2
+    } while ((Get-Date) -lt $deadline)
+    throw "$Label not satisfied within $TimeoutSeconds seconds"
 }
 
 function Get-PhylaxArpEntries {
@@ -51,21 +67,25 @@ function Get-PhylaxArpEntries {
 }
 
 # 1) Silent install of the exact portable payload.
-Invoke-Step $setup @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=$log1", "/DIR=$installDir") "Silent install"
+Invoke-Step $setup @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=`"$log1`"", "/DIR=`"$installDir`"") "Silent install"
 $installedExe = Join-Path $installDir "Phylax.exe"
+Wait-ForCondition "Installed executable appears" { Test-Path -LiteralPath $installedExe }
 if (-not (Test-Path -LiteralPath $installedExe)) { throw "Installed executable missing: $installedExe" }
 $installed = Get-Item -LiteralPath $installedExe
 Write-Host "Installed: $($installed.FullName) ($($installed.Length) bytes)"
 
 # 2) Installed-app parity: the installed binary passes the packaged smoke test.
 $smokeDir = Join-Path $workPath "installed-smoke"
-Invoke-Step $installedExe @("--smoke-test", "--output-dir", $smokeDir) "Installed-app smoke test"
-$smoke = Get-Content (Join-Path $smokeDir "smoke_result.json") -Raw | ConvertFrom-Json
+Invoke-Step $installedExe @("--smoke-test", "--output-dir", "`"$smokeDir`"") "Installed-app smoke test"
+$smokeJson = Join-Path $smokeDir "smoke_result.json"
+Wait-ForCondition "Installed-app smoke result appears" { Test-Path -LiteralPath $smokeJson }
+$smoke = Get-Content $smokeJson -Raw | ConvertFrom-Json
 if ($smoke.status -ne "PASS") { throw "Installed-app smoke status: $($smoke.status)" }
 Write-Host "Installed-app smoke: PASS (app $($smoke.app_version))"
 
 # 3) Upgrade in place: reinstalling keeps exactly one ARP entry.
-Invoke-Step $setup @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=$log2", "/DIR=$installDir") "Silent upgrade"
+Invoke-Step $setup @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=`"$log2`"", "/DIR=`"$installDir`"") "Silent upgrade"
+Wait-ForCondition "Exactly one Phylax ARP entry" { @(Get-PhylaxArpEntries).Count -eq 1 }
 $entries = @(Get-PhylaxArpEntries)
 Write-Host "ARP entries found: $($entries.Count)"
 foreach ($item in $entries) {
@@ -89,7 +109,9 @@ if ($target -ne $installedExe) { throw "Shortcut target mismatch: $target" }
 # 5) Silent uninstall removes the app but keeps user data by default.
 $uninstaller = Join-Path $installDir "unins000.exe"
 Invoke-Step $uninstaller @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART") "Silent uninstall"
+Wait-ForCondition "Install directory removed" { -not (Test-Path -LiteralPath $installDir) }
 if (Test-Path -LiteralPath $installDir) { throw "Install directory survived uninstall: $installDir" }
+Wait-ForCondition "Phylax ARP entry removed" { @(Get-PhylaxArpEntries).Count -eq 0 }
 $leftovers = @(Get-PhylaxArpEntries)
 if ($leftovers.Count -ne 0) { throw "ARP entry survived uninstall" }
 
