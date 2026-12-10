@@ -12,8 +12,8 @@ import os
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QProcess, QUrl
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import QProcess, Qt, QUrl
+from PySide6.QtGui import QColor, QDesktopServices, QFont, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QMessageBox, QWidget
 
 from ..core.paths import bundled_path
@@ -29,6 +29,29 @@ HELP_TOPICS = {
     "charger": "charger-parameters.html",
     "solar": "solar-parameters.html",
 }
+
+
+def help_badge_icon() -> QIcon:
+    """Paint the teal ``?`` badge used by every help button.
+
+    Painted at runtime (like the shell module dots) so help icons render
+    identically on every platform and style without binary assets.
+    """
+    pixmap = QPixmap(20, 20)
+    pixmap.fill(Qt.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.Antialiasing)
+    painter.setRenderHint(QPainter.TextAntialiasing)
+    painter.setBrush(QColor("#0e7490"))
+    painter.setPen(Qt.NoPen)
+    painter.drawEllipse(0, 0, 20, 20)
+    font = QFont("Segoe UI", 13, QFont.Bold)
+    font.setStyleHint(QFont.SansSerif)
+    painter.setFont(font)
+    painter.setPen(QColor("#ffffff"))
+    painter.drawText(pixmap.rect(), Qt.AlignCenter, "?")
+    painter.end()
+    return QIcon(pixmap)
 
 
 def find_help_file(filename: str = CHM_FILENAME) -> Path:

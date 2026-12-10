@@ -25,6 +25,7 @@ CUSTOM_ENTRY = "Custom (manual Ah entry)"
 class ChargerPage(ModulePage):
     module_key = "charger"
     module_title = "Battery Charger DC"
+    module_subtitle = "DC charger screening: NEMA current snap and AC input."
     report_stem = "Charger_report"
 
     def build_form(self) -> None:

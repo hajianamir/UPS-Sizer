@@ -15,6 +15,7 @@ from .base import ModulePage
 class GeneratorPage(ModulePage):
     module_key = "generator"
     module_title = "Diesel Generator"
+    module_subtitle = "Generator screening: starting kVA, derating, voltage dip and fuel."
     report_stem = "Generator_report"
 
     def build_form(self) -> None:

@@ -80,7 +80,7 @@ UPS products are intentionally not bundled. Use **UPS products → Import UPS pr
 
 ## Engineering help (CHM)
 
-The **Engineering help** button opens the packaged Microsoft Compiled HTML Help file, `phylax/help/Phylax_Help.chm`, on Windows. Source HTML remains available as a fallback on other platforms. Start with **Quick help** for the workflow, governing-result guide, input checklist and formula card. Detailed UPS and battery topics explain each parameter's physical meaning, sizing effect, formulas, evidence requirements and standards limitations, including startup/inrush calculations and their limits.
+The **Help** menu (or `F1`), the **Engineering help** button, and the per-module **Module help** buttons open the packaged Microsoft Compiled HTML Help file, `phylax/help/Phylax_Help.chm`, on Windows — deep-linked to the matching module topic. Opening never fails silently: the app tries the `.chm` association, then `hh.exe` directly, then the HTML sources in the default browser, and reports the outcome instead of swallowing errors. Start with **Quick help** for the workflow, governing-result guide, input checklist and formula card. Detailed UPS and battery topics explain each parameter's physical meaning, sizing effect, formulas, evidence requirements and standards limitations, including startup/inrush calculations and their limits.
 
 To rebuild the CHM on Windows with HTML Help Workshop or Free Pascal:
 

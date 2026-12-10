@@ -21,6 +21,7 @@ VOLTAGE_PRESETS_V = [12, 24, 48, 96, 110, 220]
 class SolarPage(ModulePage):
     module_key = "solar"
     module_title = "Solar PV Off-Grid"
+    module_subtitle = "Off-grid solar screening: array, battery and energy balance."
     report_stem = "Solar_report"
 
     def build_form(self) -> None:

@@ -228,3 +228,9 @@ Not yet performed:
 - interactive CHM display on a physical Windows desktop (CI validates compilation/container integrity; the GUI test validates the native launch path);
 - independent verification of complete manufacturer catalogs;
 - independent engineering/code review.
+
+### 2026-12-10 — Help launch fix, deeper exe verification, GUI modernization
+
+- Help opening was fragile and undiscoverable (one buried button, bare `os.startfile`, silent failures). New `phylax/gui/help_viewer.py` resolves the container across bundle/portable/source locations and falls back through `.chm` association → `hh.exe` (topic deep links) → HTML sources → visible error. The shell gained File/View/Help menus (`F1`, per-module topics, About); module pages gained header Help buttons.
+- Compiled-exe verification now proves the CHM archive entry + `ITSF` signature inside `dist/Phylax.exe`, navigates all four modules in the native GUI launch test, toggles/restores the theme, and resolves the bundled help from inside the packaged app; `verify_windows.ps1` fails the build on any regression.
+- Interface modernized: Fusion style + Segoe UI baseline, rewritten light/dark design systems (menus, toolbar, nav pills, cards, focus states), icon toolbar with help entry, module markers, page headers with primary Calculate, single shell status bar. UPS engine, catalogs, help sources, and all accepted GUI behaviors are byte-identical except the deliberate skin touch (`main_window.py` icons/help delegation + both `.qss` themes); the frozen baseline was regenerated for that deliberate set and every accepted test still passes unchanged.

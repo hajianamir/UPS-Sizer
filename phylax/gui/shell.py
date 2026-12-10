@@ -12,18 +12,18 @@ from pathlib import Path
 from typing import Any
 
 from pydantic import ValidationError
-from PySide6.QtCore import QSettings, Qt
-from PySide6.QtGui import QIcon
+from PySide6.QtCore import QSettings, QSize, Qt
+from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QLabel,
-    QMainWindow, QMessageBox, QSplitter, QStackedWidget, QToolBar, QTreeWidget,
+    QMainWindow, QMessageBox, QSplitter, QStackedWidget, QStyle, QToolBar, QTreeWidget,
     QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
 from ..core.battery import BatteryModel
 from ..core.paths import data_dir
 from ..core.workspace import load_workspace, save_workspace
-from .help_viewer import open_engineering_help
+from .help_viewer import help_badge_icon, open_engineering_help
 from .main_window import APP_VERSION, MainWindow
 from .pages import ChargerPage, GeneratorPage, SolarPage
 
@@ -33,6 +33,26 @@ MODULES = [
     ("charger", "Battery Charger DC", "DC charger screening: NEMA snap, AC input."),
     ("solar", "Solar PV Off-Grid", "Off-grid solar screening: array, battery, energy balance."),
 ]
+
+MODULE_DOT_COLORS = {
+    "ups": "#0e7490",
+    "generator": "#d97706",
+    "charger": "#7c3aed",
+    "solar": "#16a34a",
+}
+
+
+def _module_dot(color: str) -> QIcon:
+    """Paint a small rounded module marker (no binary icon assets needed)."""
+    pixmap = QPixmap(14, 14)
+    pixmap.fill(Qt.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.Antialiasing)
+    painter.setBrush(QColor(color))
+    painter.setPen(Qt.NoPen)
+    painter.drawEllipse(1, 1, 12, 12)
+    painter.end()
+    return QIcon(pixmap)
 
 
 def settings_bool(settings: QSettings, key: str, default: bool = False) -> bool:
@@ -93,6 +113,9 @@ class ShellWindow(QMainWindow):
         self.ups_window._dark = settings_bool(self.settings, "dark_theme", False)
         self.ups_window._apply_theme()
         self.ups_window.setWindowFlags(Qt.Widget)
+        # The shell owns the status line; the embedded page keeps recording
+        # messages on its (hidden) bar so every showMessage call stays valid.
+        self.ups_window.statusBar().hide()
         self.pages: dict[str, QWidget] = {
             "ups": self.ups_window,
             "generator": GeneratorPage(),
@@ -108,10 +131,15 @@ class ShellWindow(QMainWindow):
         self._build_menus()
         toolbar = QToolBar("Workspace")
         toolbar.setMovable(False)
-        toolbar.addAction("Save workspace", self.save_workspace)
-        toolbar.addAction("Open workspace", self.open_workspace)
-        self.nav_action = toolbar.addAction("Hide navigation", self.toggle_navigation)
-        toolbar.addAction("Theme", self.toggle_theme)
+        toolbar.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        toolbar.setIconSize(QSize(18, 18))
+        style = self.style()
+        toolbar.addAction(style.standardIcon(QStyle.SP_DialogSaveButton), "Save workspace", self.save_workspace)
+        toolbar.addAction(style.standardIcon(QStyle.SP_DialogOpenButton), "Open workspace", self.open_workspace)
+        self.nav_action = toolbar.addAction(
+            style.standardIcon(QStyle.SP_FileDialogListView), "Hide navigation", self.toggle_navigation)
+        toolbar.addAction(style.standardIcon(QStyle.SP_DesktopIcon), "Theme", self.toggle_theme)
+        toolbar.addAction(help_badge_icon(), "Help", lambda: open_engineering_help(self))
         self.addToolBar(toolbar)
         splitter = QSplitter(Qt.Horizontal)
         self.setCentralWidget(splitter)
@@ -124,6 +152,7 @@ class ShellWindow(QMainWindow):
             item = QTreeWidgetItem([title])
             item.setData(0, Qt.UserRole, key)
             item.setToolTip(0, tip)
+            item.setIcon(0, _module_dot(MODULE_DOT_COLORS[key]))
             self.tree.addTopLevelItem(item)
         self.tree.currentItemChanged.connect(self._on_tree_changed)
         splitter.addWidget(self.tree)
@@ -138,14 +167,15 @@ class ShellWindow(QMainWindow):
         self.statusBar().showMessage("Ready — pick a module and click Calculate.")
 
     def _build_menus(self) -> None:
+        style = self.style()
         file_menu = self.menuBar().addMenu("&File")
-        file_menu.addAction("Save workspace", self.save_workspace, "Ctrl+S")
-        file_menu.addAction("Open workspace", self.open_workspace, "Ctrl+O")
+        file_menu.addAction(style.standardIcon(QStyle.SP_DialogSaveButton), "Save workspace", self.save_workspace, "Ctrl+S")
+        file_menu.addAction(style.standardIcon(QStyle.SP_DialogOpenButton), "Open workspace", self.open_workspace, "Ctrl+O")
         view_menu = self.menuBar().addMenu("&View")
         self.nav_menu_action = view_menu.addAction("Hide navigation", self.toggle_navigation)
         view_menu.addAction("Theme", self.toggle_theme)
         help_menu = self.menuBar().addMenu("&Help")
-        help_menu.addAction("Engineering help", lambda: open_engineering_help(self), "F1")
+        help_menu.addAction(help_badge_icon(), "Engineering help", lambda: open_engineering_help(self), "F1")
         for key, label in (
             ("ups", "UPS parameters"),
             ("generator", "Generator parameters"),
@@ -154,7 +184,8 @@ class ShellWindow(QMainWindow):
         ):
             help_menu.addAction(label, lambda _checked=False, topic=key: open_engineering_help(self, topic))
         help_menu.addSeparator()
-        help_menu.addAction("About Phylax", self.show_about)
+        help_menu.addAction(
+            style.standardIcon(QStyle.SP_MessageBoxInformation), "About Phylax", self.show_about)
 
     def show_about(self) -> None:
         QMessageBox.about(

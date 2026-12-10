@@ -18,14 +18,14 @@ from PySide6.QtSvgWidgets import QSvgWidget
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout, QGroupBox,
     QHBoxLayout, QLabel, QLineEdit, QListWidget, QMessageBox, QPlainTextEdit,
-    QPushButton, QScrollArea, QSpinBox, QSplitter, QTableWidget, QTableWidgetItem,
+    QPushButton, QScrollArea, QSpinBox, QSplitter, QStyle, QTableWidget, QTableWidgetItem,
     QTabWidget, QVBoxLayout, QWidget,
 )
 
 from ...core.paths import data_dir
 from ...diagrams.block_diagram import diagram_to_png
 from ...report.module_reports import build_module_excel, build_module_pdf
-from ..help_viewer import open_engineering_help
+from ..help_viewer import help_badge_icon, open_engineering_help
 
 
 class ModulePage(QWidget):
@@ -33,6 +33,7 @@ class ModulePage(QWidget):
 
     module_key = ""
     module_title = ""
+    module_subtitle = ""
     report_stem = "report"
 
     def __init__(self, parent: QWidget | None = None):
@@ -45,17 +46,37 @@ class ModulePage(QWidget):
     # ------------------------------------------------------------- UI frame
     def _build_ui(self) -> None:
         layout = QHBoxLayout(self)
+        layout.setContentsMargins(16, 12, 16, 12)
+        layout.setSpacing(12)
         splitter = QSplitter(Qt.Horizontal)
         layout.addWidget(splitter)
         left = QWidget()
         left_layout = QVBoxLayout(left)
-        actions = QHBoxLayout()
-        self.calculate_button = QPushButton("Calculate")
-        self.pdf_button = QPushButton("Export PDF")
-        self.xlsx_button = QPushButton("Export Excel")
+        left_layout.setContentsMargins(0, 0, 0, 0)
+        left_layout.setSpacing(10)
+        header = QHBoxLayout()
+        title_box = QVBoxLayout()
+        title_label = QLabel(self.module_title or "Module")
+        title_label.setObjectName("Title")
+        subtitle_label = QLabel(self.module_subtitle)
+        subtitle_label.setObjectName("Muted")
+        subtitle_label.setWordWrap(True)
+        title_box.addWidget(title_label)
+        title_box.addWidget(subtitle_label)
+        header.addLayout(title_box)
+        header.addStretch()
         self.help_button = QPushButton("Module help")
         self.help_button.setObjectName("HelpButton")
-        for button in (self.calculate_button, self.pdf_button, self.xlsx_button, self.help_button):
+        self.help_button.setIcon(help_badge_icon())
+        header.addWidget(self.help_button)
+        left_layout.addLayout(header)
+        actions = QHBoxLayout()
+        self.calculate_button = QPushButton("Calculate")
+        self.calculate_button.setObjectName("PrimaryButton")
+        self.calculate_button.setIcon(self.style().standardIcon(QStyle.SP_MediaPlay))
+        self.pdf_button = QPushButton("Export PDF")
+        self.xlsx_button = QPushButton("Export Excel")
+        for button in (self.calculate_button, self.pdf_button, self.xlsx_button):
             actions.addWidget(button)
         left_layout.addLayout(actions)
         scroll = QScrollArea()

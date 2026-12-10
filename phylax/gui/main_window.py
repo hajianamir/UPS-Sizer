@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog,
     QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
     QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSpinBox,
-    QSplitter, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
+    QSplitter, QStyle, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from ..core.battery import BatteryModel, filter_catalog, import_custom_catalog, load_catalog
@@ -38,7 +38,7 @@ from ..diagrams.curves import (
 from ..diagrams.sld import generate_sld_svg, svg_to_png
 from ..report.pdf_builder import build_bom_csv, build_excel_report, build_pdf_report
 from ..validation.rules import validate_configuration
-from .help_viewer import open_help_file
+from .help_viewer import help_badge_icon, open_help_file
 from .widgets.plot_canvas import PlotCanvas
 
 APP_VERSION = "2.0.0"
@@ -119,8 +119,12 @@ class MainWindow(QMainWindow):
         subtitle.setObjectName("AppSubtitle"); subtitle.setWordWrap(True)
         title_box = QVBoxLayout(); title_box.addWidget(heading); title_box.addWidget(subtitle)
         header.addLayout(title_box); header.addStretch()
-        help_button = QPushButton("Engineering help"); help_button.setObjectName("ToolButton"); help_button.clicked.connect(self.open_help)
-        theme_button = QPushButton("Theme"); theme_button.setObjectName("ToolButton"); theme_button.clicked.connect(self.toggle_theme)
+        help_button = QPushButton("Engineering help"); help_button.setObjectName("ToolButton")
+        help_button.setIcon(help_badge_icon())
+        help_button.clicked.connect(self.open_help)
+        theme_button = QPushButton("Theme"); theme_button.setObjectName("ToolButton")
+        theme_button.setIcon(self.style().standardIcon(QStyle.SP_DesktopIcon))
+        theme_button.clicked.connect(self.toggle_theme)
         header.addWidget(help_button); header.addWidget(theme_button)
         outer.addLayout(header)
         self.alert = QLabel("PRELIMINARY ENGINEERING SCREEN — verify manufacturer data, protection and local code before use.")
@@ -134,13 +138,21 @@ class MainWindow(QMainWindow):
         self.workspace_tabs.currentChanged.connect(lambda *_: self._refresh_inrush_derived())
         self.workspace_tabs.addTab(self._build_report_tab(), "Report & project")
         buttons = QHBoxLayout(); buttons.setSpacing(8); outer.addLayout(buttons)
+        button_icons = {
+            "Calculate": QStyle.SP_MediaPlay,
+            "Save project": QStyle.SP_DialogSaveButton,
+            "Open project": QStyle.SP_DialogOpenButton,
+        }
         for label, callback in [
             ("Calculate", self.calculate), ("Save project", self.save_project), ("Open project", self.open_project),
             ("Export PDF", lambda: self.export("pdf")), ("Export Excel", lambda: self.export("xlsx")),
             ("Export BOM CSV", lambda: self.export("csv")), ("Dark / light", self.toggle_theme),
             ("Create shortcut", self.create_shortcut), ("Data folder", self.change_data_folder),
         ]:
-            button = QPushButton(label); button.clicked.connect(callback); buttons.addWidget(button)
+            button = QPushButton(label); button.clicked.connect(callback)
+            if label in button_icons:
+                button.setIcon(self.style().standardIcon(button_icons[label]))
+            buttons.addWidget(button)
 
 
     def _build_design_tab(self) -> QWidget:
@@ -251,7 +263,8 @@ class MainWindow(QMainWindow):
         self.summary = QLabel("No battery calculation yet."); self.summary.setWordWrap(True); self.summary.setObjectName("Card")
         self.validation_label = QLabel(); self.validation_label.setWordWrap(True); self.validation_label.setObjectName("OK")
         overview_layout.addWidget(self.ups_summary); overview_layout.addWidget(self.summary); overview_layout.addWidget(self.validation_label)
-        self.calculate_button = QPushButton("Calculate UPS & battery"); self.calculate_button.setObjectName("PrimaryButton"); overview_layout.addWidget(self.calculate_button)
+        self.calculate_button = QPushButton("Calculate UPS & battery"); self.calculate_button.setObjectName("PrimaryButton")
+        self.calculate_button.setIcon(self.style().standardIcon(QStyle.SP_MediaPlay)); overview_layout.addWidget(self.calculate_button)
         overview_layout.addStretch(); right.addTab(overview_tab, "Overview")
 
         candidates_tab = QWidget(); candidates_layout = QVBoxLayout(candidates_tab); candidates_layout.setContentsMargins(12, 12, 12, 12)
