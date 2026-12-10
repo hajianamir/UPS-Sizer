@@ -51,6 +51,23 @@ def test_desktop_verification_script_is_wired_into_packaging():
     assert "Desktop verification evidence (clean-vm)" in workflow
 
 
+def test_installer_verification_waits_for_gui_exes_with_bounded_timeout():
+    script = (ROOT / "packaging" / "verify_installer.ps1").read_text(encoding="utf-8")
+    # GUI-subsystem exes (Inno Setup, Phylax.exe): & returns instantly with a
+    # $null $LASTEXITCODE, and an unbounded -Wait once hung CI until timeout.
+    assert "Start-Process" in script and "-PassThru" in script
+    assert "WaitForExit(" in script
+    assert "& $File" not in script and "& $installedExe" not in script
+    assert "Wait-ForCondition" in script
+    for step in ("Silent install", "Installed-app smoke test", "Silent upgrade",
+                 "Silent uninstall", "INSTALLER SILENT VERIFICATION PASSED"):
+        assert step in script
+    workflow = (ROOT / ".github" / "workflows" / "windows-build.yml").read_text(encoding="utf-8")
+    assert "verify_installer.ps1" in workflow
+    assert "Installer verification diagnostics" in workflow
+    assert "Clean-VM installer verification diagnostics" in workflow
+
+
 def test_required_source_layout_exists():
     for relative in [
         "phylax/core/standards.py", "phylax/core/battery.py", "phylax/core/ups.py",

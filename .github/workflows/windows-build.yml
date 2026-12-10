@@ -243,7 +243,7 @@ jobs:
             Stop-Transcript | Out-Null
           }
       - name: Publish installer diagnostics as a check run
-        if: always() && steps.installer.outcome == 'failure'
+        if: always() && (steps.installer.outcome == 'failure' || steps.installer.outcome == 'cancelled')
         uses: actions/github-script@v7
         with:
           script: |
@@ -273,7 +273,7 @@ jobs:
             Stop-Transcript | Out-Null
           }
       - name: Publish installer verification diagnostics as a check run
-        if: always() && steps.installerverify.outcome == 'failure'
+        if: always() && (steps.installerverify.outcome == 'failure' || steps.installerverify.outcome == 'cancelled')
         uses: actions/github-script@v7
         with:
           script: |
@@ -361,7 +361,7 @@ jobs:
           }
           "CLEAN-VM INSTALLER VERIFICATION PASSED"
       - name: Publish clean-VM installer verification diagnostics as a check run
-        if: always() && steps.cleanvminstallerverify.outcome == 'failure'
+        if: always() && (steps.cleanvminstallerverify.outcome == 'failure' || steps.cleanvminstallerverify.outcome == 'cancelled')
         uses: actions/github-script@v7
         with:
           script: |

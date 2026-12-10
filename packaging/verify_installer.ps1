@@ -26,26 +26,38 @@ $log2 = Join-Path $workPath "install-2-upgrade.log"
 
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
     ).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-Write-Host "User: $([Security.Principal.WindowsIdentity]::GetCurrent().Name) | Elevated admin: $isAdmin"
+Write-Stamp "User: $([Security.Principal.WindowsIdentity]::GetCurrent().Name) | Elevated admin: $isAdmin"
+
+function Write-Stamp([string]$Message) {
+    Write-Host "[$(Get-Date -Format 'HH:mm:ss')] $Message"
+}
 
 function Invoke-Step([string]$File, [string[]]$Arguments, [string]$Label) {
-    Write-Host "--- $Label"
-    Write-Host "Command: $File $($Arguments -join ' ')"
+    Write-Stamp "--- $Label"
+    Write-Stamp "Command: $File $($Arguments -join ' ')"
     # NOTE: the call operator (&) does NOT wait for GUI-subsystem executables
     # (Inno Setup and Phylax.exe are both GUI-subsystem) and leaves $LASTEXITCODE
     # unset, so a naive "& $File" returns instantly with a $null exit code.
-    # Start-Process -Wait is the only correct way to run them synchronously.
-    $proc = Start-Process -FilePath $File -ArgumentList $Arguments -Wait -PassThru -NoNewWindow
-    Write-Host "Exit code: $($proc.ExitCode)"
+    # Start-Process plus a bounded WaitForExit is the only correct way to run
+    # them synchronously; an unbounded -Wait once hung a CI job until timeout.
+    $proc = Start-Process -FilePath $File -ArgumentList $Arguments -PassThru -NoNewWindow
+    Write-Stamp "Started pid $($proc.Id)"
+    if (-not $proc.WaitForExit(600000)) {
+        try { if (-not $proc.HasExited) { $proc.Kill() } } catch { }
+        throw "$Label timed out after 600 seconds (pid $($proc.Id) killed)"
+    }
+    $proc.WaitForExit()
+    Write-Stamp "Exit code: $($proc.ExitCode)"
     if ($proc.ExitCode -ne 0) { throw "$Label failed with exit code $($proc.ExitCode)" }
 }
 
 function Wait-ForCondition([string]$Label, [scriptblock]$Test, [int]$TimeoutSeconds = 180) {
+    Write-Stamp "Waiting: $Label (up to $TimeoutSeconds s)"
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     do {
         $ok = $false
         try { $ok = & $Test } catch { $ok = $false }
-        if ($ok) { Write-Host "$Label satisfied"; return }
+        if ($ok) { Write-Stamp "$Label satisfied"; return }
         Start-Sleep -Seconds 2
     } while ((Get-Date) -lt $deadline)
     throw "$Label not satisfied within $TimeoutSeconds seconds"
@@ -72,7 +84,7 @@ $installedExe = Join-Path $installDir "Phylax.exe"
 Wait-ForCondition "Installed executable appears" { Test-Path -LiteralPath $installedExe }
 if (-not (Test-Path -LiteralPath $installedExe)) { throw "Installed executable missing: $installedExe" }
 $installed = Get-Item -LiteralPath $installedExe
-Write-Host "Installed: $($installed.FullName) ($($installed.Length) bytes)"
+Write-Stamp "Installed: $($installed.FullName) ($($installed.Length) bytes)"
 
 # 2) Installed-app parity: the installed binary passes the packaged smoke test.
 $smokeDir = Join-Path $workPath "installed-smoke"
@@ -81,15 +93,15 @@ $smokeJson = Join-Path $smokeDir "smoke_result.json"
 Wait-ForCondition "Installed-app smoke result appears" { Test-Path -LiteralPath $smokeJson }
 $smoke = Get-Content $smokeJson -Raw | ConvertFrom-Json
 if ($smoke.status -ne "PASS") { throw "Installed-app smoke status: $($smoke.status)" }
-Write-Host "Installed-app smoke: PASS (app $($smoke.app_version))"
+Write-Stamp "Installed-app smoke: PASS (app $($smoke.app_version))"
 
 # 3) Upgrade in place: reinstalling keeps exactly one ARP entry.
 Invoke-Step $setup @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=`"$log2`"", "/DIR=`"$installDir`"") "Silent upgrade"
 Wait-ForCondition "Exactly one Phylax ARP entry" { @(Get-PhylaxArpEntries).Count -eq 1 }
 $entries = @(Get-PhylaxArpEntries)
-Write-Host "ARP entries found: $($entries.Count)"
+Write-Stamp "ARP entries found: $($entries.Count)"
 foreach ($item in $entries) {
-    Write-Host "  [$($item.Root)] $($item.Entry.DisplayName) v$($item.Entry.DisplayVersion)"
+    Write-Stamp "  [$($item.Root)] $($item.Entry.DisplayName) v$($item.Entry.DisplayVersion)"
 }
 if ($entries.Count -ne 1) { throw "Expected exactly one Phylax ARP entry, found $($entries.Count)" }
 if ($entries[0].Entry.DisplayVersion -notlike "2.0.0*") { throw "ARP version mismatch: $($entries[0].Entry.DisplayVersion)" }
@@ -100,10 +112,10 @@ $startMenu = [IO.Path]::Combine($env:ProgramData, "Microsoft\Windows\Start Menu\
 if (-not (Test-Path -LiteralPath $startMenu)) {
     $startMenu = [IO.Path]::Combine($env:APPDATA, "Microsoft\Windows\Start Menu\Programs\Phylax.lnk")
 }
-Write-Host "Shortcut: $startMenu"
+Write-Stamp "Shortcut: $startMenu"
 if (-not (Test-Path -LiteralPath $startMenu)) { throw "Start Menu shortcut missing" }
 $target = $shell.CreateShortcut($startMenu).TargetPath
-Write-Host "Shortcut target: $target"
+Write-Stamp "Shortcut target: $target"
 if ($target -ne $installedExe) { throw "Shortcut target mismatch: $target" }
 
 # 5) Silent uninstall removes the app but keeps user data by default.
