@@ -107,7 +107,8 @@ def test_open_help_file_html_fallback_when_chm_missing(qtbot, monkeypatch, tmp_p
         viewer, "QDesktopServices", types.SimpleNamespace(openUrl=lambda url: opened.append(url.toLocalFile()) or True)
     )
     assert open_help_file(window, tmp_path / "missing.chm", html) is True
-    assert opened == [str(html)]
+    # QUrl.toLocalFile() returns forward slashes; Path normalizes per platform.
+    assert [Path(entry) for entry in opened] == [html]
     assert "HTML help" in window.statusBar().currentMessage()
 
 
