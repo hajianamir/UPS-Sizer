@@ -51,17 +51,13 @@ The local sandbox uses temporary Qt runtime shims and reports a nonfatal NumPy 1
 
 ## CHM build on GitHub Actions
 
-The committed `ups_sizer/help/UPS_Sizer_Help.chm` (25,246 bytes, `ITSF` signature) predates the new quick-help and inrush topics. Pushing this branch triggers the `Build CHM engineering help` workflow (`.github/workflows/help-build.yml`), which recompiles with HTML Help Workshop, validates the container, and commits the fresh CHM back to the branch.
+- Successful workflow run: https://github.com/hajianamir/UPS-Sizer/actions/runs/48495300010
+- Workflow commit: `bc68d8e7f2327415aa0ac14e67ab838e5add66b5`
+- Compiled artifact commit: `252c744` (`Add compiled CHM engineering help [skip ci]`)
+- Completed: 2026-12-10 07:25 UTC
+- Result: HTML Help Workshop compilation and `ITSF` container validation passed; `ups_sizer/help/UPS_Sizer_Help.chm` is 29,464 bytes, covers the new quick-help and inrush topics, and is bundled by both PyInstaller specifications.
 
-Predecessor-branch evidence that the workflow compiles and validates this help project:
-
-- Successful workflow run: https://github.com/hajianamir/UPS-Sizer/actions/runs/48422796396
-- Workflow commit: `4d79f94d3db8a1e97a2260caaa35bb61b16a34cc`
-- Compiled artifact commit: `da12c75` (`Add compiled CHM engineering help [skip ci]`)
-- Completed: 2026-12-09 22:42 UTC
-- Result: HTML Help Workshop compilation and `ITSF` container validation passed; the CHM is bundled by both PyInstaller specifications.
-
-Fresh CHM bytes for this branch are recorded here after the workflow completes.
+Prior run for ancestor help sources: https://github.com/hajianamir/UPS-Sizer/actions/runs/48422796396 (2026-12-09, 25,246-byte CHM).
 
 ## GitHub Actions Windows runners
 
