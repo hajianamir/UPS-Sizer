@@ -57,6 +57,7 @@ def test_installer_verification_waits_for_gui_exes_with_bounded_timeout():
     # $null $LASTEXITCODE, and an unbounded -Wait once hung CI until timeout.
     assert "Start-Process" in script and "-PassThru" in script
     assert "WaitForExit(" in script
+    assert "WaitForExit()" not in script  # no unbounded waits: hang must fail fast
     code = [line for line in script.splitlines()
             if line.strip() and not line.strip().startswith("#")]
     assert not any(line.strip().startswith("& $File") for line in code)

@@ -44,16 +44,17 @@ function Invoke-Step([string]$File, [string[]]$Arguments, [string]$Label) {
     # them synchronously; an unbounded -Wait once hung a CI job until timeout.
     $proc = Start-Process -FilePath $File -ArgumentList $Arguments -PassThru -NoNewWindow
     Write-Stamp "Started pid $($proc.Id)"
-    if (-not $proc.WaitForExit(600000)) {
+    # Bounded wait only: no unbounded WaitForExit anywhere, so a stuck phase
+    # always fails fast with a transcript instead of timing out the CI job.
+    if (-not $proc.WaitForExit(420000)) {
         try { if (-not $proc.HasExited) { $proc.Kill() } } catch { }
-        throw "$Label timed out after 600 seconds (pid $($proc.Id) killed)"
+        throw "$Label timed out after 420 seconds (pid $($proc.Id) killed)"
     }
-    $proc.WaitForExit()
     Write-Stamp "Exit code: $($proc.ExitCode)"
     if ($proc.ExitCode -ne 0) { throw "$Label failed with exit code $($proc.ExitCode)" }
 }
 
-function Wait-ForCondition([string]$Label, [scriptblock]$Test, [int]$TimeoutSeconds = 180) {
+function Wait-ForCondition([string]$Label, [scriptblock]$Test, [int]$TimeoutSeconds = 120) {
     Write-Stamp "Waiting: $Label (up to $TimeoutSeconds s)"
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     do {

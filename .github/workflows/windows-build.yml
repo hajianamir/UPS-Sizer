@@ -44,7 +44,9 @@ jobs:
 
   windows-build:
     runs-on: windows-latest
-    timeout-minutes: 35
+    # Generous: slow runners need ~25 min before installer verification, and a
+    # hung phase must fail with diagnostics instead of timing out the job.
+    timeout-minutes: 60
     needs: test
     steps:
       - uses: actions/checkout@v4
