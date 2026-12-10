@@ -15,7 +15,7 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QDialog
 
 from .gui.main_window import APP_VERSION, MainWindow
-from .gui.shell import MODULES as MODULE_ORDER, PlatformWelcomeDialog, ShellWindow
+from .gui.shell import MODULES as MODULE_ORDER, PlatformWelcomeDialog, ShellWindow, settings_bool
 from .core.project import load_project, save_project
 from .core.workspace import load_workspace, save_workspace
 from .diagrams.block_diagram import diagram_to_png
@@ -215,7 +215,7 @@ def main() -> int:
     app.setOrganizationName("UPS Sizer")
     app.setWindowIcon(QIcon(str(Path(__file__).parent / "gui" / "resources" / "app.ico")))
     settings = QSettings("UPS Sizer", "UPS Sizer")
-    if not settings.value("welcome_ok", False):
+    if not settings_bool(settings, "welcome_ok", False):
         welcome = PlatformWelcomeDialog()
         if welcome.exec() == QDialog.Accepted:
             settings.setValue("welcome_ok", not welcome.show_again.isChecked())

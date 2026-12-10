@@ -1,6 +1,6 @@
 """GUI tests for the four-module navigation shell (scenario H)."""
 from ups_sizer.core.workspace import load_workspace, save_workspace
-from ups_sizer.gui.shell import MODULES, ShellWindow
+from ups_sizer.gui.shell import MODULES, ShellWindow, settings_bool
 
 
 def test_tree_has_exactly_four_modules_and_title_follows(qtbot):
@@ -41,12 +41,34 @@ def test_navigation_collapse_toggles_tree(qtbot):
 
 
 def test_theme_toggle_flips_shared_setting(qtbot):
+    from PySide6.QtCore import QSettings
+    QSettings("UPS Sizer", "UPS Sizer").setValue("dark_theme", False)
     shell = ShellWindow(); qtbot.addWidget(shell)
-    before = bool(shell.settings.value("dark_theme", False))
+    assert settings_bool(shell.settings, "dark_theme", False) is False
+    assert shell.ups_window._dark is False
     shell.toggle_theme()
-    assert bool(shell.settings.value("dark_theme", False)) is (not before)
+    assert settings_bool(shell.settings, "dark_theme", False) is True
+    assert shell.ups_window._dark is True
     shell.toggle_theme()
-    assert bool(shell.settings.value("dark_theme", False)) is before
+    assert settings_bool(shell.settings, "dark_theme", False) is False
+    assert shell.ups_window._dark is False
+
+
+def test_settings_bool_handles_registry_strings(qtbot):
+    shell = ShellWindow(); qtbot.addWidget(shell)
+    assert settings_bool(shell.settings, "missing_key_xyz", False) is False
+    assert settings_bool(shell.settings, "missing_key_xyz", True) is True
+    for text, expected in (("true", True), ("False", False), ("1", True), ("0", False)):
+        shell.settings.setValue("bool_probe_xyz", text)
+        assert settings_bool(shell.settings, "bool_probe_xyz", False) is expected
+    shell.settings.remove("bool_probe_xyz")
+    # Windows registry backend stores booleans as strings: the string
+    # "false" must select the light theme, not the dark one.
+    from pathlib import Path
+    shell.settings.setValue("dark_theme", "false")
+    shell2 = ShellWindow(); qtbot.addWidget(shell2)
+    light_qss = (Path(__file__).resolve().parent.parent / "ups_sizer" / "gui" / "resources" / "light.qss").read_text(encoding="utf-8")
+    assert shell2.styleSheet() == light_qss
 
 
 def test_ups_page_is_embedded_unchanged(qtbot):

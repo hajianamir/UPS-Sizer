@@ -34,6 +34,18 @@ MODULES = [
 ]
 
 
+def settings_bool(settings: QSettings, key: str, default: bool = False) -> bool:
+    """Read a boolean setting robustly across QSettings backends.
+
+    The Windows registry backend returns booleans as the strings
+    ``"true"``/``"false"``, for which plain ``bool(value)`` is always True.
+    """
+    value = settings.value(key, default)
+    if isinstance(value, str):
+        return value.strip().lower() in ("1", "true", "yes", "on")
+    return bool(value)
+
+
 class PlatformWelcomeDialog(QDialog):
     """First-run welcome describing the four screening modules."""
 
@@ -74,6 +86,11 @@ class ShellWindow(QMainWindow):
         self.setWindowIcon(QIcon(str(Path(__file__).parent / "resources" / "app.ico")))
         self.resize(1500, 950)
         self.ups_window = MainWindow()
+        # QSettings backends persist booleans as "true"/"false" strings, which
+        # plain bool() reads as True. Normalize the embedded window's theme
+        # flag from the shared setting so both panes always agree.
+        self.ups_window._dark = settings_bool(self.settings, "dark_theme", False)
+        self.ups_window._apply_theme()
         self.ups_window.setWindowFlags(Qt.Widget)
         self.pages: dict[str, QWidget] = {
             "ups": self.ups_window,
@@ -148,7 +165,8 @@ class ShellWindow(QMainWindow):
         self._apply_theme()
 
     def _apply_theme(self) -> None:
-        dark = bool(self.settings.value("dark_theme", False))
+        self.settings.sync()
+        dark = settings_bool(self.settings, "dark_theme", False)
         qss = Path(__file__).parent / "resources" / ("dark.qss" if dark else "light.qss")
         self.setStyleSheet(qss.read_text(encoding="utf-8") if qss.exists() else "")
 
