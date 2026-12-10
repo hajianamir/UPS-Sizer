@@ -11,7 +11,7 @@
 ;   iscc /DAppVersion=2.0.0 /DSourceDir=packaging-output\Phylax /Oinstaller-output installer\phylax.iss
 
 #define AppVersion "2.0.0"
-#define SourceDir "packaging-output\\Phylax"
+#define SourceDir "packaging-output\Phylax"
 
 [Setup]
 AppId={{1A51358F-EC57-4648-A4CF-6146D7DB1F59}}

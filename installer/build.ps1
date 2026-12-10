@@ -61,8 +61,12 @@ Write-Host "Inno compiler: $iscc"
 
 New-Item -ItemType Directory -Force -Path $outputPath | Out-Null
 Write-Host "Compiling installer from portable payload: $sourcePath"
-& $iscc "/DAppVersion=$AppVersion" "/DSourceDir=$sourcePath" "/O$outputPath" $iss
-if ($LASTEXITCODE -ne 0) { throw "iscc failed with exit code $LASTEXITCODE" }
+Write-Host "Command: $iscc /DAppVersion=$AppVersion /DSourceDir=$sourcePath /O$outputPath $iss"
+$isccLog = Join-Path $outputPath "iscc-output.log"
+& $iscc "/DAppVersion=$AppVersion" "/DSourceDir=$sourcePath" "/O$outputPath" $iss > $isccLog 2>&1
+$code = $LASTEXITCODE
+Get-Content -LiteralPath $isccLog
+if ($code -ne 0) { throw "iscc failed with exit code $code (full output above and in $isccLog)" }
 
 $setup = Join-Path $outputPath "Phylax-Setup.exe"
 if (-not (Test-Path -LiteralPath $setup)) {
