@@ -1,14 +1,14 @@
 # -*- mode: python ; coding: utf-8 -*-
 # Windows one-file, windowed build. Equivalent to:
-# pyinstaller --onefile --windowed --name UPSSizer --icon assets/app.ico run_app.py
+# pyinstaller --onefile --windowed --name Phylax --icon assets/app.ico run_app.py
 from pathlib import Path
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 root = Path(SPECPATH).parent
 datas = [
-    (str(root / "ups_sizer" / "catalogs"), "ups_sizer/catalogs"),
-    (str(root / "ups_sizer" / "gui" / "resources"), "ups_sizer/gui/resources"),
-    (str(root / "ups_sizer" / "help"), "ups_sizer/help"),
+    (str(root / "phylax" / "catalogs"), "phylax/catalogs"),
+    (str(root / "phylax" / "gui" / "resources"), "phylax/gui/resources"),
+    (str(root / "phylax" / "help"), "phylax/help"),
     (str(root / "assets" / "app.ico"), "assets"),
 ] + collect_data_files("resvg_py") + collect_data_files("matplotlib") + collect_data_files("uniwire")
 
@@ -31,7 +31,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name="UPSSizer",
+    name="Phylax",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

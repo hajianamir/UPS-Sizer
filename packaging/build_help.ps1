@@ -1,12 +1,12 @@
 [CmdletBinding()]
 param(
-    [string]$HelpSource = (Join-Path $PSScriptRoot "..\ups_sizer\help"),
-    [string]$OutputPath = (Join-Path $HelpSource "UPS_Sizer_Help.chm"),
+    [string]$HelpSource = (Join-Path $PSScriptRoot "..\phylax\help"),
+    [string]$OutputPath = (Join-Path $HelpSource "Phylax_Help.chm"),
     [string]$CompilerPath = ""
 )
 
 $ErrorActionPreference = "Stop"
-$project = Join-Path $HelpSource "UPS_Sizer_Help.hhp"
+$project = Join-Path $HelpSource "Phylax_Help.hhp"
 if (-not (Test-Path $project)) { throw "HTML Help project not found: $project" }
 
 if (-not $CompilerPath) {
@@ -22,7 +22,7 @@ if (-not $CompilerPath) {
 }
 if (-not $CompilerPath) { throw "No CHM compiler found. Install HTML Help Workshop (hhc.exe) or Free Pascal (chmcmd), or pass -CompilerPath." }
 
-$compiled = Join-Path $HelpSource "UPS_Sizer_Help.chm"
+$compiled = Join-Path $HelpSource "Phylax_Help.chm"
 if (Test-Path $compiled) { Remove-Item $compiled -Force }
 Write-Host "Compiling HTML Help with $CompilerPath"
 $compilerOutput = & $CompilerPath $project 2>&1

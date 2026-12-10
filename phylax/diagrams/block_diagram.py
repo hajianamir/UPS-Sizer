@@ -69,7 +69,7 @@ def render_block_diagram(title: str, boxes: list[tuple[str, str]], footer: str =
     x = (WIDTH - total) // 2
     y = TITLE_H + 10
     parts = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{TITLE_H + ROW_H + FOOTER_H}" data-power-sizer-renderer="builtin-svg">',
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{TITLE_H + ROW_H + FOOTER_H}" data-phylax-renderer="builtin-svg">',
         f'<text x="{WIDTH // 2}" y="30" text-anchor="middle" font-family="{FONT_FAMILY}" font-size="20" font-weight="bold" fill="#111827">{escape(title)}</text>',
         f'<text x="{WIDTH // 2}" y="52" text-anchor="middle" font-family="{FONT_FAMILY}" font-size="12" fill="#6b7280">Conceptual screening diagram — NOT FOR WIRING</text>',
     ]

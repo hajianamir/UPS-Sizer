@@ -1,7 +1,7 @@
 """Unit tests for the DC battery charger screening engine."""
 import pytest
 
-from ups_sizer.core.charger_dc import ChargerInput, size_charger, snap_to_nema
+from phylax.core.charger_dc import ChargerInput, size_charger, snap_to_nema
 
 
 def test_nema_snap_points():

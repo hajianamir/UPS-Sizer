@@ -1,8 +1,8 @@
 """Unit tests for the off-grid solar screening engine."""
 import pytest
 
-from ups_sizer.core.solar import SolarInput, size_solar
-from ups_sizer.core.solar.irradiance import design_month_psh
+from phylax.core.solar import SolarInput, size_solar
+from phylax.core.solar.irradiance import design_month_psh
 
 PANEL = "Mono 400W template"
 BATTERY = "GEL 12V 200Ah template"

@@ -1,8 +1,8 @@
-# UPS Sizer
+# Phylax
 
 **Preliminary engineering screen — not for installation, procurement, protection settings, or certification.**
 
-UPS Sizer is a local PySide6 desktop application for exploring UPS/battery configurations, documenting assumptions, and exporting reviewable calculations. A left-navigation shell hosts four screening modules — **UPS Sizing** (the accepted engine, embedded unchanged), **Diesel Generator**, **Battery Charger DC**, and **Solar PV Off-Grid** — with per-module PDF/Excel reports and one app-level `.powersizer` workspace file. It integrates:
+Phylax is a local PySide6 desktop application for exploring UPS/battery configurations, documenting assumptions, and exporting reviewable calculations. A left-navigation shell hosts four screening modules — **UPS Sizing** (the accepted engine, embedded unchanged), **Diesel Generator**, **Battery Charger DC**, and **Solar PV Off-Grid** — with per-module PDF/Excel reports and one app-level `.phylax` workspace file. It integrates:
 
 - diesel generator screening from running load, largest-motor starting kVA, ISO 8528 / NEC application classes, altitude/temperature derating, fuel estimates, and a starting-voltage-dip screen;
 - DC battery charger screening with the IEEE 946 `I = K·C/H + Lc` equation, NEMA standard-current snap, and AC input power/current checks;
@@ -31,7 +31,7 @@ python -m venv .venv
 . .venv/bin/activate          # Windows: .venv\Scripts\activate
 python -m pip install --upgrade pip
 python -m pip install -e .
-python -m ups_sizer
+python -m phylax
 ```
 
 The PySide6 GUI requires the normal Qt runtime libraries for the host platform. On a minimal Linux installation, install your distribution's Qt/EGL/GL/XKB and D-Bus runtime dependencies. CI uses Ubuntu and Windows with the required system packages. `resvg-py` supplies a bundled native SVG rasterizer; Graphviz is optional and only enables the DOT SLD fallback.
@@ -39,7 +39,7 @@ The PySide6 GUI requires the normal Qt runtime libraries for the host platform. 
 First launch shows a disclaimer. To run the same GUI, engine, diagram, report, and project round-trip path without a person at the screen:
 
 ```bash
-python -m ups_sizer --smoke-test --output-dir smoke-output
+python -m phylax --smoke-test --output-dir smoke-output
 ```
 
 A successful run writes `smoke_result.json` with `"status": "PASS"`, the selected battery configuration, runtime estimates, environment versions, and artifact sizes. The source command alone does not test Windows installation, shortcut creation, or clean-machine behavior; the GitHub Actions workflow performs those checks on Windows runners.
@@ -70,17 +70,17 @@ Detailed calculations and warnings appear in the GUI and are included in exports
 
 ## Catalogs and engineering data
 
-`ups_sizer/catalogs/` contains curated CSB, GS Yuasa, EnerSys, and Panasonic records with source references and revisions. They are **not complete manufacturer databases**. Some referenced products may be legacy or discontinued, and every record must be checked against the current datasheet before procurement. `engineering_templates.json` contains clearly labeled non-manufacturer templates.
+`phylax/catalogs/` contains curated CSB, GS Yuasa, EnerSys, and Panasonic records with source references and revisions. They are **not complete manufacturer databases**. Some referenced products may be legacy or discontinued, and every record must be checked against the current datasheet before procurement. `engineering_templates.json` contains clearly labeled non-manufacturer templates.
 
 Use the GUI catalog controls to filter models and import a user JSON catalog. Custom records are persisted through the project file and portable/per-user data directory. Imported data does not become manufacturer-approved data merely because the application accepts it.
 
 UPS products are intentionally not bundled. Use **UPS products → Import UPS product JSON** to load source-identified manufacturer records. The required schema and evidence rules are documented in [docs/ups-product-catalog.md](docs/ups-product-catalog.md). The application never interpolates efficiency/THDi or assumes overload capability; exact published points are required.
 
-`ups_sizer/catalogs/screening/` holds the generator, PV panel/inverter/battery, and irradiation screening catalogs. They are **clearly labeled generic templates and illustrative values, not manufacturer datasheets or site measurements**. Every selection must be verified against the real datasheet and site solar data before procurement. The DC charger module reuses the UPS battery catalog above for chemistry/Ah selection.
+`phylax/catalogs/screening/` holds the generator, PV panel/inverter/battery, and irradiation screening catalogs. They are **clearly labeled generic templates and illustrative values, not manufacturer datasheets or site measurements**. Every selection must be verified against the real datasheet and site solar data before procurement. The DC charger module reuses the UPS battery catalog above for chemistry/Ah selection.
 
 ## Engineering help (CHM)
 
-The **Engineering help** button opens the packaged Microsoft Compiled HTML Help file, `ups_sizer/help/UPS_Sizer_Help.chm`, on Windows. Source HTML remains available as a fallback on other platforms. Start with **Quick help** for the workflow, governing-result guide, input checklist and formula card. Detailed UPS and battery topics explain each parameter's physical meaning, sizing effect, formulas, evidence requirements and standards limitations, including startup/inrush calculations and their limits.
+The **Engineering help** button opens the packaged Microsoft Compiled HTML Help file, `phylax/help/Phylax_Help.chm`, on Windows. Source HTML remains available as a fallback on other platforms. Start with **Quick help** for the workflow, governing-result guide, input checklist and formula card. Detailed UPS and battery topics explain each parameter's physical meaning, sizing effect, formulas, evidence requirements and standards limitations, including startup/inrush calculations and their limits.
 
 To rebuild the CHM on Windows with HTML Help Workshop or Free Pascal:
 
@@ -98,7 +98,7 @@ The dedicated `Build CHM engineering help` GitHub Actions workflow compiles and 
 - BOM CSV is a screening list, not a purchasing specification.
 - SLD/block-diagram output is conceptual only. Static/maintenance bypass, DC protection, conductor sizing, grounding, ratings, and selectivity require engineering design.
 - `.upsproj` files store validated inputs, selected models, custom models, results, diagram, and metadata as deterministic JSON.
-- `.powersizer` workspace files store the validated inputs of all four modules (plus UPS custom-battery models) as deterministic JSON; use the shell toolbar to save/load them.
+- `.phylax` workspace files store the validated inputs of all four modules (plus UPS custom-battery models) as deterministic JSON; use the shell toolbar to save/load them.
 
 ## Tests
 
@@ -111,7 +111,7 @@ The test suite covers requirements-led UPS selection, startup/inrush conversion 
 
 ## Windows package
 
-**`pip install` does not create `UPSSizer.exe`.** It only installs the Python package and command-line entry points. The executable is created in a separate PyInstaller build step and is written to `dist\UPSSizer.exe`.
+**`pip install` does not create `Phylax.exe`.** It only installs the Python package and command-line entry points. The executable is created in a separate PyInstaller build step and is written to `dist\Phylax.exe`.
 
 The `Scripts ... is not on PATH` warnings are harmless. The build commands below use `py -m pip` and `py -m PyInstaller`, so they do not depend on that directory being on `PATH`.
 
@@ -127,13 +127,13 @@ That run completed all three jobs successfully:
 
 Published artifacts:
 
-- `UPSSizer-Windows-x64` (87,315,922 bytes) — executable, shortcut, documentation, verification scripts, and build verification evidence;
-- `UPSSizer-clean-Windows-verification` (956,265 bytes) — clean-VM verification evidence;
+- `Phylax-Windows-x64` (87,315,922 bytes) — executable, shortcut, documentation, verification scripts, and build verification evidence;
+- `Phylax-clean-Windows-verification` (956,265 bytes) — clean-VM verification evidence;
 - `test-and-smoke-results` (991,839 bytes) — Linux coverage and source smoke output.
 
 The headless runner cannot reliably activate a `.lnk` through interactive ShellExecute. CI therefore validates the shortcut's serialized target, working directory, icon, and arguments, then launches that exact target to confirm normal startup. Native GUI readiness is verified separately through the application's `--gui-launch-test` mode.
 
-The one-file windowed executable writes user data to `%LOCALAPPDATA%\UPS Sizer` by default. For portable operation, place an empty `data` directory beside the executable. The verification script checks the packaged smoke test, native GUI/main-window readiness, shortcut properties/target startup, and operation with a PATH that excludes Python.
+The one-file windowed executable writes user data to `%LOCALAPPDATA%\Phylax` by default. For portable operation, place an empty `data` directory beside the executable. The verification script checks the packaged smoke test, native GUI/main-window readiness, shortcut properties/target startup, and operation with a PATH that excludes Python.
 
 ### Easiest local build
 
@@ -143,7 +143,7 @@ From the repository root in PowerShell:
 .\packaging\build_windows.ps1
 ```
 
-This installs the package plus test/packaging dependencies, runs PyInstaller, and prints the full path to `dist\UPSSizer.exe`. To also create and verify the shortcut:
+This installs the package plus test/packaging dependencies, runs PyInstaller, and prints the full path to `dist\Phylax.exe`. To also create and verify the shortcut:
 
 ```powershell
 .\packaging\build_windows.ps1 -CreateShortcut -Verify
@@ -167,23 +167,23 @@ The equivalent commands are:
 
 ```powershell
 py -m pip install --no-warn-script-location -e ".[dev,packaging]"
-py -m PyInstaller --noconfirm --clean build/ups_sizer.spec
+py -m PyInstaller --noconfirm --clean build/phylax.spec
 ```
 
 After a successful build, run:
 
 ```powershell
-.\dist\UPSSizer.exe
+.\dist\Phylax.exe
 ```
 
 Optional shortcut and verification:
 
 ```powershell
-.\packaging\create_shortcut.ps1 -Executable .\dist\UPSSizer.exe -ShortcutPath .\UPSSizer.lnk
-.\packaging\verify_windows.ps1 -Executable .\dist\UPSSizer.exe -ShortcutPath .\UPSSizer.lnk -OutputDirectory .\windows-verification
+.\packaging\create_shortcut.ps1 -Executable .\dist\Phylax.exe -ShortcutPath .\Phylax.lnk
+.\packaging\verify_windows.ps1 -Executable .\dist\Phylax.exe -ShortcutPath .\Phylax.lnk -OutputDirectory .\windows-verification
 ```
 
-CI workflow: `.github/workflows/windows-build.yml`. Build specifications: `packaging/ups_sizer.spec` and the legacy `build/ups_sizer.spec`.
+CI workflow: `.github/workflows/windows-build.yml`. Build specifications: `packaging/phylax.spec` and the legacy `build/phylax.spec`.
 
 ## Required professional review
 

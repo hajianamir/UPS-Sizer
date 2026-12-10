@@ -1,4 +1,4 @@
-# Confirmation Manifest — UPS Sizer 1.0.0
+# Confirmation Manifest — Phylax 1.0.0
 
 Manifest date: **2026-12-10**<br>
 Branch: `arena/bea8d9c8-ups-sizer`<br>
@@ -20,15 +20,15 @@ This manifest records what has been implemented and verified, what remains envir
 | Startup/inrush screening | Aggregate-current startup events converted to kVA/kW; per-event UPS overload evidence including required kW percentage; battery DC current, C-rate, standalone startup energy vs autonomy Ah, approximate ohmic voltage sag; exact high-rate current rows can add parallel strings | `core/ups_sizing.py`, `core/sizing.py`, `validation/rules.py`, `tests/test_inrush.py` |
 | Charger/recharge | Simplified charger-current and C10/10 screen; 1.2C/I labeled as estimate, not verified recharge time | `core/charger.py`, `tests/test_protection_recharge.py` |
 | Ventilation | Preliminary IEC 62485-2 arithmetic with overrides and explicit non-design warning | `core/ventilation.py`, engineering notes |
-| Catalogs | 50 curated records across CSB, GS Yuasa, EnerSys, Panasonic, and non-manufacturer templates; source/revision metadata; user import/filter/persistence | `ups_sizer/catalogs/*.json`, `tests/test_catalogs.py`, GUI tests |
+| Catalogs | 50 curated records across CSB, GS Yuasa, EnerSys, Panasonic, and non-manufacturer templates; source/revision metadata; user import/filter/persistence | `phylax/catalogs/*.json`, `tests/test_catalogs.py`, GUI tests |
 | GUI | PySide6 workspace, UPS requirements workflow, inrush/startup tab, UPS product catalog tab, validation/results/warnings, themes, catalog controls, custom imports, project save/load, post-failure state | `gui/main_window.py`, `tests/test_gui.py`, `tests/test_report_gui.py`, `tests/test_inrush.py` |
 | Diagrams | Conceptual SLD via uniwire with built-in SVG and optional Graphviz fallbacks; `resvg-py` rasterization; SLD summary and DC fuse screen include inrush DC current | `diagrams/sld.py`, `tests/test_sld.py` |
 | Curves | Eight modeled plots: discharge, charge, efficiency, runtime, Peukert, THDi, redundancy, inrush | `diagrams/curves.py`, performance-curve tests |
 | Exports/projects | PDF with UPS selection, transient-duty and inrush screens, Excel with UPS Transient Duty and Inrush Startup sheets, BOM CSV, deterministic `.upsproj` round-trip, nested JSON serialization | `report/pdf_builder.py`, `core/project.py`, report/project tests |
 | Paths/portability | Bundled resource lookup and per-user/portable data-directory handling | `core/paths.py` |
-| Engineering help | Quick-help workflow plus formula-based reference topics as offline HTML and validated Microsoft CHM; native Windows help launch with HTML fallback; dedicated compile/validate workflow | `ups_sizer/help/`, `packaging/build_help.ps1`, `.github/workflows/help-build.yml`, `tests/test_help.py` |
-| Packaging | Windows one-file windowed PyInstaller specs bundling help/CHM, one-command build script, icon/data, shortcut script, Windows verification script, CI workflow | `build/ups_sizer.spec`, `packaging/build_windows.ps1`, `packaging/ups_sizer.spec`, `.github/workflows/windows-build.yml` |
-| Smoke test | Real GUI/engine/diagram/export/project path with machine-readable result | `ups_sizer/__main__.py --smoke-test` |
+| Engineering help | Quick-help workflow plus formula-based reference topics as offline HTML and validated Microsoft CHM; native Windows help launch with HTML fallback; dedicated compile/validate workflow | `phylax/help/`, `packaging/build_help.ps1`, `.github/workflows/help-build.yml`, `tests/test_help.py` |
+| Packaging | Windows one-file windowed PyInstaller specs bundling help/CHM, one-command build script, icon/data, shortcut script, Windows verification script, CI workflow | `build/phylax.spec`, `packaging/build_windows.ps1`, `packaging/phylax.spec`, `.github/workflows/windows-build.yml` |
+| Smoke test | Real GUI/engine/diagram/export/project path with machine-readable result | `phylax/__main__.py --smoke-test` |
 
 ## Verified on Linux
 
@@ -55,7 +55,7 @@ The local sandbox uses temporary Qt runtime shims and reports a nonfatal NumPy 1
 - Workflow commit: `bc68d8e7f2327415aa0ac14e67ab838e5add66b5`
 - Compiled artifact commit: `252c744` (`Add compiled CHM engineering help [skip ci]`)
 - Completed: 2026-12-10 07:25 UTC
-- Result: HTML Help Workshop compilation and `ITSF` container validation passed; `ups_sizer/help/UPS_Sizer_Help.chm` is 29,464 bytes, covers the new quick-help and inrush topics, and is bundled by both PyInstaller specifications.
+- Result: HTML Help Workshop compilation and `ITSF` container validation passed; `phylax/help/Phylax_Help.chm` is 29,464 bytes, covers the new quick-help and inrush topics, and is bundled by both PyInstaller specifications.
 
 Prior run for ancestor help sources: https://github.com/hajianamir/UPS-Sizer/actions/runs/48422796396 (2026-12-09, 25,246-byte CHM).
 
@@ -68,7 +68,7 @@ Prior run for ancestor help sources: https://github.com/hajianamir/UPS-Sizer/act
 | Job | Result | Evidence |
 |---|---|---|
 | `test` | **PASS** | Linux full suite (202 tests), ≥90% core coverage gate, and source smoke test |
-| `windows-build` | **PASS** | Windows full suite with coverage gate, one-file windowed `UPSSizer.exe`, packaged smoke test with required `help_chm_present: true` and asserted inrush screen, native Windows GUI readiness, shortcut creation/property/target verification |
+| `windows-build` | **PASS** | Windows full suite with coverage gate, one-file windowed `Phylax.exe`, packaged smoke test with required `help_chm_present: true` and asserted inrush screen, native Windows GUI readiness, shortcut creation/property/target verification |
 | `windows-clean-vm` | **PASS** | Fresh `windows-2022` runner; artifact-only download; no checkout or Python setup; empty dedicated `PATH`; repeated packaged smoke, native GUI, and shortcut-target checks |
 
 Published artifacts:
@@ -85,7 +85,7 @@ Prior run for ancestor commits (192-test scope, no inrush events): https://githu
 
 ## Extension: four-module screening platform (branch `arena/1c02b80e-ups-sizer`)
 
-The accepted UPS module above is preserved unchanged and embedded in a navigation shell with three new screening modules (Diesel Generator, Battery Charger DC, Solar PV Off-Grid), per-module PDF/Excel reports with export validation gates, block diagrams, and one app-level `.powersizer` workspace.
+The accepted UPS module above is preserved unchanged and embedded in a navigation shell with three new screening modules (Diesel Generator, Battery Charger DC, Solar PV Off-Grid), per-module PDF/Excel reports with export validation gates, block diagrams, and one app-level `.phylax` workspace.
 
 ### Extension scope
 
@@ -95,9 +95,9 @@ The accepted UPS module above is preserved unchanged and embedded in a navigatio
 | Diesel generator | Running + starting kVA, 6×FLC default, NEC 700/701/702 + ISO 8528 classes, altitude/temperature derating, standard-frame selection, wet-stacking and step-load screens, subtransient dip estimate, fuel estimates | `core/generator/`, `catalogs/screening/generators.json`, `tests/test_generator.py` |
 | Battery charger DC | IEEE 946 `I=K·C/H+Lc`, NEMA snap to 200 A then 100 A steps, actual-recharge vs window check, AC input power/current, 3-phase preference | `core/charger_dc/`, `tests/test_charger_dc.py` |
 | Solar PV off-grid | Wh/day or schedule entry, design-month PSH, itemized loss budget, array/battery/inverter sizing, energy balance, monthly table | `core/solar/`, `catalogs/screening/pv_*.json` + `irradiance.json`, `tests/test_solar.py` |
-| Shell/workspace | Left-tree + stacked pages, per-module retention, shared theme, platform welcome, `.powersizer` save/load of all four modules | `gui/shell.py`, `gui/pages/`, `core/workspace.py`, `tests/test_shell.py`, `tests/test_workspace.py` |
+| Shell/workspace | Left-tree + stacked pages, per-module retention, shared theme, platform welcome, `.phylax` save/load of all four modules | `gui/shell.py`, `gui/pages/`, `core/workspace.py`, `tests/test_shell.py`, `tests/test_workspace.py` |
 | Reports/diagrams | Per-module PDF/Excel builders, conceptual block diagrams with bundled DejaVu fonts | `report/module_reports.py`, `diagrams/block_diagram.py`, `tests/test_module_reports.py` |
-| Smoke/CI | 4-module smoke (UPS + 500 kVA / 50 A / 6-panel scenarios + workspace round-trip), Windows pytest log published as check run on failure | `ups_sizer/__main__.py`, `.github/workflows/windows-build.yml` |
+| Smoke/CI | 4-module smoke (UPS + 500 kVA / 50 A / 6-panel scenarios + workspace round-trip), Windows pytest log published as check run on failure | `phylax/__main__.py`, `.github/workflows/windows-build.yml` |
 
 ### Extension verification
 
@@ -139,9 +139,9 @@ PyInstaller is platform-specific. The Windows executable and clean-runner eviden
 Run on Windows after installing `.[dev,packaging]`:
 
 ```powershell
-py -m PyInstaller --noconfirm --clean build/ups_sizer.spec
-.\packaging\create_shortcut.ps1 -Executable .\dist\UPSSizer.exe -ShortcutPath .\UPSSizer.lnk
-.\packaging\verify_windows.ps1 -Executable .\dist\UPSSizer.exe -ShortcutPath .\UPSSizer.lnk -OutputDirectory .\windows-verification
+py -m PyInstaller --noconfirm --clean build/phylax.spec
+.\packaging\create_shortcut.ps1 -Executable .\dist\Phylax.exe -ShortcutPath .\Phylax.lnk
+.\packaging\verify_windows.ps1 -Executable .\dist\Phylax.exe -ShortcutPath .\Phylax.lnk -OutputDirectory .\windows-verification
 ```
 
 Retain:

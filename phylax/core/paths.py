@@ -13,14 +13,14 @@ def bundled_path(*parts: str) -> Path:
 
 def default_data_dir() -> Path:
     if sys.platform == "win32":
-        return Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming")) / "UPSSizer"
+        return Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming")) / "Phylax"
     if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / "UPSSizer"
-    return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "UPSSizer"
+        return Path.home() / "Library" / "Application Support" / "Phylax"
+    return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "Phylax"
 
 
 def data_dir() -> Path:
-    override = os.environ.get("UPS_SIZER_DATA_DIR")
+    override = os.environ.get("PHYLAX_DATA_DIR")
     path = Path(override).expanduser() if override else default_data_dir()
     path.mkdir(parents=True, exist_ok=True)
     return path

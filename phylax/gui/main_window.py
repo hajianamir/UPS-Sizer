@@ -1,4 +1,4 @@
-"""UPS Sizer PySide6 desktop workspace."""
+"""Phylax PySide6 desktop workspace."""
 from __future__ import annotations
 
 import json
@@ -40,14 +40,14 @@ from ..report.pdf_builder import build_bom_csv, build_excel_report, build_pdf_re
 from ..validation.rules import validate_configuration
 from .widgets.plot_canvas import PlotCanvas
 
-APP_VERSION = "1.0.0"
+APP_VERSION = "2.0.0"
 CHEMISTRIES = ["VRLA/AGM", "GEL", "Li-ion (LiFePO4)", "Ni-Cd", "Flooded Lead-Acid"]
 
 
 class WelcomeDialog(QDialog):
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
-        self.setWindowTitle("Welcome to UPS Sizer")
+        self.setWindowTitle("Welcome to Phylax")
         self.resize(620, 430)
         layout = QVBoxLayout(self)
         title = QLabel("UPS & Battery Sizing Desk")
@@ -71,10 +71,10 @@ class WelcomeDialog(QDialog):
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(f"UPS Sizer {APP_VERSION} — Engineering Screening")
+        self.setWindowTitle(f"Phylax {APP_VERSION} — Engineering Screening")
         self.setWindowIcon(QIcon(str(Path(__file__).parent / "resources" / "app.ico")))
         self.resize(1380, 900)
-        self.settings = QSettings("UPS Sizer", "UPS Sizer")
+        self.settings = QSettings("Phylax", "Phylax")
         self.models = load_catalog()
         self.custom_models: list[BatteryModel] = []
         self.ups_products: list[UPSProduct] = []
@@ -1052,7 +1052,7 @@ class MainWindow(QMainWindow):
         backend = ["auto", "uniwire", "graphviz", "builtin"][self.sld_backend.currentIndex()]
         self.sld_svg = generate_sld_svg(self._sld_config(), backend=backend)
         self.sld.load(self.sld_svg.encode("utf-8"))
-        self.sld_renderer = "uniwire" if 'data-ups-sizer-renderer="uniwire"' in self.sld_svg else ("graphviz" if 'data-ups-sizer-renderer="graphviz"' in self.sld_svg else "builtin-svg")
+        self.sld_renderer = "uniwire" if 'data-phylax-renderer="uniwire"' in self.sld_svg else ("graphviz" if 'data-phylax-renderer="graphviz"' in self.sld_svg else "builtin-svg")
         self.sld_status.setText(f"Renderer: {self.sld_renderer} | Conceptual only — not for wiring.")
 
     def regenerate_sld(self) -> None:
@@ -1206,8 +1206,8 @@ class MainWindow(QMainWindow):
 
     # -------------------------------------------------------------- help & settings
     def open_help(self) -> None:
-        chm = bundled_path("ups_sizer", "help", "UPS_Sizer_Help.chm")
-        html = bundled_path("ups_sizer", "help", "index.html")
+        chm = bundled_path("phylax", "help", "Phylax_Help.chm")
+        html = bundled_path("phylax", "help", "index.html")
         if chm.exists():
             if sys.platform == "win32":
                 os.startfile(str(chm))  # type: ignore[attr-defined]
@@ -1216,7 +1216,7 @@ class MainWindow(QMainWindow):
             return
         if html.exists():
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(html)))
-            self.statusBar().showMessage("Opened HTML help source; compile UPS_Sizer_Help.chm for native Windows help.")
+            self.statusBar().showMessage("Opened HTML help source; compile Phylax_Help.chm for native Windows help.")
             return
         QMessageBox.information(self, "Engineering help", "Help files were not found in this installation.")
 
@@ -1231,13 +1231,13 @@ class MainWindow(QMainWindow):
         current = self.settings.value("data_dir", str(data_dir()))
         folder = QFileDialog.getExistingDirectory(self, "Choose portable user-data folder", current)
         if folder:
-            self.settings.setValue("data_dir", folder); os.environ["UPS_SIZER_DATA_DIR"] = folder
+            self.settings.setValue("data_dir", folder); os.environ["PHYLAX_DATA_DIR"] = folder
             QMessageBox.information(self, "Data folder", f"Future projects and custom catalogs will be stored in:\n{folder}")
 
     def create_shortcut(self) -> None:
         if sys.platform != "win32":
             QMessageBox.information(self, "Windows shortcut", "Shortcut creation is available in the Windows packaged application."); return
-        default = Path.home() / "Desktop" / "UPSSizer.lnk"
+        default = Path.home() / "Desktop" / "Phylax.lnk"
         path, _ = QFileDialog.getSaveFileName(self, "Create Windows shortcut", str(default), "Windows shortcut (*.lnk)")
         if not path:
             return
@@ -1249,7 +1249,7 @@ class MainWindow(QMainWindow):
             "$s=(New-Object -ComObject WScript.Shell).CreateShortcut(" + quote(path) + ");"
             + "$s.TargetPath=" + quote(str(executable)) + ";"
             + "$s.WorkingDirectory=" + quote(str(executable.parent)) + ";"
-            + "$s.IconLocation=" + quote(str(icon) + ",0") + ";$s.Description='UPS Sizer — engineering screening';$s.Save()"
+            + "$s.IconLocation=" + quote(str(icon) + ",0") + ";$s.Description='Phylax — engineering screening';$s.Save()"
         )
         try:
             subprocess.run(["powershell", "-NoProfile", "-Command", script], check=True, capture_output=True, text=True, timeout=30)

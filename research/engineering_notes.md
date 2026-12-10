@@ -136,7 +136,7 @@ Catalog entries retain source URL and revision metadata. They are review fixture
 - Panasonic LC-P127R2P:
   - https://api.pim.na.industrial.panasonic.com/file_stream/main/fileversion/3551
 
-`ups_sizer/catalogs/engineering_templates.json` contains explicitly non-manufacturer templates. User imports are preserved as user data and must not be relabeled as manufacturer-approved.
+`phylax/catalogs/engineering_templates.json` contains explicitly non-manufacturer templates. User imports are preserved as user data and must not be relabeled as manufacturer-approved.
 
 ## 10. Diagrams, reports, and packaging
 
@@ -144,7 +144,7 @@ SLDs are conceptual single-line drawings. They do not establish wiring, conducto
 
 Reports include inputs, results, warnings, auditable calculations, the SLD, and available curves. Excel/BOM exports are screening artifacts, not purchase specifications. `.upsproj` uses deterministic JSON and stores validated inputs, models, custom data, results, diagram, and metadata.
 
-PyInstaller cannot cross-compile Windows binaries from Linux. The GitHub Actions Windows jobs build the executable and verify packaged smoke behavior, native GUI readiness, shortcut properties/target startup, and a fresh `windows-2022` artifact-only run with Python isolated from `PATH`. Successful run: https://github.com/hajianamir/UPS-Sizer/actions/runs/48495795298. See `packaging/ups_sizer.spec`, `packaging/create_shortcut.ps1`, and `packaging/verify_windows.ps1`.
+PyInstaller cannot cross-compile Windows binaries from Linux. The GitHub Actions Windows jobs build the executable and verify packaged smoke behavior, native GUI readiness, shortcut properties/target startup, and a fresh `windows-2022` artifact-only run with Python isolated from `PATH`. Successful run: https://github.com/hajianamir/UPS-Sizer/actions/runs/48495795298. See `packaging/phylax.spec`, `packaging/create_shortcut.ps1`, and `packaging/verify_windows.ps1`.
 
 The headless runner cannot reliably activate a `.lnk` through interactive ShellExecute. Shortcut verification therefore validates the serialized target, working directory, icon, and arguments, then launches that exact target to confirm normal startup. Native GUI readiness is verified separately with `--gui-launch-test`.
 
@@ -190,7 +190,7 @@ Daily energy comes from a Wh/day entry or a load schedule. The design month defa
 
 ### 11.4 Shell, workspace, and reports
 
-`gui/shell.py` embeds the frozen `MainWindow` as the UPS page and adds the three module pages behind a four-item navigation tree with per-module state retention, a shared light/dark theme setting, and a first-run platform welcome. `core/workspace.py` stores all four validated input sets in one deterministic `.powersizer` JSON document. Each module exports a PDF (summary, block diagram, calculations, BOM, warnings, inputs) and an Excel workbook; per-module validation gates block export on unresolved violations (dip limit, downtime window, energy balance, inverter rating). Block diagrams are conceptual screening drawings rendered with bundled DejaVu fonts so report images carry text on any host.
+`gui/shell.py` embeds the frozen `MainWindow` as the UPS page and adds the three module pages behind a four-item navigation tree with per-module state retention, a shared light/dark theme setting, and a first-run platform welcome. `core/workspace.py` stores all four validated input sets in one deterministic `.phylax` JSON document. Each module exports a PDF (summary, block diagram, calculations, BOM, warnings, inputs) and an Excel workbook; per-module validation gates block export on unresolved violations (dip limit, downtime window, energy balance, inverter rating). Block diagrams are conceptual screening drawings rendered with bundled DejaVu fonts so report images carry text on any host.
 
 ## 12. Verification status
 
@@ -198,7 +198,7 @@ Latest local Linux verification (branch `arena/1c02b80e-ups-sizer`, 2026-12-10):
 
 - **265 tests passed** (202 accepted UPS tests plus 63 generator/charger/solar/report/workspace/shell/frozen-regression tests);
 - new calculation-module coverage **91.36%**, above the 90% gate; UPS files byte-identical and golden scenario A green;
-- source smoke test **PASS** across all four modules (generator 500 kVA, charger 50 A, solar 6 panels, `.powersizer` round-trip of all four sections);
+- source smoke test **PASS** across all four modules (generator 500 kVA, charger 50 A, solar 6 panels, `.phylax` round-trip of all four sections);
 - module diagram PNGs verified with bundled-font text rendering; UPS smoke artifacts unchanged;
 - Windows packaging/CI verification: see the Confirmation Manifest extension section.
 
@@ -210,7 +210,7 @@ Previous local Linux verification (branch `arena/bea8d9c8-ups-sizer`, 2026-12-10
 - source smoke test **PASS**: one 180 A / 0.2 s / PF 0.25 startup event exercised through calculation, inrush curve, PDF/Excel/BOM, SLD and project round-trip; `smoke_result.json` records `help_chm_present: true`, governing transient source `inrush`, 124.708 kVA / 89.0 A / 0.494 h⁻¹ maxima, and eight curve PNGs;
 - a local NumPy ABI warning was traced to dependency compatibility and remains a release follow-up (pin NumPy <2 or rebuild the affected binary dependency);
 - a nonfatal Matplotlib figure-retention warning remains a GUI export-test cleanup follow-up;
-- the committed `UPS_Sizer_Help.chm` predates the new quick-help/inrush topics and is recompiled by the `Build CHM engineering help` workflow on push;
+- the committed `Phylax_Help.chm` predates the new quick-help/inrush topics and is recompiled by the `Build CHM engineering help` workflow on push;
 - Windows packaging run 48495795298 passed Linux tests/coverage/smoke, Windows tests/build, packaged smoke/native GUI/shortcut-target checks, and the fresh Windows clean-VM job on the branch tip;
 - the source application remains subject to the engineering limitations above.
 

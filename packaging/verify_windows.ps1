@@ -13,13 +13,13 @@ $originalPath = $env:PATH
 $originalQtPlatform = $env:QT_QPA_PLATFORM
 $originalPythonHome = $env:PYTHONHOME
 $originalPythonPath = $env:PYTHONPATH
-$originalGuiHook = $env:UPS_SIZER_GUI_TEST_OUTPUT
+$originalGuiHook = $env:PHYLAX_GUI_TEST_OUTPUT
 $isolatedPath = Join-Path $OutputDirectory "isolated-path"
 New-Item -ItemType Directory -Force -Path $isolatedPath | Out-Null
 $env:PATH = $isolatedPath
 $env:PYTHONHOME = $null
 $env:PYTHONPATH = $null
-$env:UPS_SIZER_DATA_DIR = Join-Path $OutputDirectory "user-data"
+$env:PHYLAX_DATA_DIR = Join-Path $OutputDirectory "user-data"
 
 function Assert-GuiLaunchResult {
     param([Parameter(Mandatory=$true)][string]$Path, [Parameter(Mandatory=$true)][string]$Label)
@@ -52,7 +52,7 @@ try {
     }
     $result = Get-Content (Join-Path $smokeOutput "smoke_result.json") -Raw | ConvertFrom-Json
     if ($result.status -ne "PASS") { throw "Packaged smoke result was not PASS" }
-    if (-not $result.help_chm_present) { throw "Packaged application did not include UPS_Sizer_Help.chm" }
+    if (-not $result.help_chm_present) { throw "Packaged application did not include Phylax_Help.chm" }
     $missingArtifacts = @($result.artifacts.PSObject.Properties | Where-Object { $_.Value -le 0 })
     if ($missingArtifacts.Count -gt 0) { throw "Packaged smoke reported empty artifacts" }
 
@@ -114,5 +114,5 @@ finally {
     if ($null -ne $originalQtPlatform) { $env:QT_QPA_PLATFORM = $originalQtPlatform } else { Remove-Item Env:QT_QPA_PLATFORM -ErrorAction SilentlyContinue }
     if ($null -ne $originalPythonHome) { $env:PYTHONHOME = $originalPythonHome } else { Remove-Item Env:PYTHONHOME -ErrorAction SilentlyContinue }
     if ($null -ne $originalPythonPath) { $env:PYTHONPATH = $originalPythonPath } else { Remove-Item Env:PYTHONPATH -ErrorAction SilentlyContinue }
-    if ($null -ne $originalGuiHook) { $env:UPS_SIZER_GUI_TEST_OUTPUT = $originalGuiHook } else { Remove-Item Env:UPS_SIZER_GUI_TEST_OUTPUT -ErrorAction SilentlyContinue }
+    if ($null -ne $originalGuiHook) { $env:PHYLAX_GUI_TEST_OUTPUT = $originalGuiHook } else { Remove-Item Env:PHYLAX_GUI_TEST_OUTPUT -ErrorAction SilentlyContinue }
 }

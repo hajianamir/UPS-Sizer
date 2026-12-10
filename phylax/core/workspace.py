@@ -1,4 +1,4 @@
-"""Multi-module ``.powersizer`` workspace serialization.
+"""Multi-module ``.phylax`` workspace serialization.
 
 The workspace holds the inputs of all four modules (UPS + generator +
 charger + solar) in one portable JSON document. Each module section is
@@ -19,6 +19,8 @@ from .sizing import SizingInput
 from .solar import SolarInput
 
 WORKSPACE_VERSION = 1
+# Former suite brand accepted on load so pre-rename workspaces keep opening.
+WORKSPACE_FORMATS = ("Phylax.workspace", "PowerSizer.workspace")
 MODULE_SCHEMAS = {
     "ups": SizingInput,
     "generator": GeneratorInput,
@@ -39,7 +41,7 @@ def save_workspace(path: Path | str, *, ups: dict | None = None,
         schema = MODULE_SCHEMAS[name]
         model = payload if isinstance(payload, schema) else schema.model_validate(payload)
         sections[name] = model.model_dump(mode="json")
-    document = {"format": "PowerSizer.workspace", "version": WORKSPACE_VERSION,
+    document = {"format": "Phylax.workspace", "version": WORKSPACE_VERSION,
                 "modules": sections, "metadata": metadata or {}}
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -51,8 +53,8 @@ def save_workspace(path: Path | str, *, ups: dict | None = None,
 def load_workspace(path: Path | str) -> dict[str, Any]:
     """Load and validate a workspace document; unknown module sections are ignored."""
     data = json.loads(Path(path).read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or data.get("format") != "PowerSizer.workspace":
-        raise ValueError("Not a PowerSizer workspace file")
+    if not isinstance(data, dict) or data.get("format") not in WORKSPACE_FORMATS:
+        raise ValueError("Not a Phylax workspace file")
     if data.get("version") != WORKSPACE_VERSION:
         raise ValueError(f"Unsupported workspace version {data.get('version')}")
     modules: dict[str, Any] = {}

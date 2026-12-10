@@ -309,7 +309,7 @@ def build_pdf_report(output_path: Path | str, project: dict, results: dict,
         canvas.saveState()
         canvas.setFont(_font(), 7)
         canvas.setFillColor(colors.HexColor("#666666"))
-        canvas.drawString(15 * mm, 9 * mm, "UPS Sizer — preliminary engineering screen")
+        canvas.drawString(15 * mm, 9 * mm, "Phylax — preliminary engineering screen")
         canvas.drawRightString(195 * mm, 9 * mm, f"Page {document.page}")
         canvas.restoreState()
 

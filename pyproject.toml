@@ -3,13 +3,13 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "ups-sizer"
-version = "1.0.0"
-description = "Offline UPS & Battery Sizing Desktop Application — preliminary engineering screening"
+name = "phylax"
+version = "2.0.0"
+description = "Offline power screening desktop application (UPS, generator, charger, solar) — preliminary engineering screening"
 readme = "README.md"
 requires-python = ">=3.11"
 license = {text = "MIT"}
-authors = [{name = "UPS Sizer contributors"}]
+authors = [{name = "Phylax contributors"}]
 dependencies = [
     "PySide6>=6.5.3",
     "matplotlib>=3.8",
@@ -26,20 +26,20 @@ dev = ["pytest>=8.0", "pytest-qt>=4.2", "pytest-cov>=5.0"]
 packaging = ["PyInstaller>=6.0"]
 
 [project.scripts]
-ups-sizer = "ups_sizer.__main__:main"
+phylax = "phylax.__main__:main"
 
 [tool.setuptools.packages.find]
-include = ["ups_sizer*"]
+include = ["phylax*"]
 
 [tool.setuptools.package-data]
-ups_sizer = ["catalogs/*.json", "catalogs/referenced/*.json", "gui/resources/*.qss", "gui/resources/*.ico", "help/*.html", "help/*.css", "help/*.hhp", "help/*.hhc", "help/*.hhk", "help/*.chm"]
+phylax = ["catalogs/*.json", "catalogs/referenced/*.json", "gui/resources/*.qss", "gui/resources/*.ico", "help/*.html", "help/*.css", "help/*.hhp", "help/*.hhc", "help/*.hhk", "help/*.chm"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-v --tb=short"
 
 [tool.coverage.run]
-source = ["ups_sizer.core"]
+source = ["phylax.core"]
 branch = true
 
 [tool.coverage.report]

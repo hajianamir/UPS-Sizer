@@ -1,13 +1,13 @@
 """Tests for module block diagrams and PDF/Excel report builders."""
 import pytest
 
-from ups_sizer.core.charger_dc import ChargerInput, size_charger
-from ups_sizer.core.generator import GeneratorInput, size_generator
-from ups_sizer.core.solar import SolarInput, size_solar
-from ups_sizer.diagrams.block_diagram import (
+from phylax.core.charger_dc import ChargerInput, size_charger
+from phylax.core.generator import GeneratorInput, size_generator
+from phylax.core.solar import SolarInput, size_solar
+from phylax.diagrams.block_diagram import (
     charger_block_diagram, diagram_to_png, generator_block_diagram, solar_block_diagram,
 )
-from ups_sizer.report.module_reports import build_module_excel, build_module_pdf
+from phylax.report.module_reports import build_module_excel, build_module_pdf
 
 
 @pytest.fixture()
@@ -36,7 +36,7 @@ def test_diagram_svgs_carry_labels_and_renderer_marker(generator_results, charge
     for svg in (generator_block_diagram(generator_results),
                 charger_block_diagram(charger_results),
                 solar_block_diagram(solar_results)):
-        assert 'data-power-sizer-renderer="builtin-svg"' in svg
+        assert 'data-phylax-renderer="builtin-svg"' in svg
         assert "NOT FOR WIRING" in svg
         assert svg.count("<text") >= 6
     assert "500 kVA" in generator_block_diagram(generator_results)

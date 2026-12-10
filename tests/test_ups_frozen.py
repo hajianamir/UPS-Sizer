@@ -32,7 +32,7 @@ def test_frozen_ups_files_are_byte_identical():
 
 def test_acceptance_scenario_a_golden_results(qtbot):
     """3-phase 400 V, 200 kVA, 1 h autonomy, EnerSys DataSafe, transformer-based, 18-pulse."""
-    from ups_sizer.gui.main_window import MainWindow
+    from phylax.gui.main_window import MainWindow
 
     window = MainWindow(); qtbot.addWidget(window)
     window.fields["kva"].setValue(200)

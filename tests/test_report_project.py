@@ -2,12 +2,12 @@ from pathlib import Path
 
 from openpyxl import load_workbook
 
-from ups_sizer.core.battery import load_catalog
-from ups_sizer.core.project import load_project, save_project
-from ups_sizer.core.sizing import SizingInput, calculate_sizing
-from ups_sizer.diagrams.curves import modeled_discharge_curve_figure
-from ups_sizer.diagrams.sld import generate_sld_svg, svg_to_png
-from ups_sizer.report.pdf_builder import build_bom_csv, build_excel_report, build_pdf_report
+from phylax.core.battery import load_catalog
+from phylax.core.project import load_project, save_project
+from phylax.core.sizing import SizingInput, calculate_sizing
+from phylax.diagrams.curves import modeled_discharge_curve_figure
+from phylax.diagrams.sld import generate_sld_svg, svg_to_png
+from phylax.report.pdf_builder import build_bom_csv, build_excel_report, build_pdf_report
 
 
 def sample_results():
@@ -56,6 +56,17 @@ def test_project_roundtrip_is_deterministic(tmp_path):
     loaded = load_project(first)
     assert loaded["inputs"].model_dump(mode="json") == cfg.model_dump(mode="json")
     assert loaded["results"]["autonomy"]["total_minutes"] == 30
+
+
+def test_legacy_ups_sizer_project_still_loads(tmp_path):
+    import json
+    cfg, _ = sample_results()
+    path = tmp_path / "legacy.upsproj"
+    save_project(path, inputs=cfg)
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document["format"] = "UPSSizer.project"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    assert load_project(path)["inputs"].load_kva == cfg.load_kva
 
 
 def test_invalid_project_rejected(tmp_path):

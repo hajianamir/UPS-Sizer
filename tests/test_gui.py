@@ -1,5 +1,5 @@
-from ups_sizer.gui import main_window as main_window_module
-from ups_sizer.gui.main_window import MainWindow
+from phylax.gui import main_window as main_window_module
+from phylax.gui.main_window import MainWindow
 
 
 def test_calculate_and_invalidate(qtbot):
@@ -47,7 +47,7 @@ def test_theme_and_catalog_filter(qtbot):
 
 def test_open_help_opens_compiled_chm_on_windows(qtbot, monkeypatch, tmp_path):
     window = MainWindow(); qtbot.addWidget(window)
-    chm = tmp_path / "UPS_Sizer_Help.chm"
+    chm = tmp_path / "Phylax_Help.chm"
     chm.write_bytes(b"ITSF" + b"test help container")
     html = tmp_path / "index.html"
     html.write_text("<html><body>fallback</body></html>", encoding="utf-8")

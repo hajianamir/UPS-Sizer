@@ -36,11 +36,11 @@ def run_smoke_test(output_dir: Path) -> int:
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
     output_dir.mkdir(parents=True, exist_ok=True)
     app = QApplication.instance() or QApplication([sys.argv[0]])
-    app.setApplicationName("UPS Sizer")
-    app.setOrganizationName("UPS Sizer")
+    app.setApplicationName("Phylax")
+    app.setOrganizationName("Phylax")
     # A completed smoke run also seeds first-run state so the subsequent normal
     # launch test opens the workspace rather than the welcome dialog.
-    settings = QSettings("UPS Sizer", "UPS Sizer")
+    settings = QSettings("Phylax", "Phylax")
     settings.setValue("welcome_ok", True)
     settings.sync()
     window = MainWindow()
@@ -95,7 +95,7 @@ def run_smoke_test(output_dir: Path) -> int:
             "governing_transient_source": window.results["ups_selection"]["demand"]["governing_transient_source"],
         },
         "modules": module_results,
-        "help_chm_present": (Path(__file__).parent / "help" / "UPS_Sizer_Help.chm").is_file(),
+        "help_chm_present": (Path(__file__).parent / "help" / "Phylax_Help.chm").is_file(),
         "runtime_minutes": window.results["runtime"]["minutes_by_load_percent"],
         "artifacts": artifacts,
     }
@@ -138,7 +138,7 @@ def _run_module_smoke_tests(output_dir: Path) -> dict:
                          diagram_png_path=diagram_png)
         build_module_excel(output_dir / f"{key}_report.xlsx", key,
                            page.results["inputs"]["project_name"], page.results)
-    workspace_path = output_dir / "smoke.powersizer"
+    workspace_path = output_dir / "smoke.phylax"
     sections = shell._collect_sections()
     save_workspace(workspace_path, ups=sections["ups"], generator=sections["generator"],
                    charger=sections["charger"], solar=sections["solar"], metadata={"smoke_test": True})
@@ -162,8 +162,8 @@ def run_gui_launch_test(output_path: Path) -> int:
     """Create and show the real workspace using the native Qt platform plugin."""
     output_path.parent.mkdir(parents=True, exist_ok=True)
     app = QApplication.instance() or QApplication([sys.argv[0]])
-    app.setApplicationName("UPS Sizer")
-    app.setOrganizationName("UPS Sizer")
+    app.setApplicationName("Phylax")
+    app.setOrganizationName("Phylax")
     window = ShellWindow()
     window.show()
     app.processEvents()
@@ -191,7 +191,7 @@ def main() -> int:
     parser.add_argument("--gui-launch-test", action="store_true")
     parser.add_argument("--output-dir", default="smoke-output")
     args, _ = parser.parse_known_args()
-    gui_hook_output = os.environ.get("UPS_SIZER_GUI_TEST_OUTPUT")
+    gui_hook_output = os.environ.get("PHYLAX_GUI_TEST_OUTPUT")
     if args.smoke_test or args.gui_launch_test or gui_hook_output:
         output_dir = Path(args.output_dir).resolve()
         try:
@@ -211,10 +211,10 @@ def main() -> int:
             raise
     QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
     app = QApplication(sys.argv)
-    app.setApplicationName("UPS Sizer")
-    app.setOrganizationName("UPS Sizer")
+    app.setApplicationName("Phylax")
+    app.setOrganizationName("Phylax")
     app.setWindowIcon(QIcon(str(Path(__file__).parent / "gui" / "resources" / "app.ico")))
-    settings = QSettings("UPS Sizer", "UPS Sizer")
+    settings = QSettings("Phylax", "Phylax")
     if not settings_bool(settings, "welcome_ok", False):
         welcome = PlatformWelcomeDialog()
         if welcome.exec() == QDialog.Accepted:

@@ -4,28 +4,28 @@ import math
 import pytest
 from pydantic import ValidationError
 
-from ups_sizer.core.battery import (
+from phylax.core.battery import (
     BatteryModel, import_custom_catalog, ieee485_required_ah, ieee485_section_sizing,
     load_catalog, peukert_effective_capacity, peukert_runtime_hours,
 )
-from ups_sizer.core.charger import charger_check, recommended_charger_current
-from ups_sizer.core.discharge import size_constant_power
-from ups_sizer.core.performance import OperatingPoint, OverloadPoint, UPSPerformance, assess_performance, check_overload
-from ups_sizer.core.project import load_project, save_project
-from ups_sizer.core.recharge import RechargeInputs, screen_recharge
-from ups_sizer.core.redundancy import modules_needed, redundancy_summary
-from ups_sizer.core.sizing import SizingInput, _interpolate_power
-from ups_sizer.core.standards import (
+from phylax.core.charger import charger_check, recommended_charger_current
+from phylax.core.discharge import size_constant_power
+from phylax.core.performance import OperatingPoint, OverloadPoint, UPSPerformance, assess_performance, check_overload
+from phylax.core.project import load_project, save_project
+from phylax.core.recharge import RechargeInputs, screen_recharge
+from phylax.core.redundancy import modules_needed, redundancy_summary
+from phylax.core.sizing import SizingInput, _interpolate_power
+from phylax.core.standards import (
     DEFAULT_DC_WINDOW, dc_bus_voltage, efficiency_at_load, recommended_string_voltage,
     temperature_assessment, temp_correction_factor,
 )
-from ups_sizer.core.transfer import check_dual_bus
-from ups_sizer.core.ups import (
+from phylax.core.transfer import check_dual_bus
+from phylax.core.ups import (
     annual_energy_loss, harmonic_spectrum, iec_classification, input_current, output_current,
     overload_capability, pulse_characteristics, recommend_pulses, suggest_frame_size,
     ups_efficiency_curve, validate_topology,
 )
-from ups_sizer.core.ventilation import estimate_float_current, required_airflow, ventilation_screen
+from phylax.core.ventilation import estimate_float_current, required_airflow, ventilation_screen
 
 
 def model(**updates):

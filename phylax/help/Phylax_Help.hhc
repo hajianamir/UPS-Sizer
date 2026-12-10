@@ -8,7 +8,7 @@
 	<PARAM NAME="Window Styles" VALUE="0x800025">
 </OBJECT>
 <UL>
-	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="UPS Sizer Engineering Help"><PARAM NAME="Local" VALUE="index.html"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Phylax Engineering Help"><PARAM NAME="Local" VALUE="index.html"></OBJECT>
 	<UL>
 		<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Quick help"><PARAM NAME="Local" VALUE="quick-help.html"></OBJECT>
 		<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="UPS sizing parameters"><PARAM NAME="Local" VALUE="ups-parameters.html"></OBJECT>

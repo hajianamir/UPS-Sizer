@@ -1,6 +1,6 @@
 import math
 import pytest
-from ups_sizer.core.battery import ieee485_section_sizing, peukert_effective_capacity
+from phylax.core.battery import ieee485_section_sizing, peukert_effective_capacity
 
 
 def test_peukert_matches_rated_and_constant_current_law():

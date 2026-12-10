@@ -17,7 +17,7 @@ def save_project(path: Path | str, *, inputs: SizingInput | dict, custom_models:
                  results: dict | None = None, sld_svg: str | None = None, metadata: dict | None = None) -> str:
     input_model = inputs if isinstance(inputs, SizingInput) else SizingInput.model_validate(inputs)
     document = {
-        "format": "UPSSizer.project",
+        "format": "Phylax.project",
         "version": PROJECT_VERSION,
         "inputs": input_model.model_dump(mode="json"),
         "custom_models": [model.to_dict() for model in (custom_models or [])],
@@ -34,7 +34,7 @@ def save_project(path: Path | str, *, inputs: SizingInput | dict, custom_models:
 def load_project(path: Path | str) -> dict[str, Any]:
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(data, dict) or "inputs" not in data:
-        raise ValueError("Not a UPSSizer project file")
+        raise ValueError("Not a Phylax project file")
     version = data.get("version", 1)
     if version not in (1, PROJECT_VERSION):
         raise ValueError(f"Unsupported project version {version}")

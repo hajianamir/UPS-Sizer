@@ -3,9 +3,9 @@ import math
 
 import pytest
 
-from ups_sizer.core.generator import GeneratorInput, size_generator
-from ups_sizer.core.generator.fuel import estimate_fuel
-from ups_sizer.core.generator.transient import estimate_voltage_dip
+from phylax.core.generator import GeneratorInput, size_generator
+from phylax.core.generator.fuel import estimate_fuel
+from phylax.core.generator.transient import estimate_voltage_dip
 
 
 def test_missing_load_is_rejected():

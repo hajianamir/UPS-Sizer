@@ -1,6 +1,6 @@
 """GUI tests for the four-module navigation shell (scenario H)."""
-from ups_sizer.core.workspace import load_workspace, save_workspace
-from ups_sizer.gui.shell import MODULES, ShellWindow, settings_bool
+from phylax.core.workspace import load_workspace, save_workspace
+from phylax.gui.shell import MODULES, ShellWindow, settings_bool
 
 
 def test_tree_has_exactly_four_modules_and_title_follows(qtbot):
@@ -42,7 +42,7 @@ def test_navigation_collapse_toggles_tree(qtbot):
 
 def test_theme_toggle_flips_shared_setting(qtbot):
     from PySide6.QtCore import QSettings
-    QSettings("UPS Sizer", "UPS Sizer").setValue("dark_theme", False)
+    QSettings("Phylax", "Phylax").setValue("dark_theme", False)
     shell = ShellWindow(); qtbot.addWidget(shell)
     assert settings_bool(shell.settings, "dark_theme", False) is False
     assert shell.ups_window._dark is False
@@ -67,12 +67,12 @@ def test_settings_bool_handles_registry_strings(qtbot):
     from pathlib import Path
     shell.settings.setValue("dark_theme", "false")
     shell2 = ShellWindow(); qtbot.addWidget(shell2)
-    light_qss = (Path(__file__).resolve().parent.parent / "ups_sizer" / "gui" / "resources" / "light.qss").read_text(encoding="utf-8")
+    light_qss = (Path(__file__).resolve().parent.parent / "phylax" / "gui" / "resources" / "light.qss").read_text(encoding="utf-8")
     assert shell2.styleSheet() == light_qss
 
 
 def test_ups_page_is_embedded_unchanged(qtbot):
-    from ups_sizer.gui.main_window import MainWindow
+    from phylax.gui.main_window import MainWindow
     shell = ShellWindow(); qtbot.addWidget(shell)
     assert isinstance(shell.pages["ups"], MainWindow)
     assert shell.pages["ups"] is shell.ups_window
@@ -90,7 +90,7 @@ def test_workspace_round_trip_through_shell(qtbot, tmp_path):
     shell.pages["charger"].fields["battery_ah"].setValue(300)
     shell.pages["solar"].fields["autonomy_days"].setValue(3)
     sections = shell._collect_sections()
-    path = tmp_path / "roundtrip.powersizer"
+    path = tmp_path / "roundtrip.phylax"
     save_workspace(path, ups=sections["ups"], generator=sections["generator"],
                    charger=sections["charger"], solar=sections["solar"])
     assert load_workspace(path)["modules"].keys() == {"ups", "generator", "charger", "solar"}

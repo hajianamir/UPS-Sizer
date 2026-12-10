@@ -1,5 +1,5 @@
 """GUI tests for the generator, charger and solar pages (scenarios B-G)."""
-from ups_sizer.gui.pages import ChargerPage, GeneratorPage, SolarPage
+from phylax.gui.pages import ChargerPage, GeneratorPage, SolarPage
 
 
 def _set_choice(page, key, data):

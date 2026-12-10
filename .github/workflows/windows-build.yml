@@ -31,9 +31,9 @@ jobs:
       - name: Install application and test dependencies
         run: python -m pip install -e ".[dev]"
       - name: Run full test suite with core coverage
-        run: python -m pytest --cov=ups_sizer.core --cov-report=term-missing --cov-report=xml --cov-fail-under=90
+        run: python -m pytest --cov=phylax.core --cov-report=term-missing --cov-report=xml --cov-fail-under=90
       - name: Run source smoke test
-        run: python -m ups_sizer --smoke-test --output-dir smoke-output
+        run: python -m phylax --smoke-test --output-dir smoke-output
       - uses: actions/upload-artifact@v4
         with:
           name: test-and-smoke-results
@@ -61,7 +61,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path test-output | Out-Null
-          python -m pytest --cov=ups_sizer.core --cov-report=term-missing --cov-fail-under=90 *> test-output/pytest-windows.log
+          python -m pytest --cov=phylax.core --cov-report=term-missing --cov-fail-under=90 *> test-output/pytest-windows.log
           $code = $LASTEXITCODE
           Get-Content test-output/pytest-windows.log -Tail 40
           exit $code
@@ -117,17 +117,17 @@ jobs:
       - name: Assemble portable folder
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path packaging-output/UPSSizer | Out-Null
-          Copy-Item dist/UPSSizer.exe packaging-output/UPSSizer/UPSSizer.exe
-          Copy-Item README.md packaging-output/UPSSizer/README.md
-          Copy-Item CONFIRMATION_MANIFEST.md packaging-output/UPSSizer/CONFIRMATION_MANIFEST.md
-          Copy-Item packaging/build_windows.ps1 packaging-output/UPSSizer/build_windows.ps1
-          Copy-Item packaging/create_shortcut.ps1 packaging-output/UPSSizer/create_shortcut.ps1
-          Copy-Item packaging/verify_windows.ps1 packaging-output/UPSSizer/verify_windows.ps1
-          Get-ChildItem packaging-output/UPSSizer | Format-Table Name,Length
+          New-Item -ItemType Directory -Force -Path packaging-output/Phylax | Out-Null
+          Copy-Item dist/Phylax.exe packaging-output/Phylax/Phylax.exe
+          Copy-Item README.md packaging-output/Phylax/README.md
+          Copy-Item CONFIRMATION_MANIFEST.md packaging-output/Phylax/CONFIRMATION_MANIFEST.md
+          Copy-Item packaging/build_windows.ps1 packaging-output/Phylax/build_windows.ps1
+          Copy-Item packaging/create_shortcut.ps1 packaging-output/Phylax/create_shortcut.ps1
+          Copy-Item packaging/verify_windows.ps1 packaging-output/Phylax/verify_windows.ps1
+          Get-ChildItem packaging-output/Phylax | Format-Table Name,Length
       - name: Create Windows shortcut
         shell: pwsh
-        run: ./packaging/create_shortcut.ps1 -Executable (Resolve-Path packaging-output/UPSSizer/UPSSizer.exe).Path -ShortcutPath (Join-Path (Resolve-Path packaging-output/UPSSizer).Path "UPSSizer.lnk")
+        run: ./packaging/create_shortcut.ps1 -Executable (Resolve-Path packaging-output/Phylax/Phylax.exe).Path -ShortcutPath (Join-Path (Resolve-Path packaging-output/Phylax).Path "Phylax.lnk")
       - name: Verify packaged executable, GUI, and shortcut
         id: verify
         shell: pwsh
@@ -135,7 +135,7 @@ jobs:
           $transcript = Join-Path (Resolve-Path packaging-output).Path "verification-transcript.log"
           try {
             Start-Transcript -Path $transcript | Out-Null
-            ./packaging/verify_windows.ps1 -Executable packaging-output/UPSSizer/UPSSizer.exe -ShortcutPath packaging-output/UPSSizer/UPSSizer.lnk -OutputDirectory packaging-output
+            ./packaging/verify_windows.ps1 -Executable packaging-output/Phylax/Phylax.exe -ShortcutPath packaging-output/Phylax/Phylax.lnk -OutputDirectory packaging-output
           }
           finally {
             Stop-Transcript | Out-Null
@@ -171,11 +171,11 @@ jobs:
             });
       - name: Copy verification evidence into portable folder
         shell: pwsh
-        run: Copy-Item packaging-output/smoke/windows_verification.json packaging-output/UPSSizer/windows_verification.json
+        run: Copy-Item packaging-output/smoke/windows_verification.json packaging-output/Phylax/windows_verification.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: UPSSizer-Windows-x64
+          name: Phylax-Windows-x64
           path: packaging-output/
           retention-days: 30
 
@@ -189,22 +189,22 @@ jobs:
       - name: Download portable artifact
         uses: actions/download-artifact@v4
         with:
-          name: UPSSizer-Windows-x64
+          name: Phylax-Windows-x64
           path: clean-vm
       - name: Recreate shortcut for clean-VM path and verify without Python
         shell: pwsh
         run: |
-          $appDir = (Resolve-Path clean-vm/UPSSizer).Path
-          $exe = Join-Path $appDir "UPSSizer.exe"
-          $shortcut = Join-Path $appDir "UPSSizer.lnk"
+          $appDir = (Resolve-Path clean-vm/Phylax).Path
+          $exe = Join-Path $appDir "Phylax.exe"
+          $shortcut = Join-Path $appDir "Phylax.lnk"
           & (Join-Path $appDir "create_shortcut.ps1") -Executable $exe -ShortcutPath $shortcut
           & (Join-Path $appDir "verify_windows.ps1") -Executable $exe -ShortcutPath $shortcut -OutputDirectory clean-vm/verification
           Copy-Item clean-vm/verification/smoke/windows_verification.json (Join-Path $appDir "clean_vm_verification.json")
           Get-ChildItem $appDir | Format-Table Name,Length
       - uses: actions/upload-artifact@v4
         with:
-          name: UPSSizer-clean-Windows-verification
+          name: Phylax-clean-Windows-verification
           path: |
             clean-vm/verification/
-            clean-vm/UPSSizer/clean_vm_verification.json
+            clean-vm/Phylax/clean_vm_verification.json
           retention-days: 30

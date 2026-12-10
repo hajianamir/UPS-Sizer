@@ -4,7 +4,7 @@ import math
 import pytest
 from pydantic import ValidationError
 
-from ups_sizer.core.ups_sizing import (
+from phylax.core.ups_sizing import (
     UPSOperatingPoint, UPSOverloadPoint, UPSProduct,
     ieee519_current_limits, load_ups_catalog, size_ups,
 )

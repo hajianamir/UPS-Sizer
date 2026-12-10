@@ -1,7 +1,7 @@
 from pathlib import Path
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 from openpyxl import load_workbook
-from ups_sizer.gui.main_window import MainWindow
+from phylax.gui.main_window import MainWindow
 
 
 def test_export_pdf_excel_and_bom_from_gui(qtbot, tmp_path, monkeypatch):

@@ -3,7 +3,7 @@
 The accepted UPS workspace (``MainWindow``) is embedded unchanged as the
 first page; the three new screening modules are sibling pages. The shell
 owns module navigation, the window title, the theme toggle, and the
-app-level ``.powersizer`` workspace save/load. Page widgets persist for the
+app-level ``.phylax`` workspace save/load. Page widgets persist for the
 application lifetime, so per-module inputs and results survive navigation.
 """
 from __future__ import annotations
@@ -51,7 +51,7 @@ class PlatformWelcomeDialog(QDialog):
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
-        self.setWindowTitle("Welcome to UPS Sizer")
+        self.setWindowTitle("Welcome to Phylax")
         self.resize(640, 460)
         layout = QVBoxLayout(self)
         title = QLabel("Power Screening Desk — UPS • Generator • Charger • Solar")
@@ -63,7 +63,7 @@ class PlatformWelcomeDialog(QDialog):
             "<b>Battery Charger DC</b> or <b>Solar PV Off-Grid</b>.<br>"
             "2. Enter parameters, click <b>Calculate</b>, review warnings and the block diagram.<br>"
             "3. Export a per-module <b>PDF/Excel</b> report, or save all four modules as one "
-            "<b>.powersizer</b> workspace.<br><br>"
+            "<b>.phylax</b> workspace.<br><br>"
             "Manufacturer data, protection, and local code compliance must be verified by a "
             "qualified engineer. All catalogs and calculations are available offline."
         )
@@ -82,7 +82,7 @@ class ShellWindow(QMainWindow):
 
     def __init__(self):
         super().__init__()
-        self.settings = QSettings("UPS Sizer", "UPS Sizer")
+        self.settings = QSettings("Phylax", "Phylax")
         self.setWindowIcon(QIcon(str(Path(__file__).parent / "resources" / "app.ico")))
         self.resize(1500, 950)
         self.ups_window = MainWindow()
@@ -146,7 +146,7 @@ class ShellWindow(QMainWindow):
         self.stack.setCurrentIndex(index)
         self.tree.setCurrentItem(self.tree.topLevelItem(index))
         title = next(module[1] for module in MODULES if module[0] == key)
-        self.setWindowTitle(f"UPS Sizer {APP_VERSION} — {title}")
+        self.setWindowTitle(f"Phylax {APP_VERSION} — {title}")
         # The embedded UPS page has its own theme buttons; re-apply the shell
         # theme on navigation so both panes follow the shared setting.
         self._apply_theme()
@@ -190,7 +190,7 @@ class ShellWindow(QMainWindow):
 
     def save_workspace(self) -> None:
         path, _ = QFileDialog.getSaveFileName(
-            self, "Save workspace", str(data_dir() / "project.powersizer"), "PowerSizer workspace (*.powersizer)")
+            self, "Save workspace", str(data_dir() / "project.phylax"), "Phylax workspace (*.phylax)")
         if not path:
             return
         try:
@@ -206,7 +206,7 @@ class ShellWindow(QMainWindow):
 
     def open_workspace(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
-            self, "Open workspace", str(data_dir()), "PowerSizer workspace (*.powersizer)")
+            self, "Open workspace", str(data_dir()), "Phylax workspace (*.phylax)")
         if not path:
             return
         try:

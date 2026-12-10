@@ -2,7 +2,7 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
-from ups_sizer.diagrams.sld import generate_sld_graphviz_dot, generate_sld_svg, svg_to_png
+from phylax.diagrams.sld import generate_sld_graphviz_dot, generate_sld_svg, svg_to_png
 
 
 def config(**updates):
@@ -31,7 +31,7 @@ def test_sld_renders_valid_svg_for_topologies(updates):
 def test_uniwire_is_primary_when_available():
     pytest.importorskip("uniwire")
     svg = generate_sld_svg(config(), backend="uniwire")
-    assert 'data-ups-sizer-renderer="uniwire"' in svg
+    assert 'data-phylax-renderer="uniwire"' in svg
     ET.fromstring(svg)
 
 

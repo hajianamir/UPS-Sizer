@@ -24,7 +24,7 @@ def _config_summary(config: dict) -> str:
 
 
 def _tag_renderer(svg: str, renderer: str) -> str:
-    marker = f'data-ups-sizer-renderer="{renderer}"'
+    marker = f'data-phylax-renderer="{renderer}"'
     if "<svg " in svg:
         return svg.replace("<svg ", f"<svg {marker} ", 1)
     return svg
@@ -35,7 +35,7 @@ def _uniwire_svg(config: dict) -> str:
 
     dual = config.get("dual_bus", False) or config.get("redundancy") in ("2N", "2(N+1)")
     system = "3P+N" if config.get("input_phases", 3) == 3 else "1P+N"
-    title = f"UPS Sizer conceptual SLD — {_config_summary(config)} — NOT FOR WIRING"
+    title = f"Phylax conceptual SLD — {_config_summary(config)} — NOT FOR WIRING"
     # Construct the complete document in one pass using explicit element references.
     with Installation(title, earthing="TN-S", system=system, un=f"{config.get('input_voltage', 400):g} V") as inst:
         for train in ("A", "B") if dual else ("A",):
@@ -87,7 +87,7 @@ def _uniwire_svg(config: dict) -> str:
 def _builtin_svg(config: dict) -> str:
     dual = config.get("dual_bus", False) or config.get("redundancy") in ("2N", "2(N+1)")
     width, height = (1500, 980) if dual else (1400, 760)
-    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" data-ups-sizer-renderer="builtin-svg">']
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" data-phylax-renderer="builtin-svg">']
     parts.append('<style>.box{fill:#eaf2f8;stroke:#2c3e50;stroke-width:2}.dc{fill:#fef9e7;stroke:#b7950b;stroke-width:2}.txt{font-family:Arial,sans-serif;font-size:13px;fill:#2c3e50}.small{font-family:Arial,sans-serif;font-size:11px;fill:#555}.line{stroke:#2c3e50;stroke-width:2;fill:none}.dash{stroke:#7f8c8d;stroke-width:1.5;stroke-dasharray:6 4;fill:none}.warn{fill:#c0392b;font-weight:bold}</style>')
     parts.append(f'<rect width="{width}" height="{height}" fill="white"/>')
     parts.append(f'<text x="24" y="30" class="txt" font-size="19" font-weight="bold">CONCEPTUAL UPS SINGLE-LINE DIAGRAM — NOT FOR WIRING</text>')
