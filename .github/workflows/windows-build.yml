@@ -269,7 +269,7 @@ jobs:
           $transcript = Join-Path (Resolve-Path installer-output).Path "install-verify-transcript.log"
           try {
             Start-Transcript -Path $transcript | Out-Null
-            ./packaging/verify_installer.ps1 -SetupExe installer-output/Phylax-Setup.exe -WorkDir installer-output/install-verify
+            ./packaging/verify_installer.ps1 -SetupExe installer-output/Phylax-Setup.exe -WorkDir installer-output/install-verify -PortableExe packaging-output/Phylax/Phylax.exe
           }
           finally {
             Stop-Transcript | Out-Null
@@ -359,7 +359,7 @@ jobs:
           $transcript = Join-Path (Resolve-Path clean-vm).Path "install-verify-transcript.log"
           try {
             Start-Transcript -Path $transcript | Out-Null
-            & (Join-Path $appDir "verify_installer.ps1") -SetupExe (Resolve-Path clean-vm-installer/Phylax-Setup.exe).Path -WorkDir clean-vm/install-verify
+            & (Join-Path $appDir "verify_installer.ps1") -SetupExe (Resolve-Path clean-vm-installer/Phylax-Setup.exe).Path -WorkDir clean-vm/install-verify -PortableExe (Join-Path $appDir "Phylax.exe")
           }
           finally {
             Stop-Transcript | Out-Null

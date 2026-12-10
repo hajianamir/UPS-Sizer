@@ -127,6 +127,15 @@ def test_build_script_reuses_portable_output_without_rebuilding():
     assert "pip install" not in lowered
 
 
+def test_installer_verification_proves_byte_identity_with_portable():
+    script = (ROOT / "packaging" / "verify_installer.ps1").read_text(encoding="utf-8")
+    assert "PortableExe" in script
+    assert "Get-FileHash" in script
+    assert "Installed exe differs from the portable exe" in script
+    workflow = (ROOT / ".github" / "workflows" / "windows-build.yml").read_text(encoding="utf-8")
+    assert workflow.count("-PortableExe") == 2  # build job and clean-VM job
+
+
 def test_sign_script_supports_optional_authenticode_signing():
     script = SIGN_PS1.read_text(encoding="utf-8")
     assert "signtool" in script.lower()

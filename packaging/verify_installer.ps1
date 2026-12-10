@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$SetupExe,
-    [string]$WorkDir = "installer-verification"
+    [string]$WorkDir = "installer-verification",
+    [string]$PortableExe = ""
 )
 
 <#
@@ -89,6 +90,12 @@ Wait-ForCondition "Installed executable appears" { Test-Path -LiteralPath $insta
 if (-not (Test-Path -LiteralPath $installedExe)) { throw "Installed executable missing: $installedExe" }
 $installed = Get-Item -LiteralPath $installedExe
 Write-Stamp "Installed: $($installed.FullName) ($($installed.Length) bytes)"
+if ($PortableExe -ne "") {
+    $portableHash = (Get-FileHash (Resolve-Path $PortableExe).Path -Algorithm SHA256).Hash
+    $installedHash = (Get-FileHash $installedExe -Algorithm SHA256).Hash
+    if ($portableHash -ne $installedHash) { throw "Installed exe differs from the portable exe" }
+    Write-Stamp "Installed exe is byte-identical to the portable exe (SHA256 $installedHash)"
+}
 
 # 2) Installed-app parity: the installed binary passes the packaged smoke test.
 $smokeDir = Join-Path $workPath "installed-smoke"
