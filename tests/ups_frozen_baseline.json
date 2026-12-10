@@ -1,6 +1,6 @@
 {
- "generated_from_commit": "94319e2457292473c87848a0161c6fb2333a4de0",
- "note": "Phylax 2.0.0 freeze of the UPS engine/GUI/catalogs/tests/help sources. The compiled .chm is a CI build artifact (validated by test_help.py ITSF/size checks) and chm-build.log is transient; neither is hash-pinned. __main__.py entry/smoke is the only UPS-side file allowed to change (navigation shell).",
+ "generated_from_commit": "1445063b2ff6d07cd5740d359c8a97e90b143e1b",
+ "note": "Phylax 2.0.0 freeze of the UPS engine/GUI/catalogs/tests/help sources. The compiled .chm is a CI build artifact (validated by test_help.py ITSF/size checks) and chm-build.log is transient; neither is hash-pinned. __main__.py entry/smoke is the only UPS-side file allowed to change (navigation shell). GUI skin (main_window.py icons/help delegation + light/dark QSS) deliberately modernized; engines, catalogs, help sources and accepted GUI behaviors unchanged.",
  "files": {
   "phylax/catalogs/csb.json": "8d4edddd1084327a305f7d6b63217798068591309256775f19a77fbbea489024",
   "phylax/catalogs/enersys.json": "e82e89bdf175841020450002bb5cb3e742bbc2d67a5d0ba8c9d9e67f8d4c0737",
@@ -26,10 +26,10 @@
   "phylax/core/ventilation.py": "3f1cabfc0e056e8a80609eb52d461549d9595a92cf13e5d14051f173dff04c09",
   "phylax/diagrams/curves.py": "7448358d34b5bd22b06e019ebe367836145fa48e1e528cb262825e6594881ebc",
   "phylax/diagrams/sld.py": "367172212c5cbe275fe0fdd8a8273b0ccd6df412efabe1ab696a4c6f750cf700",
-  "phylax/gui/main_window.py": "8f505b187e50d0a9c3856a7326a8b861bef0a9282ca93d22e1a2d63f2ae7d34f",
+  "phylax/gui/main_window.py": "4c4b0c47ae11c2cd5f39bcd0e6659760a9bcfeddde57102d8d71fe86df042e84",
   "phylax/gui/resources/app.ico": "da4cbf7ee9c3c5cf070d5c1d7251832a3f5d581bd65804d6050ee9578efbd2a1",
-  "phylax/gui/resources/dark.qss": "19f9dddf047132294d20a964877e879ea1ce0d74e62d7d806626f777a1c4c85e",
-  "phylax/gui/resources/light.qss": "c23e59f9f5220e73f97ce6ffdc0853ca42012f93152d55eb71a55253aad4ae97",
+  "phylax/gui/resources/dark.qss": "7173c502cbfca1c19eb10483723ce15dd210e5cd8a7c19f0c5b2ef4ee7434789",
+  "phylax/gui/resources/light.qss": "b76ed50bdb3ffcad96918be43f1b1882d172fa964f3d0838225a9607e46c2e3b",
   "phylax/gui/widgets/plot_canvas.py": "f486d730e92e4cd7fe11f769db758bad29d77018c802850cdf103131cc3491e8",
   "phylax/help/Phylax_Help.hhc": "af79bc19618e1c35b8a13620a8e4e98838a70a29ad42d1f0047cfe92ba5f7f3c",
   "phylax/help/Phylax_Help.hhk": "475612b29d18015cf5c5720eed6dd2b06eb3c68c860fcaa55955842947fa8f01",
