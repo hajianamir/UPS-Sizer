@@ -333,3 +333,9 @@ Not yet performed:
 - Fixed module-page spin-box precision ordering (diesel no-load default 0.025 was stored as 0.03 on the GUI path only).
 - Frozen baseline re-pinned for the deliberate audit touch set (16 hashes); justification and before/after record in section 11.5; parity scenarios in `tests/test_numeric_parity.py`; help rewritten and CHM rebuilt by CI.
 - Verification: **406 tests passed**, core coverage **92.52%** (≥ 90 gate), 7/7 snapshots unchanged, source smoke **PASS** (250 kVA / 40 A / 6 panels). Windows run 48681285007 FULL SUCCESS (Linux test, Windows build, help-in-exe, desktop evidence, clean-VM dual verification).
+
+### 2026-12-11 — Verification-audit findings F-1–F-11 dispositioned with tests
+
+- All eleven findings re-verified against post-2026-12-10 code and dispositioned in section 11.6: F-1/F-2/F-3 calculation and catalog errors fixed, F-4/F-5/F-7 corrected, F-6 pinned (was already handled), F-8 kept on the correct average-current basis with a new low-PF peak warning, F-9/F-10/F-11 precision fixes.
+- The F-3 tripwire caught a second same-class slip the audit missed (CSB HR1221W per-cell row); both rows removed, none invented.
+- Verification: **420 tests passed** (14 new), core coverage **92.65%** (≥ 90 gate), snapshots unchanged, source smoke **PASS**. Windows run 48801356008 FULL SUCCESS; CHM rebuilt by CI.
