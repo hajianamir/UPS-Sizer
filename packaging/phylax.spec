@@ -1,6 +1,15 @@
 # -*- mode: python ; coding: utf-8 -*-
 # Windows one-file, windowed build. Equivalent to:
 # pyinstaller --onefile --windowed --name Phylax --icon assets/app.ico run_app.py
+#
+# Bundled asset groups (single PyInstaller run; the Inno installer in
+# installer/ wraps this exact output and never rebuilds it):
+#   phylax/catalogs            screening catalogs (JSON)
+#   phylax/gui/resources       light/dark QSS, app icon, Lucide SVG icon set
+#                              (icons/*.svg), bundled Inter + JetBrains Mono
+#                              variable fonts (fonts/*.ttf)
+#   phylax/help                compiled CHM container + HTML topic sources
+#   assets/app.ico             Windows application/exe icon
 from pathlib import Path
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 

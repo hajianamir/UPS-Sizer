@@ -116,6 +116,37 @@ The accepted UPS module above is preserved unchanged and embedded in a navigatio
 - Solar catalogs are generic templates and city PSH rows are illustrative values; string/MPPT design, protection, structures, shading, and dispatch are not designed.
 - Block diagrams are conceptual screening drawings, not wiring documents.
 
+## Extension: Phylax 2.0.0 modernization and dual-channel packaging (branch `arena/a3780bbf-ups-sizer`)
+
+The accepted four-module screening platform above is preserved behaviorally and given a presentation-layer-only modernization (design-token theme system, custom widget set, restyled shell/pages/plots/diagrams/dialogs, Lucide icons, Inter/JetBrains Mono fonts) plus a second distribution channel: a thin Inno Setup installer that wraps the exact same portable bytes. No numeric result, unit, label wording, message string, window title, module name, or navigation entry changed.
+
+### Extension scope
+
+| Area | Implementation | Evidence |
+|---|---|---|
+| Token theme system | Central `ThemeManager` + Light/Dark QSS regenerated from `theme/tokens.py` by `scripts/regen_qss.py`; window-level QSS with palette-only fast path | `phylax/gui/theme/`, `scripts/regen_qss.py`, `tests/test_theme_tokens.py` |
+| Widget set | 15 `PS*` QWidget subclasses (buttons, cards, badges, banners, meters, steppers) + plot/SLD chrome theming + SVG recoloring | `phylax/gui/widgets/`, `tests/test_ps_widgets.py` |
+| Restyle | Shell, 4 module pages, welcome/settings/about, report CSS (teal accents, data bytes unchanged), refreshed `app.ico` | `tests/test_modern_ui.py`, `tests/test_shell.py`, PNG snapshot baselines |
+| Fonts/icons | Bundled Inter + JetBrains Mono (SIL OFL) and 25 Lucide SVGs (ISC), no runtime download | `phylax/gui/resources/fonts/`, `phylax/gui/resources/icons/`, `LICENSES.md` |
+| Installer | Inno 6 `installer/phylax.iss` (stable AppId, admin+dialog dual mode, `UsePreviousAppDir` upgrade, data-keep uninstall prompt); `installer/build.ps1` refuses to run without the already-built portable output and never invokes PyInstaller; optional Authenticode via `scripts/sign.ps1` | `installer/`, `tests/test_installer.py` |
+| Verification | `packaging/verify_installer.ps1`: silent install, installed-exe SHA256 byte-identity with portable, installed-app smoke parity, single-ARP-entry upgrade, shortcut-target check, silent uninstall removing app + ARP while keeping user data; run by both the build job and the no-Python clean-VM job | `.github/workflows/windows-build.yml`, `tests/test_packaging.py` |
+| Docs | README download-options section (portable vs installer, silent flags, same-binary guarantee) | `README.md` |
+
+### Extension verification
+
+- Local Linux: full suite green (374 passed at the packaging sign-off commit, plus the byte-identity regression test on top), core coverage 93.52% (≥90% gate); the 4 numeric-parity scenarios replay byte-identical values and the Light/Dark snapshot baselines hold at 100%/150%.
+- Frozen proof: `tests/test_ups_frozen.py` + `tests/ups_frozen_baseline.json` (62 files) regenerated for the added packaging tests — every engine, catalog, validation, diagram, and help entry remains byte-identical to the accepted state; only `tests/test_packaging.py` (added regression tests) differs.
+- Packaging run: https://github.com/hajianamir/UPS-Sizer/actions/runs/48660337134 — commit `fa58314`, completed 2026-12-10 22:29 UTC; `test`, `windows-build`, and `windows-clean-vm` all **PASS**, including the 5-assert silent installer verification on both the build VM and the no-Python clean VM.
+- Artifacts: `Phylax-Windows-x64` 88,019,431 B; `Phylax-Setup` 89,187,348 B; `Phylax-clean-Windows-verification` 1,983,236 B; `test-and-smoke-results` 1,001,614 B.
+- Windows-only fixes during verification (all covered by tests): Inno relative paths resolve against the script dir; in-script `#define` defaults must be `#ifndef`-guarded or they overwrite iscc `/D` overrides; PowerShell `&` does not wait for GUI-subsystem exes (use `Start-Process` + bounded `WaitForExit`, never `$LASTEXITCODE` or unbounded `-Wait`); PowerShell has no function hoisting; `/SUPPRESSMSGBOXES` does not suppress `[Code]` `MsgBox` calls (the uninstall prompt needs an `UninstallSilent()` guard); CI publishes transcripts/check-runs as diagnostics because step logs are not API-readable.
+
+### Extension limitations (in addition to the lists below)
+
+- The CI-built installer is unsigned (release signing via `scripts/sign.ps1` needs a publisher certificate that CI does not hold); Windows SmartScreen will warn on first download.
+- Silent uninstall always keeps `%APPDATA%\\Phylax` user data by design; only the interactive uninstall offers deletion, and the offer appears only when the data directory exists.
+- Shortcut/ARP/icon assertions run headless in CI; interactive Start Menu behavior on a physical desktop is not proven beyond the COM shortcut-activation probe.
+- The token theme changes presentation only; WCAG AA contrast was verified programmatically, not by a human-factors review.
+
 ## Not verified / still required
 
 The following are **not confirmed** by this manifest:

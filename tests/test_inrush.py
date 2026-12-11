@@ -197,3 +197,11 @@ def test_excel_and_curve_include_inrush(tmp_path):
     assert startup_sheet["E2"].value == pytest.approx(69.0)
     figure = inrush_curve_figure(results["inrush"]["events"], design_kva=10, installed_kva=15, surviving_kva=15)
     assert figure.axes[0].get_ylabel()
+
+
+def test_low_pf_inrush_warns_about_peak_current():
+    # F-8: the DC current screen is an average; low-PF peaks exceed it.
+    low = calculate_sizing(config([event(pf=0.25)]), battery_model())
+    assert any("peak/ripple current" in warning for warning in low["warnings"])
+    high = calculate_sizing(config([event(pf=0.9)]), battery_model())
+    assert not any("peak/ripple current" in warning for warning in high["warnings"])

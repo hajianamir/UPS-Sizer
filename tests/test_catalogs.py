@@ -57,3 +57,42 @@ def test_duplicate_power_rows_rejected():
     with pytest.raises(ValueError):
         BatteryModel(model="X", brand="Y", chemistry="VRLA/AGM", nominal_voltage=12,
                      capacity_c20_ah=10, constant_power_rows=[row, row])
+
+
+def test_discharge_rows_are_within_energy_envelope_of_rated_capacity():
+    """F-3 guard: every power/current row must imply 8–125% of the model's
+    largest C-rating in delivered Ah (catches unit/column transcription slips
+    like the removed LC-P12200BP power rows, which duplicated the A column at
+    ~1/10 of the physical value, and the HR1221W per-cell row at 1/6)."""
+    checked = 0
+    for model in load_catalog():
+        ratings = [v for v in (model.capacity_c8_ah, model.capacity_c10_ah, model.capacity_c20_ah) if v]
+        assert ratings, f"{model.model} has no capacity rating"
+        reference = max(ratings)
+        rows = ([(r.watts_per_block / model.nominal_voltage, r.runtime_minutes, "power")]
+                for r in model.constant_power_rows)
+        rows = list(rows) + [[(r.current_a, r.runtime_minutes, "current")]
+                             for r in model.discharge_current_rows]
+        for ((amps, minutes, kind),) in rows:
+            fraction = amps * minutes / 60 / reference
+            assert 0.08 <= fraction <= 1.25, (
+                f"{model.model} {kind} row {minutes:g} min implies {fraction:.3f} of rated Ah")
+            checked += 1
+    assert checked > 0, "envelope test must cover at least one discharge row"
+
+
+def test_power_and_current_rows_agree_where_both_exist():
+    """F-3 guard: where a model carries both row types at one duration, the
+    power row must sit inside the current row's I×V envelope."""
+    for model in load_catalog():
+        currents = {r.runtime_minutes: r for r in model.discharge_current_rows}
+        for power in model.constant_power_rows:
+            current = currents.get(power.runtime_minutes)
+            if current is None:
+                continue
+            cutoff = min(power.end_voltage_per_cell, current.end_voltage_per_cell)
+            lower = current.current_a * model.cells_per_block * cutoff * 0.8
+            upper = current.current_a * model.nominal_voltage * 1.25
+            assert lower <= power.watts_per_block <= upper, (
+                f"{model.model} {power.runtime_minutes} min: {power.watts_per_block} W outside "
+                f"[{lower:.0f}, {upper:.0f}] W envelope of {current.current_a} A")

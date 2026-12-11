@@ -75,6 +75,25 @@ def transient_report_rows(ups_selection: dict | None) -> list[dict[str, Any]]:
     return rows
 
 
+def _backfill_kw_metrics(selected: dict[str, Any], demand: dict[str, Any]) -> None:
+    """Derive kW metrics product-backed selections do not store explicitly.
+
+    frame screens already carry installed_kw/normal_load_kw_pct; eligible
+    products carry module_kw/total_modules, from which installed and normal
+    kW metrics follow from design demand. Nothing is invented: every value is
+    a ratio of stored demand to stored nameplate ratings.
+    """
+    module_kw = selected.get("module_kw") or 0
+    total = selected.get("total_modules") or 0
+    design_kw = (demand or {}).get("design_load_kw") or 0
+    if module_kw and total:
+        selected.setdefault("installed_kw", total * module_kw)
+        if selected["installed_kw"]:
+            selected.setdefault("normal_load_kw_pct", design_kw / selected["installed_kw"] * 100.0)
+    if selected.get("post_failure_load_kw_pct") is None and selected.get("post_failure_kw_pct") is not None:
+        selected["post_failure_load_kw_pct"] = selected["post_failure_kw_pct"]
+
+
 def _table(rows: list[list[Any]], widths: list[float], styles: ParagraphStyle, header: bool = True) -> LongTable:
     converted = [[_para(cell, styles) for cell in row] for row in rows]
     table = LongTable(converted, colWidths=widths, repeatRows=1 if header else 0, hAlign="LEFT")
@@ -86,7 +105,7 @@ def _table(rows: list[list[Any]], widths: list[float], styles: ParagraphStyle, h
         ("FONTSIZE", (0, 0), (-1, -1), 8),
     ]
     if header:
-        commands += [("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#2c3e50")),
+        commands += [("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0c6e88")),
                      ("TEXTCOLOR", (0, 0), (-1, 0), colors.white)]
     table.setStyle(TableStyle(commands))
     return table
@@ -117,8 +136,8 @@ def build_pdf_report(output_path: Path | str, project: dict, results: dict,
     styles = getSampleStyleSheet()
     normal = ParagraphStyle("UPSNormal", parent=styles["Normal"], fontName=_font(), fontSize=8.5, leading=12)
     small = ParagraphStyle("UPSSmall", parent=normal, fontSize=7, leading=9)
-    title = ParagraphStyle("UPSTitle", parent=styles["Title"], fontName=_font() + "-Bold" if _font() == "DejaVuSans" else "Helvetica-Bold", fontSize=21, leading=25, textColor=colors.HexColor("#1f618d"))
-    heading = ParagraphStyle("UPSHeading", parent=styles["Heading2"], fontName=_font(), fontSize=13, leading=17, textColor=colors.HexColor("#2471a3"), spaceBefore=10, spaceAfter=6)
+    title = ParagraphStyle("UPSTitle", parent=styles["Title"], fontName=_font() + "-Bold" if _font() == "DejaVuSans" else "Helvetica-Bold", fontSize=21, leading=25, textColor=colors.HexColor("#0b5a70"))
+    heading = ParagraphStyle("UPSHeading", parent=styles["Heading2"], fontName=_font(), fontSize=13, leading=17, textColor=colors.HexColor("#0c6e88"), spaceBefore=10, spaceAfter=6)
     warning_style = ParagraphStyle("UPSWarning", parent=normal, textColor=colors.HexColor("#a93226"), backColor=colors.HexColor("#fdedec"), borderPadding=7, spaceAfter=8)
     centered = ParagraphStyle("UPSCentered", parent=normal, alignment=TA_CENTER)
 
@@ -150,8 +169,9 @@ def build_pdf_report(output_path: Path | str, project: dict, results: dict,
     story.append(Paragraph("2. Requirements-Based UPS Selection", heading))
     ups_selection = results.get("ups_selection")
     if ups_selection:
-        selected_ups = ups_selection.get("selected", {})
+        selected_ups = dict(ups_selection.get("selected", {}))
         demand = ups_selection.get("demand", {})
+        _backfill_kw_metrics(selected_ups, demand)
         ups_rows = [
             ["Item", "Result"],
             ["Selection status", ups_selection.get("status", "")],
@@ -350,7 +370,7 @@ def build_excel_report(output_path: Path | str, project: dict, results: dict) ->
             ws.append([json.dumps(v, ensure_ascii=False, sort_keys=True) if isinstance(v, (dict, list)) else v for v in row])
         for cell in ws[1]:
             cell.font = Font(bold=True, color="FFFFFF")
-            cell.fill = PatternFill("solid", fgColor="2C3E50")
+            cell.fill = PatternFill("solid", fgColor="0C6E88")
         ws.freeze_panes = "A2"
         ws.auto_filter.ref = ws.dimensions
         for index, width in enumerate(widths or [30] * len(headers), start=1):
@@ -374,9 +394,14 @@ def build_excel_report(output_path: Path | str, project: dict, results: dict) ->
             ["governing_transient_duration_s", ups_selection.get("demand", {}).get("governing_transient_duration_s")],
             ["governing_transient_source", ups_selection.get("demand", {}).get("governing_transient_source")],
             ["governing_transient_name", ups_selection.get("demand", {}).get("governing_transient_name")],
-            ["module_kva", selected_ups.get("module_kva")], ["total_modules", selected_ups.get("total_modules")],
-            ["installed_kva", selected_ups.get("installed_kva")], ["normal_load_pct", selected_ups.get("normal_load_pct")],
+            ["module_kva", selected_ups.get("module_kva")], ["module_kw", selected_ups.get("module_kw")],
+            ["total_modules", selected_ups.get("total_modules")],
+            ["installed_kva", selected_ups.get("installed_kva")], ["installed_kw", selected_ups.get("installed_kw")],
+            ["normal_load_pct", selected_ups.get("normal_load_pct")], ["normal_load_kw_pct", selected_ups.get("normal_load_kw_pct")],
             ["post_failure_load_pct", selected_ups.get("post_failure_load_pct")],
+            ["post_failure_load_kw_pct", selected_ups.get("post_failure_load_kw_pct", selected_ups.get("post_failure_kw_pct"))],
+            ["governing_capacity", ups_selection.get("screen", {}).get("governing_capacity")],
+            ["site_derating_factor", ups_selection.get("screen", {}).get("site_derating", {}).get("combined_factor")],
             ["selection_basis", ups_selection.get("selection_basis", selected_ups.get("basis"))],
             ["manufacturer", selected_ups.get("manufacturer")], ["model", selected_ups.get("model")],
             ["evidence", selected_ups.get("evidence")], ["conditions", selected_ups.get("conditions")],

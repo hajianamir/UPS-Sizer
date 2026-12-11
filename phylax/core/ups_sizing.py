@@ -23,6 +23,23 @@ STANDARD_FRAME_KVA = [
 IEC_CLASS_RANK = {"VFD": 1, "VI": 2, "VFI": 3}
 DYNAMIC_CLASS_RANK = {"3": 1, "2": 2, "1": 3}
 
+# Generic frame-screen defaults. A UPS has independent kVA and kW ratings and
+# neither may be exceeded (APC White Paper 15; Schneider/Eaton sizing guides):
+# size on kW, then check kVA. Mathematical frames carry a generic output power
+# factor (0.9 is typical for three-phase double-conversion; older units are
+# often 0.8, modern IT units often unity) so the kW rating governs when it
+# should. Site derating follows the documented-typical UPS practice of full
+# rating to 1000 m / 40 C, 1%/100 m above, 1.5%/C above (editable overrides).
+GENERIC_FRAME_OUTPUT_PF = 0.9
+GENERIC_UPS_ALTITUDE_REF_M = 1000.0
+GENERIC_UPS_ALTITUDE_DERATE_PCT_PER_100M = 1.0
+GENERIC_UPS_TEMP_REF_C = 40.0
+GENERIC_UPS_TEMP_DERATE_PCT_PER_C = 1.5
+# Generic double-conversion inverter overload screen (Eaton 93E-class and
+# LAWA-style guide-spec envelopes: 125% for 10 min, 150% for 1 min). This is a
+# screening envelope only; the manufacturer overload curve always governs.
+GENERIC_INVERTER_OVERLOAD = ((125.0, 600.0), (150.0, 60.0))
+
 
 class InrushEvent(BaseModel):
     """Aggregate UPS-output current during one simultaneous startup event.
@@ -85,6 +102,12 @@ class UPSRequirements(BaseModel):
     architecture_preference: Literal["auto", "modular", "monolithic"] = "auto"
     preferred_module_kva: float | None = Field(default=None, gt=0, le=100000)
     available_frames: list[float] = Field(default_factory=lambda: list(STANDARD_FRAME_KVA))
+    frame_output_pf: float = Field(default=GENERIC_FRAME_OUTPUT_PF, ge=0.5, le=1.0)
+    load_pf_leading: bool = False
+    ups_altitude_ref_m: float = Field(default=GENERIC_UPS_ALTITUDE_REF_M, ge=0, le=10000)
+    ups_altitude_derate_pct_per_100m: float = Field(default=GENERIC_UPS_ALTITUDE_DERATE_PCT_PER_100M, ge=0, le=20)
+    ups_temp_ref_c: float = Field(default=GENERIC_UPS_TEMP_REF_C, ge=-50, le=80)
+    ups_temp_derate_pct_per_c: float = Field(default=GENERIC_UPS_TEMP_DERATE_PCT_PER_C, ge=0, le=20)
     require_product_evidence: bool = True
     confirm_product_conditions: bool = False
     dc_min_voltage: float | None = Field(default=None, gt=0)
@@ -286,34 +309,102 @@ def _module_counts(base: int, scheme: str) -> tuple[int, int, int]:
     raise ValueError(f"Unknown redundancy scheme: {scheme}")
 
 
+def ups_site_derating(req: UPSRequirements) -> dict[str, Any]:
+    """Return generic UPS site-derating factors with an auditable basis.
+
+    Documented-typical practice holds full UPS rating to 1000 m and 40 C and
+    derates 1% per 100 m above and 1.5% per C above (editable on the
+    requirements model). Product datasheets always override this screen.
+    """
+    altitude_excess_m = max(0.0, req.altitude_m - req.ups_altitude_ref_m)
+    altitude_factor = max(0.0, 1.0 - altitude_excess_m / 100.0 * req.ups_altitude_derate_pct_per_100m / 100.0)
+    temp_excess_c = max(0.0, req.max_ambient_c - req.ups_temp_ref_c)
+    temp_factor = max(0.0, 1.0 - temp_excess_c * req.ups_temp_derate_pct_per_c / 100.0)
+    combined = altitude_factor * temp_factor
+    return {
+        "altitude_factor": altitude_factor,
+        "temperature_factor": temp_factor,
+        "combined_factor": combined,
+        "altitude_excess_m": altitude_excess_m,
+        "temperature_excess_c": temp_excess_c,
+        "basis": (
+            f"Generic UPS screen: full rating to {req.ups_altitude_ref_m:g} m / {req.ups_temp_ref_c:g} C, "
+            f"{req.ups_altitude_derate_pct_per_100m:g}%/100 m above, {req.ups_temp_derate_pct_per_c:g}%/C above; "
+            "confirm the manufacturer derating curves."
+        ),
+    }
+
+
+def generic_overload_screen(load_pct: float, duration_s: float) -> dict[str, Any]:
+    """Screen one duty against the generic inverter overload envelope.
+
+    Returns the envelope point used and whether the duty fits inside it. Any
+    fit is provisional: only the manufacturer overload curve for the exact
+    operating point establishes capability, and duties above 150% rely on
+    static-bypass transfer and fault clearing, which this screen never proves.
+    """
+    if load_pct <= 100.000001:
+        return {"status": "not_required", "envelope_pct": None, "envelope_seconds": None,
+                "detail": "Within continuous rating; no overload evidence needed."}
+    for envelope_pct, envelope_s in GENERIC_INVERTER_OVERLOAD:
+        if load_pct <= envelope_pct + 1e-9:
+            fits = duration_s <= envelope_s + 1e-9
+            return {"status": "within_generic_envelope" if fits else "exceeds_generic_envelope",
+                    "envelope_pct": envelope_pct, "envelope_seconds": envelope_s,
+                    "detail": (f"{load_pct:.1f}% for {duration_s:g} s vs generic {envelope_pct:g}% / {envelope_s:g} s envelope")}
+    return {"status": "beyond_generic_envelope", "envelope_pct": None, "envelope_seconds": None,
+            "detail": (f"{load_pct:.1f}% exceeds the 150% generic envelope; relies on bypass transfer/fault "
+                       "clearing, which requires manufacturer evidence.")}
+
+
 def _screen_configuration(req: UPSRequirements) -> dict[str, Any]:
     frames = sorted(set(req.available_frames))
     candidates: list[dict[str, Any]] = []
     governing_transient = req.governing_transient
+    derating = ups_site_derating(req)
+    if derating["combined_factor"] <= 0:
+        raise ValueError("UPS site derating leaves no usable capacity; check altitude and ambient against the derating references")
+    # Site-derated demand: the frame must cover the load after derating.
+    demand_kva = req.design_kva / derating["combined_factor"]
+    demand_kw = req.design_kw / derating["combined_factor"]
     for frame in frames:
         if req.preferred_module_kva is not None and not math.isclose(frame, req.preferred_module_kva):
             continue
-        base = max(1, math.ceil(req.design_kva / frame - 1e-12))
+        frame_kw = frame * req.frame_output_pf
+        base_kva = max(1, math.ceil(demand_kva / frame - 1e-12))
+        base_kw = max(1, math.ceil(demand_kw / frame_kw - 1e-12))
+        base = max(base_kva, base_kw)
+        governing = "kW" if base_kw > base_kva else ("kW" if math.isclose(base_kw, base_kva) and demand_kw / frame_kw >= demand_kva / frame else "kVA")
         if req.architecture_preference == "monolithic" and base != 1:
             continue
         total, buses, surviving = _module_counts(base, req.redundancy)
         installed_kva = total * frame
+        installed_kw = total * frame_kw
         post_kva_pct = req.design_kva / (surviving * frame) * 100.0
-        if post_kva_pct > 100.000001:
+        post_kw_pct = req.design_kw / (surviving * frame_kw) * 100.0
+        if post_kva_pct > 100.000001 or post_kw_pct > 100.000001:
             continue
         architecture_rank = 0 if req.architecture_preference == "monolithic" or (req.architecture_preference == "auto" and base == 1) else 1
         candidates.append({
             "module_kva": float(frame),
+            "module_kw": float(frame_kw),
+            "frame_output_pf": req.frame_output_pf,
             "base_modules": base,
+            "base_modules_kva": base_kva,
+            "base_modules_kw": base_kw,
+            "governing_capacity": governing,
             "total_modules": total,
             "buses": buses,
             "surviving_modules": surviving,
             "installed_kva": installed_kva,
+            "installed_kw": installed_kw,
             "normal_load_pct": req.design_kva / installed_kva * 100.0,
+            "normal_load_kw_pct": req.design_kw / installed_kw * 100.0,
             "post_failure_load_pct": post_kva_pct,
+            "post_failure_load_kw_pct": post_kw_pct,
             "required_module_kw": req.design_kw / surviving,
             "surviving_kva": surviving * frame,
-            "surviving_kw": surviving * frame * req.output_power_factor,
+            "surviving_kw": surviving * frame_kw,
             "governing_transient_kva": governing_transient["kva"],
             "governing_transient_kw": governing_transient["kw"],
             "governing_transient_duration_s": governing_transient["duration_s"],
@@ -327,9 +418,14 @@ def _screen_configuration(req: UPSRequirements) -> dict[str, Any]:
         raise ValueError("No frame/module combination in the available frame list satisfies the load and redundancy")
     selected = min(candidates, key=lambda row: tuple(row["selection_score"]))
     selected.pop("selection_score")
+    selected["post_failure_worst_pct"] = max(selected["post_failure_load_pct"], selected["post_failure_load_kw_pct"])
+    selected["site_derating"] = derating
+    selected["derated_demand_kva"] = demand_kva
+    selected["derated_demand_kw"] = demand_kw
     selected["states"] = modules_needed(req.design_kva, selected["module_kva"], req.redundancy)["states"]
     if req.architecture_preference == "auto" and selected["base_modules"] == 1:
-        selected["basis"] = "Single-base-module frame preferred when available, then smallest total installed kVA; mathematical screen only"
+        selected["basis"] = ("Single-base-module frame preferred when available, then smallest total installed kVA "
+                             "that satisfies both kVA and kW nameplate ratings after site derating; mathematical screen only")
     else:
         selected["basis"] = "Smallest total installed kVA in the mathematical frame list under the requested architecture; not a manufacturer product recommendation"
     return selected
@@ -591,11 +687,38 @@ def size_ups(requirements: UPSRequirements, products: list[UPSProduct] | None = 
             "surviving continuous kVA or kW rating is exceeded."
         )
     governing_transient = req.governing_transient
-    if governing_transient["kva"] > screen["surviving_kva"] * 1.000001:
+    derate_factor = screen["site_derating"]["combined_factor"]
+    if derate_factor < 1 - 1e-9:
+        warnings.append(
+            f"Site screen derates frame capacity to {derate_factor * 100:.1f}% of nameplate "
+            f"({screen['site_derating']['basis']}); design demand is grossed up to "
+            f"{screen['derated_demand_kva']:.2f} kVA / {screen['derated_demand_kw']:.2f} kW. "
+            "This generic screen never replaces the manufacturer derating curves."
+        )
+    if req.load_pf_leading:
+        warnings.append(
+            "Leading power-factor load declared: verify the frame kW rating and any leading-PF "
+            "derating or capacitive-load limit with the manufacturer; the generic kVA/kW screen "
+            "does not prove capacitive-load capability."
+        )
+    if screen["governing_capacity"] == "kW":
+        warnings.append(
+            f"Active power governs the frame screen: {screen['base_modules_kw']} base module(s) are needed "
+            f"for {req.design_kw:.2f} kW at frame output PF {req.frame_output_pf:g} versus "
+            f"{screen['base_modules_kva']} for {req.design_kva:.2f} kVA. Neither the kVA nor the kW "
+            "nameplate rating may be exceeded."
+        )
+    gov_kva_pct = governing_transient["kva"] / screen["surviving_kva"] * 100.0
+    gov_kw_pct = governing_transient["kw"] / screen["surviving_kw"] * 100.0
+    screen["governing_transient_pct_surviving_kw"] = gov_kw_pct
+    gov_screen = generic_overload_screen(max(gov_kva_pct, gov_kw_pct), governing_transient["duration_s"])
+    screen["generic_overload_screen"] = gov_screen
+    if governing_transient["kva"] > screen["surviving_kva"] * 1.000001 or governing_transient["kw"] > screen["surviving_kw"] * 1.000001:
         warnings.append(
             f"Governing transient '{governing_transient['name']}' reaches "
-            f"{screen['governing_transient_pct_surviving']:.1f}% of surviving continuous kVA. "
-            "The mathematical frame screen does not prove overload or inrush capability."
+            f"{gov_kva_pct:.1f}% of surviving continuous kVA and {gov_kw_pct:.1f}% of surviving continuous kW. "
+            f"Generic overload screen: {gov_screen['detail']}. The mathematical frame screen never proves "
+            "overload or inrush capability; exact manufacturer overload evidence is required."
         )
 
     harmonic_limits = None
@@ -654,9 +777,16 @@ def size_ups(requirements: UPSRequirements, products: list[UPSProduct] | None = 
             {"item": "Required peak duty", "formula": "S_peak = entered peak, or S_design if no peak", "value": req.peak_required_kva, "unit": "kVA"},
             {"item": "Governing transient duty", "formula": "max(continuous design, entered peak, all current-derived inrush events)", "value": governing_transient["kva"], "unit": "kVA"},
             {"item": "Governing transient duration", "formula": "Duration associated with the governing kVA duty", "value": governing_transient["duration_s"], "unit": "s"},
+            {"item": "Site derating factor", "formula": "altitude factor × temperature factor (generic frame screen)", "value": screen["site_derating"]["combined_factor"], "unit": "×"},
+            {"item": "Derated design demand", "formula": "S_design / site derating factor", "value": screen["derated_demand_kva"], "unit": "kVA"},
+            {"item": "Derated design active power", "formula": "P_design / site derating factor", "value": screen["derated_demand_kw"], "unit": "kW"},
+            {"item": "Frame kW rating", "formula": "module kVA × frame output PF", "value": screen["module_kw"], "unit": "kW"},
             {"item": "Installed UPS capacity", "formula": "N_installed = total modules × module kVA", "value": screen["installed_kva"], "unit": "kVA"},
+            {"item": "Installed UPS active capacity", "formula": "N_installed,kW = total modules × module kW", "value": screen["installed_kw"], "unit": "kW"},
             {"item": "Normal UPS loading", "formula": "S_design / N_installed × 100", "value": screen["normal_load_pct"], "unit": "%"},
+            {"item": "Normal UPS active loading", "formula": "P_design / N_installed,kW × 100", "value": screen["normal_load_kw_pct"], "unit": "%"},
             {"item": "Post-failure UPS loading", "formula": "S_design / surviving capacity × 100", "value": screen["post_failure_load_pct"], "unit": "%"},
+            {"item": "Post-failure UPS active loading", "formula": "P_design / surviving kW capacity × 100", "value": screen["post_failure_load_kw_pct"], "unit": "%"},
         ],
     }
     for duty in req.inrush_duties:

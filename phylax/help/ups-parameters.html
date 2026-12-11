@@ -149,9 +149,17 @@
 <article class="parameter" id="ambient-altitude">
 <h3>Maximum UPS ambient and site altitude</h3>
 <p><span class="meta">Physical meaning</span><br>The highest continuous ambient temperature and elevation at which the UPS must deliver its required rating.</p>
-<p><span class="meta">Effect on sizing</span><br>Products are rejected if their documented maximum ambient or altitude is below the site requirement. The application does not invent a generic temperature or altitude derating.</p>
+<p><span class="meta">Effect on sizing</span><br>Products are rejected if their documented maximum ambient or altitude is below the site requirement. The mathematical frame screen applies a documented generic derating — full rating to 1000 m and 40 °C, 1% per 100 m above, 1.5% per °C above — and grosses the design demand up by it; the manufacturer derating curves still govern.</p>
 <div class="formula">Required rating at site = required rating / documented derating factor</div>
 <p><span class="meta">Evidence</span><br>Use manufacturer derating curves and room cooling design. Battery temperature and UPS ambient are separate inputs because they affect different limits.</p>
+</article>
+
+<article class="parameter" id="frame-screen">
+<h3>Frame output PF, governing capacity and the overload envelope</h3>
+<p><span class="meta">Physical meaning</span><br>A UPS frame has independent kVA and kW ratings: frame kW = frame kVA × frame output PF (default 0.9; older three-phase units are often 0.8, modern IT units often unity). Neither rating may be exceeded.</p>
+<p><span class="meta">Effect on sizing</span><br>Base modules are the maximum of the kVA-side and kW-side counts after site derating, and the report names the governing capacity. A leading-PF (capacitive) load must be declared: the generic screen does not prove capacitive-load capability. Duties above continuous rating are compared with a generic double-conversion inverter envelope (125% for 10 min, 150% for 1 min) as a screen only; the manufacturer overload curve always governs, and anything above 150% relies on bypass transfer and fault clearing, which the screen never proves.</p>
+<div class="formula">N<sub>base</sub> = max(ceil(S<sub>derated</sub>/S<sub>frame</sub>), ceil(P<sub>derated</sub>/P<sub>frame</sub>))</div>
+<p><span class="meta">Evidence</span><br>Use the manufacturer nameplate kVA/kW, derating curves and overload curve at the exact operating point. kW usually governs at high load PF and kVA at low PF.</p>
 </article>
 
 <article class="parameter" id="pcc">

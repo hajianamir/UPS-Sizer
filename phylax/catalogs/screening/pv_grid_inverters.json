@@ -1,0 +1,11 @@
+{
+  "description": "Generic grid-tied string inverter screening templates. These are NOT manufacturer datasheets. Verify AC rating, MPPT window, maximum DC voltage, string current limits, and grid-code compliance against the real datasheet before procurement.",
+  "inverters": [
+    {"brand": "Screening template", "model": "Grid 3 kW template", "ac_kw": 3.0, "mppt_min_v": 120, "mppt_max_v": 500, "max_dc_v": 600, "mppt_trackers": 1, "max_strings_per_tracker": 1, "max_input_a_per_tracker": 14, "efficiency": 0.97, "output_phases": 1, "output_voltage_v": 230},
+    {"brand": "Screening template", "model": "Grid 5 kW template", "ac_kw": 5.0, "mppt_min_v": 150, "mppt_max_v": 800, "max_dc_v": 1000, "mppt_trackers": 2, "max_strings_per_tracker": 1, "max_input_a_per_tracker": 14, "efficiency": 0.97, "output_phases": 1, "output_voltage_v": 230},
+    {"brand": "Screening template", "model": "Grid 8 kW template", "ac_kw": 8.0, "mppt_min_v": 200, "mppt_max_v": 900, "max_dc_v": 1000, "mppt_trackers": 2, "max_strings_per_tracker": 2, "max_input_a_per_tracker": 28, "efficiency": 0.98, "output_phases": 3, "output_voltage_v": 400},
+    {"brand": "Screening template", "model": "Grid 10 kW template", "ac_kw": 10.0, "mppt_min_v": 200, "mppt_max_v": 900, "max_dc_v": 1000, "mppt_trackers": 2, "max_strings_per_tracker": 2, "max_input_a_per_tracker": 28, "efficiency": 0.98, "output_phases": 3, "output_voltage_v": 400},
+    {"brand": "Screening template", "model": "Grid 15 kW template", "ac_kw": 15.0, "mppt_min_v": 200, "mppt_max_v": 1000, "max_dc_v": 1100, "mppt_trackers": 2, "max_strings_per_tracker": 2, "max_input_a_per_tracker": 32, "efficiency": 0.98, "output_phases": 3, "output_voltage_v": 400},
+    {"brand": "Screening template", "model": "Grid 25 kW template", "ac_kw": 25.0, "mppt_min_v": 200, "mppt_max_v": 1000, "max_dc_v": 1100, "mppt_trackers": 3, "max_strings_per_tracker": 2, "max_input_a_per_tracker": 32, "efficiency": 0.98, "output_phases": 3, "output_voltage_v": 400}
+  ]
+}

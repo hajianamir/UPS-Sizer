@@ -140,17 +140,66 @@ def test_start_html_help_builds_topic_target(monkeypatch, tmp_path):
     assert viewer._start_html_help(chm, None) is False
 
 
-def test_open_engineering_help_resolves_module_topics(monkeypatch):
+def test_open_engineering_help_opens_in_app_browser_with_module_topic(monkeypatch, qtbot):
+    from PySide6.QtWidgets import QWidget
     calls = []
-    monkeypatch.setattr(
-        viewer,
-        "open_help_file",
-        lambda parent, chm, html, topic=None: calls.append((topic, Path(chm).name, Path(html).name)) or True,
-    )
-    assert open_engineering_help(None, "generator") is True
-    assert calls == [("generator-parameters.html", CHM_FILENAME, "index.html")]
-    assert open_engineering_help(None, "unknown-key") is True
-    assert calls[1][0] == "suite-overview.html"
+    parent = QWidget()
+    qtbot.addWidget(parent)
+
+    class FakeDialog:
+        def __init__(self, parent, topic):
+            calls.append((parent, topic))
+        def setAttribute(self, *_args):
+            pass
+        def close(self):
+            pass
+        def show(self):
+            pass
+        def raise_(self):
+            pass
+        def activateWindow(self):
+            pass
+
+    monkeypatch.setattr(viewer, "EngineeringHelpDialog", FakeDialog)
+    assert open_engineering_help(parent, "generator") is True
+    assert calls == [(parent, "generator-parameters.html")]
+    assert open_engineering_help(parent, "unknown-key") is True
+    assert calls[1] == (parent, "suite-overview.html")
+
+
+def test_help_browser_links_follow_live_theme_colors(qtbot):
+    from PySide6.QtGui import QColor
+    from phylax.gui.theme.manager import ThemeManager
+    from phylax.gui.theme.tokens import DARK_TOKENS, LIGHT_TOKENS
+
+    manager = ThemeManager.instance()
+    original = manager.mode
+    dialog = viewer.EngineeringHelpDialog(None, "index.html")
+    qtbot.addWidget(dialog)
+    try:
+        for mode, tokens in (("light", LIGHT_TOKENS), ("dark", DARK_TOKENS)):
+            manager.set_mode(mode)
+            qtbot.wait(10)
+            cursor = dialog.browser.document().find("Quick help")
+            assert cursor.charFormat().isAnchor()
+            assert cursor.charFormat().foreground().color() == QColor(tokens["primary"])
+            assert tokens["surface"] in dialog.browser.document().defaultStyleSheet()
+    finally:
+        manager.set_mode(original if original in ("light", "dark", "auto") else "light")
+
+
+def test_help_browser_exposes_contents_index_search_and_topic_navigation(qtbot):
+    dialog = viewer.EngineeringHelpDialog(None, "solar-parameters.html")
+    qtbot.addWidget(dialog)
+    assert [dialog.navigation.tabText(i) for i in range(dialog.navigation.count())] == ["Contents", "Index"]
+    assert dialog.contents.topLevelItemCount() >= 50
+    assert dialog.index_list.count() >= 30
+    assert dialog.browser.source().fileName() == "solar-parameters.html"
+    dialog.index_search.setText("payback")
+    assert [dialog.index_list.item(i).text() for i in range(dialog.index_list.count())] == ["simple payback"]
+    dialog._open_index_item(dialog.index_list.item(0))
+    assert dialog.browser.source().fileName() == "solar-parameters.html"
+    assert dialog.browser.source().fragment() == "economics"
 
 
 def test_shell_help_menu_lists_topics_and_about(qtbot, monkeypatch):

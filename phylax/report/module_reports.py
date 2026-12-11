@@ -17,30 +17,34 @@ from .pdf_builder import DISCLAIMER, _font, _image, _para, _register_fonts, _tab
 MODULE_TITLES = {
     "generator": "Diesel Generator Screening Report",
     "charger": "DC Battery Charger Screening Report",
-    "solar": "Off-Grid Solar PV Screening Report",
+    "solar": "Solar PV Screening Report",
 }
 
 
 def generator_summary_rows(results: dict) -> list[tuple[str, str]]:
     app = results["application"]; fuel = results["fuel"]; dip = results["voltage_dip"]
-    return [
-        ("Application", app["label"]),
-        ("Selected standard rating", f"{results['selected_rating_kva']:g} kVA"),
-        ("Running load", f"{results['diversified_kva']:.1f} kVA / {results['diversified_kw']:.1f} kW ({results['loading_pct']:.1f}% loaded)"),
-        ("Starting kVA", f"{results['starting_kva']:.1f} kVA"),
+    rows = [
+        ("Application", f"{app['label']}, ISO 8528 {results.get('rating_class', '')}"),
+        ("Selected standard rating", f"{results['selected_rating_kva']:g} kVA / {results.get('selected_engine_kw', 0):g} kW engine"),
+        ("Running load", f"{results['diversified_kva']:.1f} kVA / {results['diversified_kw']:.1f} kW ({results['loading_pct']:.1f}% loaded, governed by {results.get('governing_capacity', '')})"),
+        ("Worst starting step", f"{results.get('worst_step_kva', results['starting_kva']):.1f} kVA ({results['starting_basis']})"),
         ("Site-derated output", f"{results['selected_rating_kva'] * results['combined_derate_factor']:.1f} kVA"),
         ("Voltage dip screen", f"{dip['estimated_dip_pct']:.1f}% vs {dip['dip_limit_pct']:g}% limit — {'PASS' if dip['within_limit'] else 'FAIL'}"),
         ("Fuel", f"{fuel['fuel_label']}: {fuel['rate_per_hour']:.2f} {fuel['unit']}/h, {fuel['per_year']:.0f} {fuel['unit']}/year"),
     ]
+    tank = results.get("tank", {})
+    if tank.get("sized"):
+        rows.append(("Tank screen", f"{tank['required_tank']:.0f} {tank['unit']} for {tank['autonomy_h']:g} h at rated load"))
+    return rows
 
 
 def charger_summary_rows(results: dict) -> list[tuple[str, str]]:
     inputs = results["inputs"]; ac = results["ac"]
-    actual = results["actual_recharge_hours"]
+    actual = results["theoretical_recharge_hours"]
     return [
         ("DC system", f"{inputs['dc_voltage_v']:g} VDC, {inputs['battery_chemistry']} {inputs['battery_ah']:g} Ah"),
         ("Calculated current", f"{results['calculated_current_a']:.1f} A (K={results['efficiency_factor_k']:g})"),
-        ("Selected NEMA rating", f"{results['selected_current_a']:g} A"),
+        ("Selected frame rating", f"{results['selected_current_a']:g} A"),
         ("Recharge time", f"{actual:.2f} h actual vs {inputs['recharge_hours']:g} h required"),
         ("AC input", f"{inputs['ac_phases']}-phase {inputs['ac_voltage_v']:g} V: {ac['ac_power_w']:.0f} W, {ac['ac_current_a']:.1f} A"),
     ]
@@ -48,6 +52,8 @@ def charger_summary_rows(results: dict) -> list[tuple[str, str]]:
 
 def solar_summary_rows(results: dict) -> list[tuple[str, str]]:
     inputs = results["inputs"]
+    if results.get("system_type") == "on-grid":
+        return _solar_on_grid_summary_rows(results, inputs)
     inverter = results["inverter"]["model"] if results["inverter"] else "Not selected"
     return [
         ("Daily energy", f"{results['daily_energy_wh']:g} Wh/day; autonomy {inputs['autonomy_days']:g} day(s)"),
@@ -57,6 +63,24 @@ def solar_summary_rows(results: dict) -> list[tuple[str, str]]:
         ("Inverter", inverter),
         ("Energy balance", f"{results['daily_produced_wh']:.0f} Wh/day produced vs {results['daily_energy_wh']:g} Wh/day demand (surplus {results['daily_surplus_wh']:.0f} Wh/day)"),
     ]
+
+
+def _solar_on_grid_summary_rows(results: dict, inputs: dict) -> list[tuple[str, str]]:
+    inverter = results["inverter"]
+    string = results["string_check"]
+    econ = results["economics"]
+    rows = [
+        ("System type", "On-grid"),
+        ("Annual demand", f"{inputs['annual_consumption_kwh']:g} kWh/yr; {inputs['offset_target_pct']:g}% offset target ({inputs['site_name']})"),
+        ("PV array", f"{results['panel_count']} x {results['panel']['model']} = {results['installed_kwp']:.2f} kWp"),
+        ("Annual yield", f"{results['annual_yield_kwh']:.0f} kWh/yr ({results['annual_psh']:.0f} kWh/m²/yr, PR {inputs['performance_ratio']:g})"),
+        ("Grid inverter", f"{inverter['model']}, DC/AC {results['dc_ac_ratio']:.2f}"),
+        ("Stringing", f"{string['detail']} — {'PASS' if string['passes'] else 'FAIL'}"),
+        ("Energy split", f"{econ['self_kwh']:.0f} kWh/yr self-consumed, {econ['feed_kwh']:.0f} kWh/yr feed-in, {econ['import_kwh']:.0f} kWh/yr import"),
+    ]
+    if econ["payback_years"] is not None:
+        rows.append(("Economics", f"{econ['capex']:.0f} {econ['currency']} CAPEX, {econ['payback_years']:.1f} yr simple payback"))
+    return rows
 
 
 SUMMARY_BUILDERS = {
@@ -90,8 +114,8 @@ def build_module_pdf(output_path: Path | str, module: str, project_name: str,
     _register_fonts()
     styles = getSampleStyleSheet()
     normal = ParagraphStyle("mnormal", parent=styles["Normal"], fontName=_font(), fontSize=9, leading=12)
-    title_style = ParagraphStyle("mtitle", parent=styles["Title"], fontName=_font(), fontSize=18, leading=22)
-    heading = ParagraphStyle("mheading", parent=styles["Heading2"], fontName=_font(), fontSize=12, leading=15)
+    title_style = ParagraphStyle("mtitle", parent=styles["Title"], fontName=_font(), fontSize=18, leading=22, textColor="#0b5a70")
+    heading = ParagraphStyle("mheading", parent=styles["Heading2"], fontName=_font(), fontSize=12, leading=15, textColor="#0c6e88")
     disclaimer_style = ParagraphStyle("mdisc", parent=normal, textColor="#a93226")
     doc = SimpleDocTemplate(str(output_path), pagesize=A4,
                             leftMargin=15 * mm, rightMargin=15 * mm, topMargin=15 * mm, bottomMargin=15 * mm,
@@ -168,7 +192,7 @@ def build_module_excel(output_path: Path | str, module: str, project_name: str, 
             ws.append([json.dumps(v, ensure_ascii=False, sort_keys=True) if isinstance(v, (dict, list)) else v for v in row])
         for cell in ws[1]:
             cell.font = Font(bold=True, color="FFFFFF")
-            cell.fill = PatternFill("solid", fgColor="2C3E50")
+            cell.fill = PatternFill("solid", fgColor="0C6E88")
         ws.freeze_panes = "A2"
         ws.auto_filter.ref = ws.dimensions
         for index, width in enumerate(widths, start=1):

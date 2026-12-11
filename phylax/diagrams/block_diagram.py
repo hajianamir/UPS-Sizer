@@ -89,14 +89,21 @@ def generator_block_diagram(results: dict) -> str:
     fuel_label = results["fuel"]["fuel_label"]
     selected = results["selected_rating_kva"]
     app_label = results["application"]["label"]
+    rating_class = results.get("rating_class", "")
+    engine_kw = results.get("selected_engine_kw", 0)
+    tank = results.get("tank", {})
+    footer = (f"Site-derated output {selected * results['combined_derate_factor']:.1f} kVA; "
+              f"fuel {results['fuel']['rate_per_hour']:.2f} {results['fuel']['unit']}/h screening estimate")
+    if tank.get("sized"):
+        footer += f"; tank screen {tank['required_tank']:.0f} {tank['unit']}"
     return render_block_diagram(
-        f"Generator screening block diagram — {selected:g} kVA, {app_label}",
-        [("Engine", fuel_label),
+        f"Generator screening block diagram — {selected:g} kVA / {engine_kw:g} kW, {app_label}, ISO 8528 {rating_class}",
+        [("Engine", f"{fuel_label}, {engine_kw:g} kW"),
          ("Alternator", f"{selected:g} kVA"),
          ("Gen breaker", "Rating TBD"),
          ("ATS", app_label),
          ("Load bus", f"{results['diversified_kva']:.1f} kVA running")],
-        footer=f"Site-derated output {selected * results['combined_derate_factor']:.1f} kVA; fuel {results['fuel']['rate_per_hour']:.2f} {results['fuel']['unit']}/h screening estimate")
+        footer=footer)
 
 
 def charger_block_diagram(results: dict) -> str:
@@ -109,13 +116,15 @@ def charger_block_diagram(results: dict) -> str:
          ("Charger", f"{results['selected_current_a']:g} A; eff {inputs['efficiency']:g}"),
          ("DC bus + load", f"{inputs['load_current_a']:g} A continuous"),
          ("Battery", f"{inputs['battery_ah']:g} Ah; K={results['efficiency_factor_k']:g}")],
-        footer=f"Calculated {results['calculated_current_a']:.1f} A snapped to NEMA {results['selected_current_a']:g} A; recharge {results['actual_recharge_hours']:.2f} h")
+        footer=f"Calculated {results['calculated_current_a']:.1f} A snapped to frame {results['selected_current_a']:g} A; theoretical recharge {results['theoretical_recharge_hours']:.2f} h (no taper)")
 
 
 def solar_block_diagram(results: dict) -> str:
     """Array -> combiner -> controller -> battery -> inverter -> bus SLD for solar."""
     inputs = results["inputs"]
     panel = results["panel"]
+    if results.get("system_type") == "on-grid":
+        return _solar_on_grid_diagram(results, inputs, panel)
     inverter_label = results["inverter"]["model"] if results["inverter"] else "TBD"
     return render_block_diagram(
         f"Off-grid solar screening SLD — {results['installed_wp']:g} Wp / {inputs['system_voltage_v']:g} V",
@@ -126,3 +135,20 @@ def solar_block_diagram(results: dict) -> str:
          ("Inverter", inverter_label),
          ("AC bus", f"{results['daily_energy_wh']:g} Wh/day")],
         footer=f"Design month {results['psh']['design_month']} {results['psh']['design_psh']:g} PSH; autonomy {inputs['autonomy_days']:g} day(s)")
+
+
+def _solar_on_grid_diagram(results: dict, inputs: dict, panel: dict) -> str:
+    """Array -> inverter -> meter -> grid/load SLD for on-grid solar."""
+    inverter = results["inverter"]
+    string = results["string_check"]
+    econ = results["economics"]
+    econ_label = (f"{econ['payback_years']:.1f} yr payback"
+                  if econ["payback_years"] is not None else "payback not screened")
+    return render_block_diagram(
+        f"On-grid solar screening SLD — {results['installed_kwp']:.2f} kWp, DC/AC {results['dc_ac_ratio']:.2f}",
+        [("PV array", f"{results['panel_count']} x {panel['wp']:g} Wp"),
+         ("Strings", string["detail"]),
+         ("Grid inverter", inverter["model"]),
+         ("Meter", f"{econ['self_kwh']:.0f} self / {econ['feed_kwh']:.0f} feed-in kWh/yr"),
+         ("Grid + load", f"{inputs['annual_consumption_kwh']:g} kWh/yr demand")],
+        footer=f"Yield {results['annual_yield_kwh']:.0f} kWh/yr; {econ_label}")

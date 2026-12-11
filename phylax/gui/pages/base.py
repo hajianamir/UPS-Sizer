@@ -18,14 +18,19 @@ from PySide6.QtSvgWidgets import QSvgWidget
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout, QGroupBox,
     QHBoxLayout, QLabel, QLineEdit, QListWidget, QMessageBox, QPlainTextEdit,
-    QPushButton, QScrollArea, QSpinBox, QSplitter, QStyle, QTableWidget, QTableWidgetItem,
+    QPushButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter, QTableWidget, QTableWidgetItem,
     QTabWidget, QVBoxLayout, QWidget,
 )
 
 from ...core.paths import data_dir
 from ...diagrams.block_diagram import diagram_to_png
 from ...report.module_reports import build_module_excel, build_module_pdf
-from ..help_viewer import help_badge_icon, open_engineering_help
+from ..help_viewer import open_engineering_help
+from ..icons import icon as lucide_icon
+from ..theme.manager import ThemeManager
+from ..widgets.ps_button import PSButton
+from ..widgets.ps_inputs import PSCheckBox, PSComboBox, PSIntSpinBox, PSLineEdit, PSSpinBox
+from ..widgets.svg_theme import recolor_svg
 
 
 class ModulePage(QWidget):
@@ -40,6 +45,8 @@ class ModulePage(QWidget):
         super().__init__(parent)
         self.fields: dict[str, QWidget] = {}
         self.results: dict[str, Any] | None = None
+        self.setMinimumSize(0, 0)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
         self.diagram_svg = ""
         self._build_ui()
 
@@ -49,6 +56,8 @@ class ModulePage(QWidget):
         layout.setContentsMargins(16, 12, 16, 12)
         layout.setSpacing(12)
         splitter = QSplitter(Qt.Horizontal)
+        splitter.setMinimumSize(0, 0)
+        splitter.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
         layout.addWidget(splitter)
         left = QWidget()
         left_layout = QVBoxLayout(left)
@@ -67,22 +76,21 @@ class ModulePage(QWidget):
         header.addStretch()
         self.help_button = QPushButton("Module help")
         self.help_button.setObjectName("HelpButton")
-        self.help_button.setIcon(help_badge_icon())
+        self.help_button.setIcon(lucide_icon("help"))
         header.addWidget(self.help_button)
         left_layout.addLayout(header)
         actions = QHBoxLayout()
-        self.calculate_button = QPushButton("Calculate")
+        self.calculate_button = PSButton("Calculate", variant="primary", icon_name="calculate")
         self.calculate_button.setObjectName("PrimaryButton")
-        self.calculate_button.setIcon(self.style().standardIcon(QStyle.SP_MediaPlay))
-        self.pdf_button = QPushButton("Export PDF")
-        self.xlsx_button = QPushButton("Export Excel")
+        self.pdf_button = PSButton("Export PDF", variant="secondary", icon_name="export-pdf")
+        self.xlsx_button = PSButton("Export Excel", variant="secondary", icon_name="export-excel")
         for button in (self.calculate_button, self.pdf_button, self.xlsx_button):
             actions.addWidget(button)
         left_layout.addLayout(actions)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        scroll.setMinimumWidth(420)
-        scroll.setMaximumWidth(560)
+        scroll.setMinimumWidth(280)
+        scroll.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
         scroll.setFrameShape(QScrollArea.NoFrame)
         form_host = QWidget()
         self.form_layout = QVBoxLayout(form_host)
@@ -93,6 +101,9 @@ class ModulePage(QWidget):
         splitter.addWidget(left)
         right = QTabWidget()
         right.setObjectName("ModuleResultTabs")
+        right.setUsesScrollButtons(True)
+        right.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+        right.setMinimumSize(0, 0)
         self.output = QPlainTextEdit()
         self.output.setReadOnly(True)
         self.output.setPlaceholderText("Enter parameters and click Calculate.")
@@ -111,7 +122,11 @@ class ModulePage(QWidget):
         self.warning_list = QListWidget()
         right.addTab(self.warning_list, "Warnings")
         splitter.addWidget(right)
+        splitter.setStretchFactor(0, 0)
         splitter.setStretchFactor(1, 1)
+        splitter.setCollapsible(0, False)
+        splitter.setCollapsible(1, False)
+        splitter.setSizes([420, 640])
         self.calculate_button.clicked.connect(self.calculate)
         self.pdf_button.clicked.connect(lambda: self.export("pdf"))
         self.xlsx_button.clicked.connect(lambda: self.export("xlsx"))
@@ -130,11 +145,11 @@ class ModulePage(QWidget):
 
     def _number(self, form: QFormLayout, key: str, label: str, value: float, lo: float,
                 hi: float, suffix: str, decimals: int = 2, tip: str = "") -> QDoubleSpinBox:
-        widget = QDoubleSpinBox()
+        widget = PSSpinBox()
+        widget.setDecimals(decimals)
         widget.setRange(lo, hi)
         widget.setValue(value)
         widget.setSuffix(suffix)
-        widget.setDecimals(decimals)
         widget.setToolTip(tip or label)
         self.fields[key] = widget
         form.addRow(label, widget)
@@ -142,7 +157,7 @@ class ModulePage(QWidget):
 
     def _integer(self, form: QFormLayout, key: str, label: str, value: int, lo: int,
                  hi: int, suffix: str, tip: str = "") -> QSpinBox:
-        widget = QSpinBox()
+        widget = PSIntSpinBox()
         widget.setRange(lo, hi)
         widget.setValue(value)
         widget.setSuffix(suffix)
@@ -152,7 +167,7 @@ class ModulePage(QWidget):
         return widget
 
     def _line(self, form: QFormLayout, key: str, label: str, value: str, tip: str = "") -> QLineEdit:
-        widget = QLineEdit(value)
+        widget = PSLineEdit(value)
         widget.setToolTip(tip or label)
         self.fields[key] = widget
         form.addRow(label, widget)
@@ -160,7 +175,7 @@ class ModulePage(QWidget):
 
     def _choice(self, form: QFormLayout, key: str, label: str, choices: list,
                 default: Any = None, tip: str = "") -> QComboBox:
-        widget = QComboBox()
+        widget = PSComboBox()
         for choice in choices:
             if isinstance(choice, tuple):
                 widget.addItem(choice[0], choice[1])
@@ -175,7 +190,7 @@ class ModulePage(QWidget):
         return widget
 
     def _check(self, form: QFormLayout, key: str, label: str, checked: bool, tip: str = "") -> QCheckBox:
-        widget = QCheckBox(label)
+        widget = PSCheckBox(label)
         widget.setChecked(checked)
         widget.setToolTip(tip or label)
         self.fields[key] = widget
@@ -220,12 +235,21 @@ class ModulePage(QWidget):
             return
         self.results = results
         self.diagram_svg = self.render_diagram(results)
-        self.diagram.load(self.diagram_svg.encode("utf-8"))
+        # Exports keep the print-ready light SVG; only the on-screen preview
+        # is recolored for dark mode (geometry-preserving transform).
+        themed = recolor_svg(self.diagram_svg, ThemeManager.instance().resolved_mode())
+        self.diagram.load(themed.encode("utf-8"))
         self.diagram_status.setText("Conceptual screening diagram — NOT FOR WIRING.")
         self.output.setPlainText("\n".join(self.summarize(results)))
         self._fill_calculations(results.get("calculations", []))
         self.warning_list.clear()
         self.warning_list.addItems(results.get("warnings", []))
+
+    def refresh_diagram_theme(self) -> None:
+        """Re-tint the displayed diagram for the current theme (no recalc)."""
+        if self.diagram_svg:
+            themed = recolor_svg(self.diagram_svg, ThemeManager.instance().resolved_mode())
+            self.diagram.load(themed.encode("utf-8"))
 
     def export(self, fmt: str) -> None:
         if self.results is None:

@@ -5,14 +5,27 @@
     "NEC700": {"label": "Emergency (NEC 700)", "transfer_seconds": 10, "dip_limit_pct": 15, "note": "Emergency systems: 10-second transfer; most stringent transient expectation."},
     "NEC701": {"label": "Legally required standby (NEC 701)", "transfer_seconds": 60, "dip_limit_pct": 20, "note": "Legally required standby: 60-second transfer."},
     "NEC702": {"label": "Optional standby (NEC 702)", "transfer_seconds": null, "dip_limit_pct": 20, "note": "Optional standby: transfer time by design."},
-    "PRP": {"label": "Prime power (ISO 8528 PRP)", "transfer_seconds": null, "dip_limit_pct": 20, "note": "Prime power for variable load; verify 24 h average-load limits with the manufacturer."},
-    "COP": {"label": "Continuous power (ISO 8528 COP)", "transfer_seconds": null, "dip_limit_pct": 20, "note": "Continuous constant-load duty; no overload allowance."}
+    "PRP": {"label": "Prime power (ISO 8528 PRP) — legacy alias", "transfer_seconds": null, "dip_limit_pct": 20, "note": "Legacy alias: mapped to Optional standby with ISO 8528 PRP rating class."},
+    "COP": {"label": "Continuous power (ISO 8528 COP) — legacy alias", "transfer_seconds": null, "dip_limit_pct": 20, "note": "Legacy alias: mapped to Optional standby with ISO 8528 COP rating class."}
+  },
+  "rating_classes": {
+    "ESP": {"label": "Emergency standby power (ISO 8528 ESP)", "load_type": "variable", "max_hours_per_year": 200, "avg_load_factor_limit_pct": 70, "overload": "none", "note": "Emergency standby: at most 200 h/yr, 24 h average at most 70% of ESP, no negotiated outages or utility paralleling, no overload. Per Cummins Power Topic 6240 / ISO 8528-1."},
+    "PRP": {"label": "Prime rated power (ISO 8528 PRP)", "load_type": "variable", "max_hours_per_year": null, "avg_load_factor_limit_pct": 70, "overload": "10% for 1 h in 12 h, at most 25 h/yr (ISO 3046-1 industry practice)", "note": "Prime: unlimited hours on a variable load, 24 h average at most 70% of PRP. 10% overload allowance is ISO 3046-1 industry practice, not an ISO 8528-1 requirement; confirm with the manufacturer."},
+    "LTP": {"label": "Limited-time running power (ISO 8528 LTP)", "load_type": "constant", "max_hours_per_year": 500, "avg_load_factor_limit_pct": 100, "overload": "none", "note": "Limited-time prime: at most 500 h/yr on a constant load up to 100% of the prime rating; no overload."},
+    "COP": {"label": "Continuous operating power (ISO 8528 COP)", "load_type": "constant", "max_hours_per_year": null, "avg_load_factor_limit_pct": 100, "overload": "none", "note": "Continuous: unlimited hours on a constant 100% load; no overload."}
+  },
+  "starting_methods": {
+    "dol": {"label": "Direct-on-line (DOL)", "typical_multiple": 6.0, "note": "Typical 6x FLC; verify with the motor datasheet."},
+    "star-delta": {"label": "Star-delta", "typical_multiple": 2.0, "note": "About one third of DOL current; verify with the motor/starter datasheet."},
+    "soft-starter": {"label": "Soft starter", "typical_multiple": 3.0, "note": "Typically 2.5-4x FLC depending on ramp setting; verify with the starter/motor datasheet."},
+    "vfd": {"label": "Variable-frequency drive (VFD)", "typical_multiple": 1.5, "note": "Current-limited start, typically at most 1.5x FLC; verify drive current limit and harmonic impact with the manufacturer."},
+    "custom": {"label": "Custom multiple", "typical_multiple": null, "note": "Enter the locked-rotor multiple from the motor datasheet."}
   },
   "fuel_defaults": {
-    "diesel": {"label": "Diesel", "sfc_g_per_kwh": 260, "density_kg_per_l": 0.85, "unit": "L", "note": "Screening estimate only; verify with manufacturer fuel curves."},
-    "dual-fuel": {"label": "Dual-fuel (diesel/gas)", "sfc_g_per_kwh": 260, "density_kg_per_l": 0.85, "unit": "L", "note": "Diesel-equivalent screening estimate; gas substitution varies by manufacturer."},
-    "natural-gas": {"label": "Natural gas", "thermal_efficiency": 0.35, "energy_kwh_per_m3": 9.7, "unit": "m3", "note": "Screening estimate only; verify with manufacturer fuel curves."},
-    "lpg": {"label": "LPG", "thermal_efficiency": 0.35, "energy_kwh_per_l": 6.5, "unit": "L", "note": "Screening estimate only; verify with manufacturer fuel curves."}
+    "diesel": {"label": "Diesel", "sfc_g_per_kwh": 260, "density_kg_per_l": 0.85, "unit": "L", "no_load_l_per_h_per_rated_kw": 0.025, "incremental_l_per_kwh": 0.26, "note": "Part-load screening curve: L/h = rated kW x 0.025 + load kW x 0.26. Verify with manufacturer fuel curves."},
+    "dual-fuel": {"label": "Dual-fuel (diesel/gas)", "sfc_g_per_kwh": 260, "density_kg_per_l": 0.85, "unit": "L", "no_load_l_per_h_per_rated_kw": 0.025, "incremental_l_per_kwh": 0.26, "note": "Diesel-equivalent screening curve; gas substitution varies by manufacturer."},
+    "natural-gas": {"label": "Natural gas", "thermal_efficiency": 0.35, "energy_kwh_per_m3": 9.7, "unit": "m3", "note": "Rated-efficiency screening estimate; part-load efficiency is lower. Verify with manufacturer fuel curves."},
+    "lpg": {"label": "LPG", "thermal_efficiency": 0.35, "energy_kwh_per_l": 6.5, "unit": "L", "note": "Rated-efficiency screening estimate; part-load efficiency is lower. Verify with manufacturer fuel curves."}
   },
   "screening_defaults": {
     "altitude_derate_pct_per_1000ft": 3.5,
@@ -20,6 +33,8 @@
     "subtransient_reactance_pu": 0.15,
     "step_load_limit_pct": 50.0,
     "wet_stacking_min_loading_pct": 30.0,
-    "motor_starting_multiple": 6.0
+    "motor_starting_multiple": 6.0,
+    "genset_power_factor": 0.8,
+    "nfpa110_tank_factor": 1.33
   }
 }

@@ -272,14 +272,8 @@
     "source_url": "https://csb-battery.com/wp-content/uploads/2026/03/CSB-Datasheet-HR1221W-01312026.pdf",
     "source_revision": "RA260131",
     "data_status": "manufacturer-transcribed",
-    "notes": "High-rate UPS battery; C20 from distributor. Power table not transcribed.",
-    "constant_power_rows": [
-      {
-        "runtime_minutes": 15,
-        "end_voltage_per_cell": 1.67,
-        "watts_per_block": 21
-      }
-    ],
+    "notes": "High-rate UPS battery; C20 from distributor. Power row REMOVED 2026-12-11: the 21 W/block value is the per-cell figure from the HR naming convention (sister model HR1234W stores 34 W/cell x 6 = 206 W/block) and understated block power 6x; see research/engineering_notes.md section 11.6 (F-3).",
+    "constant_power_rows": [],
     "discharge_current_rows": []
   },
   {

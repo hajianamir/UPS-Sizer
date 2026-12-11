@@ -165,3 +165,70 @@ def test_peukert_exponent_from_two_ratings():
     assert 1 < exponent < 2
     with pytest.raises(ValueError):
         estimate_peukert_exponent(100, 20, 100, 20)
+
+
+def test_lc_p12200bp_auto_sizing_uses_energy_path_without_bogus_power_rows():
+    # F-3: the removed power rows drove auto sizing to 15 strings (2805 Ah);
+    # without them auto must fall back to the energy/Peukert path (~2 strings).
+    model = "Panasonic LC-P12200BP"
+    result = calculate_sizing(config(model, load_kva=50, input_phases=3, output_phases=3,
+                                     input_voltage=400, output_voltage=400, module_kva=50,
+                                     autonomy_hours=1, autonomy_minutes=0,
+                                     dc_min_voltage=300, dc_max_voltage=600,
+                                     charger_current_a=100), battery(model))
+    assert result["battery"]["sizing_method"] == "energy-peukert"
+    assert result["battery"]["parallel_strings"] <= 3
+
+
+def test_runtime_cross_check_applies_efficiency_exactly_once():
+    # F-2: usable DC Wh must equal P_dc x t with no second efficiency factor.
+    cfg = config()
+    model = battery("CSB HR1234W")
+    result = calculate_sizing(cfg, model)
+    hours = result["runtime"]["minutes_by_load_percent"]["100"] / 60
+    exponent = model.peukert_exponent
+    fraction = (hours / model.rated_hours) ** ((exponent - 1) / exponent)
+    correction = (result["battery_sizing"]["aging_factor"]
+                  * result["battery_sizing"]["temperature_factor"]
+                  * result["battery_sizing"]["design_margin"])
+    usable_wh = (result["battery_sizing"]["installed_ah"] * fraction
+                 * result["battery_sizing"]["string_voltage"]
+                 * result["battery_sizing"]["dod"] / correction)
+    p_dc_w = cfg.load_kva * 1000 * cfg.output_power_factor / cfg.inverter_efficiency
+    assert usable_wh == pytest.approx(p_dc_w * hours, rel=1e-6)
+
+
+def test_battery_heat_warning_fires_at_30c_for_lead_acid():
+    # F-5: the temperature model takes no hot-side credit, so it must say so.
+    hot = calculate_sizing(config(ambient_temp_c=35), battery("CSB HR1234W"))
+    assert any("halves per +10 K" in warning for warning in hot["warnings"])
+    mild = calculate_sizing(config(ambient_temp_c=25), battery("CSB HR1234W"))
+    assert not any("halves per +10 K" in warning for warning in mild["warnings"])
+    lithium = calculate_sizing(config("LiFePO4 51.2V 100Ah BMS template", ambient_temp_c=35,
+                                      end_voltage_per_cell=2.5, max_charge_voltage_per_cell=3.6),
+                               battery("LiFePO4 51.2V 100Ah BMS template"))
+    assert not any("halves per +10 K" in warning for warning in lithium["warnings"])
+
+
+def test_vrla_warning_discloses_sparse_anchor_interpolation():
+    assert "5-20 C band" in temperature_assessment(10, "VRLA/AGM")["warning"]
+
+
+def test_charge_curve_has_no_post_absorption_equalize_bump():
+    # F-9: bulk -> one absorption hold -> float; never back up to equalize.
+    from phylax.core.sizing import estimate_charge_curve
+    curve = estimate_charge_curve(string_voltage=456, cells=228, chemistry="VRLA/AGM",
+                                  float_vpc=2.27, max_charge_vpc=2.35, recharge_hours=10)
+    voltages = [point["voltage_v"] for point in curve]
+    assert curve[-1]["voltage_v"] == pytest.approx(228 * 2.27)
+    assert curve[0]["voltage_v"] >= 456 * 0.95
+    first_float = next(i for i, v in enumerate(voltages) if v == pytest.approx(228 * 2.27))
+    assert all(v < 228 * 2.35 for v in voltages[first_float + 1:])
+
+
+def test_theoretical_recharge_minimum_is_plain_c_over_i():
+    # F-10: the ideal floor is exactly C/I with no hidden terms.
+    result = calculate_sizing(config(), battery("CSB HR1234W"))
+    charger = result["charger"]
+    assert charger["theoretical_minimum_recharge_h"] == pytest.approx(
+        result["battery_sizing"]["installed_ah"] / charger["charger_current_a"])

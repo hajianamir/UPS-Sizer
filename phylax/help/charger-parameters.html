@@ -7,25 +7,25 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header><p class="eyebrow">Battery Charger DC</p><h1>DC charger screening parameters</h1><p class="lead">Charger current equation, NEMA standard snap, recharge window and AC input power.</p></header>
+<header><p class="eyebrow">Battery Charger DC</p><h1>DC charger screening parameters</h1><p class="lead">Charger current equation, efficiency factors, frame rating snap, recharge window and AC input power.</p></header>
 <nav><a href="index.html">Start</a><a href="suite-overview.html">Suite overview</a><a href="quick-help.html">Quick help</a><a href="generator-parameters.html">Generator parameters</a><a href="solar-parameters.html">Solar parameters</a></nav>
 <main>
 <section>
 <div class="callout warning"><strong>Screening, not a charger specification.</strong> Charge profile, temperature compensation, current limits, protection and battery-manufacturer approval are not established here.</div>
 <h2 id="equation">The charger current equation</h2>
-<p>Following the IEEE 946 / IEEE 485 method, the charger must simultaneously carry the continuous DC load and restore the battery within the required recharge time:</p>
+<p>Following the IEEE 946 / IEEE 1115 method, the charger must simultaneously carry the continuous DC load and restore the battery within the required recharge time:</p>
 <div class="formula">I<sub>charger</sub> = (K × C / H) + L<sub>c</sub></div>
-<p>K = 1.1 for lead-acid (VRLA/AGM, GEL). The Li-ion (1.05) and Ni-Cd (1.2) factors are documented screening assumptions: verify recharge efficiency with the battery manufacturer. Battery chemistry and capacity selection reuses the UPS battery catalog, but the Ah field stays editable and is what the engine sizes from.</p>
-<h2 id="nema">NEMA standard snap</h2>
-<p>The calculated current is snapped <b>up</b> to the nearest NEMA standard rating: 1/3/6/12/15/20/25/35/50/75/100/150/200 A, then 100 A steps. Snap-up guarantees the selected charger always has recharge headroom above the continuous load.</p>
-<h2 id="window">Actual recharge and the downtime window</h2>
-<p>The actual recharge time at the selected rating is checked against the required recharge input and the optional downtime window:</p>
-<div class="formula">H<sub>actual</sub> = K × C / (I<sub>selected</sub> − L<sub>c</sub>)</div>
-<p>A downtime-window violation blocks report export: the battery cannot be restored within the available outage. The result is a current-based screen, not a verified charge profile with taper, equalize stages or temperature effects.</p>
+<p>K = 1.1 for lead-acid and 1.4 for nickel-cadmium per IEEE 946 practice. Valve-regulated lead-acid (VRLA/AGM, GEL) uses the charger-manufacturer industry value 1.15. The Li-ion factor 1.05 is a documented screening assumption: verify recharge efficiency with the battery manufacturer. C should be the duty-cycle ampere-hours removed (the entered battery Ah is conservative when the duty removes less), and H targets recharge to about 95% of capacity. The usual recharge window is 8–12 h (screening band 8–24 h). Battery chemistry and capacity selection reuses the UPS battery catalog, but the Ah field stays editable and is what the engine sizes from.</p>
+<h2 id="frame">Industry frame rating snap</h2>
+<p>The calculated current is snapped <b>up</b> to the nearest industry-typical frame rating: 1/3/6/12/16/20/25/30/40/50/75/100/125/150/200/250/300/400/500/600/800/1000 A, then 100 A steps. NEMA PE 5 governs utility-charger construction, not a standard current series, so every selection must be verified against manufacturer offerings. Snap-up guarantees recharge headroom above the continuous load. Selections above one quarter of the battery Ah breach the 4:1 industry guideline and are flagged for filtering, regulation and charger-to-battery-ratio review.</p>
+<h2 id="window">Theoretical recharge and the downtime window</h2>
+<p>The theoretical (constant-current, no-taper) recharge time at the selected rating is checked against the required recharge input and the optional downtime window:</p>
+<div class="formula">H<sub>theoretical</sub> = K × C / (I<sub>selected</sub> − L<sub>c</sub>)</div>
+<p>A downtime-window violation blocks report export: the battery cannot be restored within the available outage. Actual recharge runs longer than the theoretical value because charging current tapers as battery voltage rises, so the result is a current-based screen, not a verified charge profile with equalize stages or temperature effects.</p>
 <h2 id="ac-input">AC input power</h2>
 <p>AC input power and current follow from the DC output and charger efficiency (typically 0.85–0.90):</p>
 <div class="formula">P<sub>ac</sub> = V<sub>dc</sub> × I<sub>selected</sub> / η</div>
-<p>Three-phase input is preferred: lower ripple, smaller filtering and less distortion than single-phase. Single-phase input is allowed with an explicit report note.</p>
+<p>Three-phase input is preferred: lower ripple, smaller filtering and less distortion than single-phase. Single-phase input is allowed with an explicit report note. AC input is screened at nominal DC voltage; float/equalize voltage raises input power.</p>
 </section>
 </main>
 </body>

@@ -22,6 +22,15 @@ Phylax is a local PySide6 desktop application for exploring UPS/battery configur
 
 The software identifies blocking conditions and engineering review items. A successful calculation is **not** evidence of product compatibility, code compliance, fault protection, ventilation adequacy, or installed autonomy.
 
+## Download options (Windows)
+
+Every CI run on `windows-build` publishes two channels built from the **same** verified binary:
+
+- **Portable folder** (`Phylax-Windows-x64` artifact): unzip and run `Phylax.exe` — no installation, no admin rights, no network. Ships the executable, the compiled help container, the desktop-verification scripts, and the verification evidence.
+- **Installer** (`Phylax-Setup` artifact): `Phylax-Setup.exe` is a thin Inno Setup 6 wrapper around the same portable output — it runs no second build and installs no Python, drivers, or runtimes. Supports per-machine (admin) and per-user installs, silent mode (`/VERYSILENT /SUPPRESSMSGBOXES /NORESTART`), in-place upgrades (one Add/Remove Programs entry), and prompts on uninstall whether to keep your projects and settings.
+
+Both channels pass the same installed-app smoke test on a clean Windows VM before the artifacts publish.
+
 ## Run from source
 
 Python 3.11 or later is required. Use a virtual environment:

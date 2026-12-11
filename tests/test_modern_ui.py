@@ -64,9 +64,9 @@ def test_main_window_actions_carry_icons(qtbot):
 
 def test_module_pages_have_headers_and_primary_calculate(qtbot):
     cases = (
-        (GeneratorPage, "Diesel Generator", "starting kVA"),
-        (ChargerPage, "Battery Charger DC", "NEMA"),
-        (SolarPage, "Solar PV Off-Grid", "energy balance"),
+        (GeneratorPage, "Diesel Generator", "starting steps"),
+        (ChargerPage, "Battery Charger DC", "IEEE 946"),
+        (SolarPage, "Solar PV", "yield"),
     )
     for page_class, title, subtitle_probe in cases:
         page = page_class()

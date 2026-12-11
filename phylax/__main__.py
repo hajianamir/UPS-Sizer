@@ -17,6 +17,7 @@ from PySide6.QtWidgets import QApplication, QDialog
 from .gui.help_viewer import find_help_file
 from .gui.main_window import APP_VERSION, MainWindow
 from .gui.shell import MODULES as MODULE_ORDER, PlatformWelcomeDialog, ShellWindow, settings_bool
+from .gui.theme.manager import ThemeManager
 from .core.project import load_project, save_project
 from .core.workspace import load_workspace, save_workspace
 from .diagrams.block_diagram import diagram_to_png
@@ -35,14 +36,19 @@ def _package_version(name: str) -> str:
 def configure_application(app: QApplication) -> QApplication:
     """Apply the modern baseline look: Fusion style + Segoe UI typeface.
 
-    The per-window QSS themes layer on top of this; Fusion keeps every
-    unstyled control (dialogs, spin boxes, menus) visually consistent
-    across Windows, Linux and macOS.
+    The token-driven theme manager then layers the generated QSS, the
+    matching QPalette, and the bundled Inter/JetBrains Mono faces on top;
+    Fusion keeps every control visually consistent across Windows, Linux
+    and macOS. High-DPI scale factors pass through unrounded so 125/150%
+    displays render crisply.
     """
     app.setStyle("Fusion")
     font = QFont("Segoe UI", 10)
     font.setStyleHint(QFont.SansSerif)
     app.setFont(font)
+    manager = ThemeManager.instance()
+    manager.apply_baseline()
+    manager.watch_system_theme()
     return app
 
 
@@ -131,14 +137,14 @@ def _run_module_smoke_tests(output_dir: Path) -> dict:
     generator.fields["motor_mode"].setCurrentIndex(generator.fields["motor_mode"].findData("flc"))
     generator.fields["motor_flc_a"].setValue(60)
     generator.calculate()
-    if generator.results is None or generator.results["selected_rating_kva"] != 500:
+    if generator.results is None or generator.results["selected_rating_kva"] != 250:
         raise RuntimeError("Generator smoke calculation failed: " + generator.output.toPlainText())
     charger = shell.pages["charger"]
     charger.fields["load_current_a"].setValue(10)
     charger.fields["battery_ah"].setValue(200)
     charger.fields["recharge_hours"].setValue(8)
     charger.calculate()
-    if charger.results is None or charger.results["selected_current_a"] != 50.0:
+    if charger.results is None or charger.results["selected_current_a"] != 40.0:
         raise RuntimeError("Charger smoke calculation failed: " + charger.output.toPlainText())
     solar = shell.pages["solar"]
     solar.fields["panel_model"].setCurrentIndex(solar.fields["panel_model"].findData("Mono 400W template"))
@@ -245,6 +251,12 @@ def main() -> int:
                 (Path(gui_hook_output).with_suffix(".error.txt")).write_text(traceback.format_exc(), encoding="utf-8")
             raise
     QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
+    try:
+        # Must precede the QApplication instance to take effect: fractional
+        # scales (125/150%) pass through unrounded for crisp rendering.
+        QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
+    except (AttributeError, RuntimeError):  # pragma: no cover - old Qt
+        pass
     app = QApplication(sys.argv)
     configure_application(app)
     app.setApplicationName("Phylax")
@@ -253,6 +265,7 @@ def main() -> int:
     settings = QSettings("Phylax", "Phylax")
     if not settings_bool(settings, "welcome_ok", False):
         welcome = PlatformWelcomeDialog()
+        ThemeManager.instance().apply(welcome)
         if welcome.exec() == QDialog.Accepted:
             settings.setValue("welcome_ok", not welcome.show_again.isChecked())
     window = ShellWindow()

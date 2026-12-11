@@ -229,3 +229,77 @@ def test_integrated_requirements_errors_and_legacy_fallback_warnings():
     legacy = calculate_sizing(SizingInput(**(common | {"load_kva": 10000})), record)
     assert any("exceeds the bundled frame list" in warning for warning in legacy["warnings"])
     assert legacy["ups"]["requirements_based"] is False
+
+
+def test_frame_screen_checks_kw_rating_and_names_governing_capacity():
+    # 10 kVA at unity PF: a 10 kVA / 9 kW frame needs two base modules for kW.
+    result = size_ups(requirements(load_kva=10, output_power_factor=1.0, redundancy="N",
+                                   available_frames=[10], architecture_preference="modular"))
+    selected = result["selected"]
+    assert selected["governing_capacity"] == "kW"
+    assert selected["base_modules_kva"] == 1
+    assert selected["base_modules_kw"] == 2
+    assert selected["module_kw"] == pytest.approx(9.0)
+    assert selected["surviving_kw"] == pytest.approx(18.0)
+    assert any("Active power governs" in warning for warning in result["warnings"])
+
+
+def test_frame_screen_rejects_kva_only_fit_that_exceeds_kw_rating():
+    # Old kVA-only code picked the 10 kVA frame (post-failure kW would be 111%).
+    result = size_ups(requirements(load_kva=10, output_power_factor=1.0, redundancy="N"))
+    assert result["selected"]["module_kva"] == 15
+    assert result["selected"]["post_failure_load_kw_pct"] <= 100.0
+
+
+def test_frame_output_pf_override_rescales_kw_rating():
+    result = size_ups(requirements(load_kva=10, output_power_factor=1.0, redundancy="N",
+                                   frame_output_pf=1.0, available_frames=[10],
+                                   architecture_preference="modular"))
+    assert result["selected"]["module_kw"] == pytest.approx(10.0)
+    assert result["selected"]["base_modules"] == 1
+
+
+def test_site_derating_grosses_up_demand():
+    result = size_ups(requirements(load_kva=10, output_power_factor=0.9, redundancy="N",
+                                   altitude_m=2000, max_ambient_c=40))
+    selected = result["selected"]
+    assert selected["site_derating"]["combined_factor"] == pytest.approx(0.90)
+    assert selected["derated_demand_kva"] == pytest.approx(10 / 0.90)
+    assert selected["derated_demand_kw"] == pytest.approx(9 / 0.90)
+    assert any("derates frame capacity to 90.0%" in warning for warning in result["warnings"])
+
+
+def test_site_temperature_derating_applies_above_reference():
+    result = size_ups(requirements(load_kva=10, redundancy="N", max_ambient_c=46))
+    assert result["selected"]["site_derating"]["combined_factor"] == pytest.approx(1 - 6 * 0.015)
+
+
+def test_leading_power_factor_load_is_flagged():
+    result = size_ups(requirements(load_pf_leading=True))
+    assert any("Leading power-factor" in warning for warning in result["warnings"])
+
+
+def test_generic_overload_envelope_screens_duties():
+    from phylax.core.ups_sizing import generic_overload_screen
+    assert generic_overload_screen(90, 60)["status"] == "not_required"
+    within = generic_overload_screen(120, 300)
+    assert within["status"] == "within_generic_envelope"
+    assert (within["envelope_pct"], within["envelope_seconds"]) == (125.0, 600.0)
+    assert generic_overload_screen(130, 700)["status"] == "exceeds_generic_envelope"
+    assert generic_overload_screen(160, 1)["status"] == "beyond_generic_envelope"
+
+
+def test_governing_transient_records_kw_loading_and_overload_screen():
+    result = size_ups(requirements(load_kva=10, output_power_factor=1.0, redundancy="N",
+                                   peak_kva=20, peak_duration_s=30, available_frames=[15]))
+    selected = result["selected"]
+    assert selected["governing_transient_pct_surviving_kw"] == pytest.approx(20 / 13.5 * 100)
+    assert selected["generic_overload_screen"]["status"] == "within_generic_envelope"
+    assert any("surviving continuous kW" in warning for warning in result["warnings"])
+
+
+def test_ieee_519_above_69kv_is_reported_unevaluated():
+    # F-6: out-of-table PCC voltages must say so, not silently skip the screen.
+    result = size_ups(requirements(pcc_voltage_v=110000, pcc_short_circuit_current_a=10000,
+                                   pcc_max_demand_current_a=100))
+    assert any("not implemented for the entered PCC voltage" in warning for warning in result["warnings"])

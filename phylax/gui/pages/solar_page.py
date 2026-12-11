@@ -20,14 +20,18 @@ VOLTAGE_PRESETS_V = [12, 24, 48, 96, 110, 220]
 
 class SolarPage(ModulePage):
     module_key = "solar"
-    module_title = "Solar PV Off-Grid"
-    module_subtitle = "Off-grid solar screening: array, battery and energy balance."
+    module_title = "Solar PV"
+    module_subtitle = "Solar screening: off-grid array + battery, or on-grid yield + economics."
     report_stem = "Solar_report"
 
     def build_form(self) -> None:
         self.catalogs = load_solar_catalogs()
         project = self._group("Project")
         self._line(project, "project_name", "Project name", "Untitled solar project")
+        self._choice(project, "system_type", "System type",
+                     [("Off-grid (array + battery, design month)", "off-grid"),
+                      ("On-grid (annual yield + economics)", "on-grid")], "off-grid",
+                     tip="Off-grid sizes the array for the weakest month plus battery autonomy. On-grid sizes the array for an annual offset target with string, code and payback screens.")
         energy = self._group("Daily energy demand")
         self._choice(energy, "energy_mode", "Entry mode",
                      [("Daily energy (Wh/day)", "daily"), ("Load schedule", "schedule")], "daily")
@@ -98,10 +102,33 @@ class SolarPage(ModulePage):
         sun.addRow("Monthly PSH", psh_host)
         self._choice(sun, "design_month_index", "Design month",
                      [("Auto (worst month)", None)] + [(month, index) for index, month in enumerate(MONTHS)], None)
+        grid = self._group("On-grid sizing & economics")
+        self._number(grid, "annual_consumption_kwh", "Annual consumption", 4000, 1, 100_000_000, " kWh/yr", 0)
+        self._number(grid, "offset_target_pct", "Offset target", 100, 1, 500, " %", 0,
+                      tip="Target annual yield as a percentage of annual consumption.")
+        area = self._number(grid, "available_area_m2", "Available area (0 = unlimited)", 0, 0, 10_000_000, " m²", 1)
+        area.setSpecialValueText("Unlimited")
+        self._number(grid, "performance_ratio", "Performance ratio", 0.80, 0.1, 1.0, "", 3,
+                      tip="Usual screening band 0.70–0.90: soiling, mismatch, wiring, inverter, temperature, availability.")
+        self._number(grid, "max_dc_ac_ratio", "DC/AC limit", 1.30, 0.5, 5.0, "", 2)
+        self._number(grid, "min_ambient_c", "Minimum ambient (Voc cold)", -10, -60, 60, " °C", 0)
+        self._number(grid, "max_cell_temp_c", "Maximum cell temp (Vmp hot)", 70, -20, 120, " °C", 0)
+        grid_inverters = [(f"Auto — smallest within DC/AC limit", None)] + [
+            (f"{i['brand']} — {i['model']} ({i['ac_kw']:g} kW AC)", i["model"]) for i in self.catalogs["pv_grid_inverters"]["inverters"]]
+        self._choice(grid, "grid_inverter_model", "Grid inverter", grid_inverters, None)
+        self._number(grid, "self_consumption_ratio", "Self-consumption ratio", 0.35, 0, 1.0, "", 2,
+                      tip="Share of PV yield consumed on site; the rest is fed in. Typical 0.25–0.40 without storage.")
+        self._number(grid, "import_price", "Import price (0 = no economics)", 0, 0, 1000, "", 3)
+        self._number(grid, "feed_in_tariff", "Feed-in tariff", 0, 0, 1000, "", 3)
+        self._number(grid, "cost_per_kwp", "Installed cost (0 = no economics)", 0, 0, 10_000_000, "/kWp", 0)
+        self._number(grid, "fixed_cost", "Fixed cost adder", 0, 0, 100_000_000, "", 0)
+        self._line(grid, "currency", "Currency", "USD")
         self.fields["energy_mode"].currentIndexChanged.connect(self._refresh_energy_enabled)
         self.fields["site"].currentIndexChanged.connect(self._fill_site_psh)
+        self.fields["system_type"].currentIndexChanged.connect(self._refresh_system_enabled)
         self._fill_site_psh()
         self._refresh_energy_enabled()
+        self._refresh_system_enabled()
 
     # ------------------------------------------------------- schedule rows
     def _add_schedule_row(self, name: str = "", power_w: float = 0.0, hours: float = 0.0) -> None:
@@ -132,8 +159,24 @@ class SolarPage(ModulePage):
 
     def _refresh_energy_enabled(self, *_: Any) -> None:
         schedule_mode = self.fields["energy_mode"].currentData() == "schedule"
-        self.fields["daily_energy_wh"].setEnabled(not schedule_mode)
-        self.schedule.setEnabled(schedule_mode)
+        on_grid = self.fields["system_type"].currentData() == "on-grid"
+        self.fields["daily_energy_wh"].setEnabled(not schedule_mode and not on_grid)
+        self.fields["energy_mode"].setEnabled(not on_grid)
+        self.schedule.setEnabled(schedule_mode and not on_grid)
+
+    def _refresh_system_enabled(self, *_: Any) -> None:
+        on_grid = self.fields["system_type"].currentData() == "on-grid"
+        for key in ("autonomy_days", "system_voltage_v", "depth_of_discharge", "inverter_model",
+                    "battery_model", "peak_load_kw", "loss_soiling", "loss_mismatch", "loss_wiring",
+                    "loss_controller", "loss_battery_roundtrip", "inverter_efficiency",
+                    "wire_efficiency", "design_month_index"):
+            self.fields[key].setEnabled(not on_grid)
+        for key in ("annual_consumption_kwh", "offset_target_pct", "available_area_m2",
+                    "performance_ratio", "max_dc_ac_ratio", "min_ambient_c", "max_cell_temp_c",
+                    "grid_inverter_model", "self_consumption_ratio", "import_price",
+                    "feed_in_tariff", "cost_per_kwp", "fixed_cost", "currency"):
+            self.fields[key].setEnabled(on_grid)
+        self._refresh_energy_enabled()
 
     def _fill_site_psh(self, *_: Any) -> None:
         index = self.fields["site"].currentData()
@@ -154,17 +197,24 @@ class SolarPage(ModulePage):
 
     # ------------------------------------------------------------- engine
     def collect_model(self) -> BaseModel:
+        on_grid = self.fields["system_type"].currentData() == "on-grid"
         schedule_mode = self.fields["energy_mode"].currentData() == "schedule"
         peak = float(self.fields["peak_load_kw"].value())
+        area = float(self.fields["available_area_m2"].value())
+        import_price = float(self.fields["import_price"].value())
+        feed_tariff = float(self.fields["feed_in_tariff"].value())
+        cost_kwp = float(self.fields["cost_per_kwp"].value())
         return SolarInput(
             project_name=self.fields["project_name"].text().strip() or "Untitled solar project",
-            daily_energy_wh=None if schedule_mode else float(self.fields["daily_energy_wh"].value()),
-            schedule_loads=self._schedule_loads() if schedule_mode else None,
+            system_type="on-grid" if on_grid else "off-grid",
+            daily_energy_wh=None if (schedule_mode or on_grid) else float(self.fields["daily_energy_wh"].value()),
+            schedule_loads=self._schedule_loads() if (schedule_mode and not on_grid) else None,
             autonomy_days=float(self.fields["autonomy_days"].value()),
-            system_voltage_v=self._system_voltage(),
+            system_voltage_v=None if on_grid else self._system_voltage(),
             panel_model=self.fields["panel_model"].currentData(),
-            inverter_model=self.fields["inverter_model"].currentData(),
-            battery_model=self.fields["battery_model"].currentData(),
+            inverter_model=None if on_grid else self.fields["inverter_model"].currentData(),
+            grid_inverter_model=self.fields["grid_inverter_model"].currentData() if on_grid else None,
+            battery_model=None if on_grid else self.fields["battery_model"].currentData(),
             peak_load_kw=peak if peak > 0 else None,
             loss_soiling=float(self.fields["loss_soiling"].value()),
             loss_mismatch=float(self.fields["loss_mismatch"].value()),
@@ -173,10 +223,23 @@ class SolarPage(ModulePage):
             loss_battery_roundtrip=float(self.fields["loss_battery_roundtrip"].value()),
             inverter_efficiency=float(self.fields["inverter_efficiency"].value()),
             wire_efficiency=float(self.fields["wire_efficiency"].value()),
-            depth_of_discharge=float(self.fields["depth_of_discharge"].value()),
+            depth_of_discharge=None if on_grid else float(self.fields["depth_of_discharge"].value()),
             monthly_psh=[float(self.fields[f"psh_{index}"].value()) for index in range(12)],
-            design_month_index=self.fields["design_month_index"].currentData(),
+            design_month_index=None if on_grid else self.fields["design_month_index"].currentData(),
             site_name=self.fields["site_name"].text().strip() or "Custom site",
+            annual_consumption_kwh=float(self.fields["annual_consumption_kwh"].value()) if on_grid else None,
+            offset_target_pct=float(self.fields["offset_target_pct"].value()),
+            available_area_m2=area if area > 0 else None,
+            performance_ratio=float(self.fields["performance_ratio"].value()),
+            max_dc_ac_ratio=float(self.fields["max_dc_ac_ratio"].value()),
+            min_ambient_c=float(self.fields["min_ambient_c"].value()),
+            max_cell_temp_c=float(self.fields["max_cell_temp_c"].value()),
+            self_consumption_ratio=float(self.fields["self_consumption_ratio"].value()),
+            import_price=import_price if import_price > 0 else None,
+            feed_in_tariff=feed_tariff if feed_tariff > 0 else None,
+            cost_per_kwp=cost_kwp if cost_kwp > 0 else None,
+            fixed_cost=float(self.fields["fixed_cost"].value()),
+            currency=self.fields["currency"].text().strip() or "USD",
         )
 
     def run_engine(self, model: BaseModel) -> dict[str, Any]:
@@ -188,6 +251,8 @@ class SolarPage(ModulePage):
 
     def summarize(self, results: dict[str, Any]) -> list[str]:
         inputs = results["inputs"]
+        if results.get("system_type") == "on-grid":
+            return self._summarize_on_grid(results, inputs)
         inverter = results["inverter"]["model"] if results["inverter"] else "not selected"
         return [
             f"Array: {results['panel_count']} x {results['panel']['model']} = {results['installed_wp']:g} Wp (required {results['required_array_wp']:.0f} Wp)",
@@ -199,11 +264,46 @@ class SolarPage(ModulePage):
             f"{len(results['warnings'])} warning(s) — see Warnings tab. PRELIMINARY SCREENING ONLY.",
         ]
 
+    def _summarize_on_grid(self, results: dict[str, Any], inputs: dict[str, Any]) -> list[str]:
+        inverter = results["inverter"]
+        string = results["string_check"]
+        econ = results["economics"]
+        lines = [
+            f"Array: {results['panel_count']} x {results['panel']['model']} = {results['installed_kwp']:.2f} kWp",
+            f"Yield: {results['annual_yield_kwh']:.0f} kWh/yr vs {inputs['annual_consumption_kwh']:g} kWh/yr demand ({results['annual_psh']:.0f} kWh/m²/yr, PR {inputs['performance_ratio']:g})",
+            f"Inverter: {inverter['model']}, DC/AC {results['dc_ac_ratio']:.2f}",
+            f"Stringing: {string['detail']} — {'PASS' if string['passes'] else 'FAIL'}",
+            f"Split: {econ['self_kwh']:.0f} kWh/yr self-consumed, {econ['feed_kwh']:.0f} kWh/yr feed-in, {econ['import_kwh']:.0f} kWh/yr import ({econ['self_sufficiency_pct']:.1f}% self-sufficient)",
+        ]
+        if econ["payback_years"] is not None:
+            lines.append(f"Economics: {econ['capex']:.0f} {econ['currency']} CAPEX, {econ['annual_savings']:.0f} {econ['currency']}/yr savings, {econ['payback_years']:.1f} yr simple payback")
+        else:
+            lines.append("Economics: tariffs incomplete — energy split only")
+        lines.extend(["", f"{len(results['warnings'])} warning(s) — see Warnings tab. PRELIMINARY SCREENING ONLY."])
+        return lines
+
     def validate_for_export(self) -> tuple[list[str], list[str]]:
         return validate_solar(self.results)
 
     def _apply_dump(self, dump: dict[str, Any]) -> None:
         self.fields["project_name"].setText(dump.get("project_name", ""))
+        if dump.get("system_type") is not None:
+            self._set_choice("system_type", dump["system_type"])
+        for key in ("annual_consumption_kwh", "offset_target_pct", "performance_ratio",
+                    "max_dc_ac_ratio", "min_ambient_c", "max_cell_temp_c",
+                    "self_consumption_ratio", "import_price", "feed_in_tariff",
+                    "cost_per_kwp", "fixed_cost"):
+            if dump.get(key) is not None:
+                self.fields[key].setValue(float(dump[key]))
+        self.fields["available_area_m2"].setValue(float(dump["available_area_m2"]) if dump.get("available_area_m2") is not None else 0)
+        if dump.get("currency"):
+            self.fields["currency"].setText(str(dump["currency"]))
+        if dump.get("grid_inverter_model"):
+            self._set_choice("grid_inverter_model", dump["grid_inverter_model"])
+        else:
+            grid_combo = self.fields["grid_inverter_model"]
+            assert isinstance(grid_combo, QComboBox)
+            grid_combo.setCurrentIndex(0)
         if dump.get("daily_energy_wh") is not None:
             self._set_choice("energy_mode", "daily")
             self.fields["daily_energy_wh"].setValue(float(dump["daily_energy_wh"]))
@@ -249,4 +349,4 @@ class SolarPage(ModulePage):
         site_combo.blockSignals(True)
         site_combo.setCurrentIndex(site_index if site_index >= 0 else site_combo.findData(-1))
         site_combo.blockSignals(False)
-        self._refresh_energy_enabled()
+        self._refresh_system_enabled()

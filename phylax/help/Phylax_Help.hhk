@@ -32,8 +32,14 @@
 	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="generator starting kVA"><PARAM NAME="Local" VALUE="generator-parameters.html#motor"></OBJECT>
 	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="voltage dip"><PARAM NAME="Local" VALUE="generator-parameters.html#dip"></OBJECT>
 	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="derating"><PARAM NAME="Local" VALUE="generator-parameters.html#derating"></OBJECT>
-	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="NEMA charger current"><PARAM NAME="Local" VALUE="charger-parameters.html#nema"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="charger frame rating"><PARAM NAME="Local" VALUE="charger-parameters.html#frame"></OBJECT>
 	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="recharge window"><PARAM NAME="Local" VALUE="charger-parameters.html#window"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="ISO 8528 rating class"><PARAM NAME="Local" VALUE="generator-parameters.html#rating"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="fuel tank autonomy"><PARAM NAME="Local" VALUE="generator-parameters.html#fuel"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="on-grid solar"><PARAM NAME="Local" VALUE="solar-parameters.html#ongrid"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="string window"><PARAM NAME="Local" VALUE="solar-parameters.html#stringing"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="simple payback"><PARAM NAME="Local" VALUE="solar-parameters.html#economics"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="blank help pages"><PARAM NAME="Local" VALUE="suite-overview.html#blank-pages"></OBJECT>
 	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="peak sun hours"><PARAM NAME="Local" VALUE="solar-parameters.html#psh"></OBJECT>
 	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="energy balance"><PARAM NAME="Local" VALUE="solar-parameters.html#balance"></OBJECT>
 	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="phylax workspace"><PARAM NAME="Local" VALUE="suite-overview.html#workspace"></OBJECT>

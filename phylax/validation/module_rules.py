@@ -47,7 +47,7 @@ def validate_charger(results: dict[str, Any] | None) -> tuple[list[str], list[st
     inputs = results.get("inputs", {})
     if not _positive(results.get("selected_current_a")):
         errors.append("No charger rating was selected.")
-    actual = results.get("actual_recharge_hours")
+    actual = results.get("theoretical_recharge_hours")
     window = inputs.get("downtime_window_h")
     if window is not None and actual is not None and actual > float(window) + 1e-9:
         errors.append(f"Recharge time {actual:.2f} h exceeds the {float(window):g} h downtime window: resolve before export.")
@@ -66,6 +66,13 @@ def validate_solar(results: dict[str, Any] | None) -> tuple[list[str], list[str]
     warnings: list[str] = []
     if not _positive(results.get("panel_count")):
         errors.append("No PV array was sized.")
+    if results.get("system_type") == "on-grid":
+        string = results.get("string_check") or {}
+        if string.get("passes") is False:
+            errors.append(f"MPPT string window fails ({string.get('detail', '')}): resolve before export.")
+        if results.get("economics", {}).get("payback_years") is None:
+            warnings.append("Payback screening was skipped: tariffs or installed cost are missing.")
+        return (errors, warnings)
     if results.get("daily_surplus_wh", 0) < -1e-6:
         errors.append("Design-month production is below daily demand: resolve before export.")
     check = results.get("inverter_check") or {}

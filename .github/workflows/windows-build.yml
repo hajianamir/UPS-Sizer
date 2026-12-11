@@ -44,7 +44,9 @@ jobs:
 
   windows-build:
     runs-on: windows-latest
-    timeout-minutes: 35
+    # Generous: slow runners need ~25 min before installer verification, and a
+    # hung phase must fail with diagnostics instead of timing out the job.
+    timeout-minutes: 60
     needs: test
     steps:
       - uses: actions/checkout@v4
@@ -139,10 +141,13 @@ jobs:
           New-Item -ItemType Directory -Force -Path packaging-output/Phylax | Out-Null
           Copy-Item dist/Phylax.exe packaging-output/Phylax/Phylax.exe
           Copy-Item README.md packaging-output/Phylax/README.md
+          Copy-Item LICENSES.md packaging-output/Phylax/LICENSES.md
+          Copy-Item installer/LICENSE.txt packaging-output/Phylax/LICENSE.txt
           Copy-Item CONFIRMATION_MANIFEST.md packaging-output/Phylax/CONFIRMATION_MANIFEST.md
           Copy-Item packaging/build_windows.ps1 packaging-output/Phylax/build_windows.ps1
           Copy-Item packaging/create_shortcut.ps1 packaging-output/Phylax/create_shortcut.ps1
           Copy-Item packaging/verify_windows.ps1 packaging-output/Phylax/verify_windows.ps1
+          Copy-Item packaging/verify_installer.ps1 packaging-output/Phylax/verify_installer.ps1
           Copy-Item packaging/manual_desktop_verification.ps1 packaging-output/Phylax/manual_desktop_verification.ps1
           Copy-Item phylax/help/Phylax_Help.chm packaging-output/Phylax/Phylax_Help.chm
           Get-ChildItem packaging-output/Phylax | Format-Table Name,Length
@@ -222,16 +227,98 @@ jobs:
         run: |
           Copy-Item packaging-output/smoke/windows_verification.json packaging-output/Phylax/windows_verification.json
           Copy-Item packaging-output/desktop-verification/desktop_verification.json packaging-output/Phylax/desktop_verification.json
+      - name: Install Inno Setup 6 compiler
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+      - name: Build installer from the portable output
+        id: installer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path installer-output | Out-Null
+          $transcript = Join-Path (Resolve-Path installer-output).Path "installer-build-transcript.log"
+          try {
+            Start-Transcript -Path $transcript | Out-Null
+            ./installer/build.ps1 -SourceDir packaging-output/Phylax -OutputDir installer-output
+            Get-ChildItem installer-output | Format-Table Name,Length
+          }
+          finally {
+            Stop-Transcript | Out-Null
+          }
+      - name: Publish installer diagnostics as a check run
+        if: always() && (steps.installer.outcome == 'failure' || steps.installer.outcome == 'cancelled')
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const file = 'installer-output/installer-build-transcript.log';
+            const summary = fs.existsSync(file)
+              ? `## ${file}\n\n\`\`\`text\n${fs.readFileSync(file, 'utf8')}\n\`\`\``
+              : 'Installer build failed without a transcript.';
+            await github.rest.checks.create({
+              ...context.repo,
+              name: 'Installer build diagnostics',
+              head_sha: context.sha,
+              status: 'completed',
+              conclusion: 'failure',
+              output: { title: 'Installer build failed', summary: summary.slice(0, 65000) }
+            });
+      - name: Verify installer silently (install, upgrade, icons, uninstall)
+        id: installerverify
+        shell: pwsh
+        run: |
+          $transcript = Join-Path (Resolve-Path installer-output).Path "install-verify-transcript.log"
+          try {
+            Start-Transcript -Path $transcript | Out-Null
+            ./packaging/verify_installer.ps1 -SetupExe installer-output/Phylax-Setup.exe -WorkDir installer-output/install-verify -PortableExe packaging-output/Phylax/Phylax.exe
+          }
+          finally {
+            Stop-Transcript | Out-Null
+          }
+      - name: Publish installer verification diagnostics as a check run
+        if: always() && (steps.installerverify.outcome == 'failure' || steps.installerverify.outcome == 'cancelled')
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const files = [
+              'installer-output/install-verify-transcript.log',
+              'installer-output/install-verify/install-1.log',
+              'installer-output/install-verify/install-2-upgrade.log',
+              'installer-output/install-verify/install-3-uninstall.log',
+            ];
+            const sections = [];
+            for (const file of files) {
+              if (fs.existsSync(file)) {
+                sections.push(`## ${file}\n\n\`\`\`text\n${fs.readFileSync(file, 'utf8')}\n\`\`\``);
+              }
+            }
+            const summary = sections.join('\n\n').slice(0, 65000) || 'Installer verification failed without diagnostic files.';
+            await github.rest.checks.create({
+              ...context.repo,
+              name: 'Installer verification diagnostics',
+              head_sha: context.sha,
+              status: 'completed',
+              conclusion: 'failure',
+              output: { title: 'Silent installer verification failed', summary }
+            });
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: Phylax-Windows-x64
           path: packaging-output/
           retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Phylax-Setup
+          path: installer-output/
+          retention-days: 30
 
   windows-clean-vm:
     runs-on: windows-2022
-    timeout-minutes: 20
+    # Sized for two artifact downloads plus full portable AND installer
+    # verification with first-run antivirus scanning on every binary.
+    timeout-minutes: 45
     needs: windows-build
     # Deliberately no checkout and no setup-python: this is a fresh Windows VM
     # receiving only the built portable artifact and using bundled PowerShell.
@@ -241,6 +328,11 @@ jobs:
         with:
           name: Phylax-Windows-x64
           path: clean-vm
+      - name: Download installer artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: Phylax-Setup
+          path: clean-vm-installer
       - name: Recreate shortcut for clean-VM path and verify without Python
         shell: pwsh
         run: |
@@ -259,6 +351,47 @@ jobs:
           }
           $lines -join "`n" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           Get-ChildItem $appDir | Format-Table Name,Length
+      - name: Verify installer on the clean VM (silent install, smoke, uninstall)
+        id: cleanvminstallerverify
+        shell: pwsh
+        run: |
+          $appDir = (Resolve-Path clean-vm/Phylax).Path
+          $transcript = Join-Path (Resolve-Path clean-vm).Path "install-verify-transcript.log"
+          try {
+            Start-Transcript -Path $transcript | Out-Null
+            & (Join-Path $appDir "verify_installer.ps1") -SetupExe (Resolve-Path clean-vm-installer/Phylax-Setup.exe).Path -WorkDir clean-vm/install-verify -PortableExe (Join-Path $appDir "Phylax.exe")
+          }
+          finally {
+            Stop-Transcript | Out-Null
+          }
+          "CLEAN-VM INSTALLER VERIFICATION PASSED"
+      - name: Publish clean-VM installer verification diagnostics as a check run
+        if: always() && (steps.cleanvminstallerverify.outcome == 'failure' || steps.cleanvminstallerverify.outcome == 'cancelled')
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const files = [
+              'clean-vm/install-verify-transcript.log',
+              'clean-vm/install-verify/install-1.log',
+              'clean-vm/install-verify/install-2-upgrade.log',
+              'clean-vm/install-verify/install-3-uninstall.log',
+            ];
+            const sections = [];
+            for (const file of files) {
+              if (fs.existsSync(file)) {
+                sections.push(`## ${file}\n\n\`\`\`text\n${fs.readFileSync(file, 'utf8')}\n\`\`\``);
+              }
+            }
+            const summary = sections.join('\n\n').slice(0, 65000) || 'Clean-VM installer verification failed without diagnostic files.';
+            await github.rest.checks.create({
+              ...context.repo,
+              name: 'Clean-VM installer verification diagnostics',
+              head_sha: context.sha,
+              status: 'completed',
+              conclusion: 'failure',
+              output: { title: 'Clean-VM silent installer verification failed', summary }
+            });
       - name: Publish clean-VM desktop evidence as a check run
         if: always()
         uses: actions/github-script@v7
@@ -281,4 +414,6 @@ jobs:
           path: |
             clean-vm/verification/
             clean-vm/Phylax/clean_vm_verification.json
+            clean-vm/install-verify-transcript.log
+            clean-vm/install-verify/
           retention-days: 30
