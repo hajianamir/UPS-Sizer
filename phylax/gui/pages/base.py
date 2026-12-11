@@ -18,7 +18,7 @@ from PySide6.QtSvgWidgets import QSvgWidget
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout, QGroupBox,
     QHBoxLayout, QLabel, QLineEdit, QListWidget, QMessageBox, QPlainTextEdit,
-    QPushButton, QScrollArea, QSpinBox, QSplitter, QTableWidget, QTableWidgetItem,
+    QPushButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter, QTableWidget, QTableWidgetItem,
     QTabWidget, QVBoxLayout, QWidget,
 )
 
@@ -45,6 +45,8 @@ class ModulePage(QWidget):
         super().__init__(parent)
         self.fields: dict[str, QWidget] = {}
         self.results: dict[str, Any] | None = None
+        self.setMinimumSize(0, 0)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
         self.diagram_svg = ""
         self._build_ui()
 
@@ -54,6 +56,8 @@ class ModulePage(QWidget):
         layout.setContentsMargins(16, 12, 16, 12)
         layout.setSpacing(12)
         splitter = QSplitter(Qt.Horizontal)
+        splitter.setMinimumSize(0, 0)
+        splitter.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
         layout.addWidget(splitter)
         left = QWidget()
         left_layout = QVBoxLayout(left)
@@ -85,8 +89,8 @@ class ModulePage(QWidget):
         left_layout.addLayout(actions)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        scroll.setMinimumWidth(420)
-        scroll.setMaximumWidth(560)
+        scroll.setMinimumWidth(280)
+        scroll.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
         scroll.setFrameShape(QScrollArea.NoFrame)
         form_host = QWidget()
         self.form_layout = QVBoxLayout(form_host)
@@ -97,6 +101,9 @@ class ModulePage(QWidget):
         splitter.addWidget(left)
         right = QTabWidget()
         right.setObjectName("ModuleResultTabs")
+        right.setUsesScrollButtons(True)
+        right.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+        right.setMinimumSize(0, 0)
         self.output = QPlainTextEdit()
         self.output.setReadOnly(True)
         self.output.setPlaceholderText("Enter parameters and click Calculate.")
@@ -115,7 +122,11 @@ class ModulePage(QWidget):
         self.warning_list = QListWidget()
         right.addTab(self.warning_list, "Warnings")
         splitter.addWidget(right)
+        splitter.setStretchFactor(0, 0)
         splitter.setStretchFactor(1, 1)
+        splitter.setCollapsible(0, False)
+        splitter.setCollapsible(1, False)
+        splitter.setSizes([420, 640])
         self.calculate_button.clicked.connect(self.calculate)
         self.pdf_button.clicked.connect(lambda: self.export("pdf"))
         self.xlsx_button.clicked.connect(lambda: self.export("xlsx"))

@@ -19,12 +19,12 @@ from PySide6.QtSvgWidgets import QSvgWidget
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog,
     QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
-    QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSpinBox,
+    QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QSpinBox,
     QSplitter, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from ..core.battery import BatteryModel, filter_catalog, import_custom_catalog, load_catalog
-from ..core.paths import bundled_path, data_dir
+from ..core.paths import data_dir
 from ..core.project import load_project, save_project
 from ..core.redundancy import modules_needed
 from ..core.sizing import SizingError, SizingInput, calculate_sizing
@@ -38,7 +38,7 @@ from ..diagrams.curves import (
 from ..diagrams.sld import generate_sld_svg, svg_to_png
 from ..report.pdf_builder import build_bom_csv, build_excel_report, build_pdf_report
 from ..validation.rules import validate_configuration
-from .help_viewer import open_help_file
+from .help_viewer import open_engineering_help
 from .icons import icon as lucide_icon
 from .theme.manager import ThemeManager
 from .widgets.plot_canvas import PlotCanvas
@@ -106,6 +106,11 @@ class MainWindow(QMainWindow):
         self._loading = False
         self._dark = bool(self.settings.value("dark_theme", False))
         self._build_ui()
+        # The shell embeds this window as a page. Let tab pages and scroll
+        # areas absorb constrained viewports instead of propagating their
+        # preferred dimensions into the shell's minimum window size.
+        self.setMinimumSize(0, 0)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
         self._refresh_catalog()
         self._chemistry_changed()
         self._update_model()
@@ -136,15 +141,25 @@ class MainWindow(QMainWindow):
         outer.addLayout(header)
         self.alert = QLabel("PRELIMINARY ENGINEERING SCREEN — verify manufacturer data, protection and local code before use.")
         self.alert.setObjectName("Warning"); self.alert.setWordWrap(True); outer.addWidget(self.alert)
-        self.workspace_tabs = QTabWidget(); self.workspace_tabs.setObjectName("WorkspaceTabs"); outer.addWidget(self.workspace_tabs)
+        self.workspace_tabs = QTabWidget(); self.workspace_tabs.setObjectName("WorkspaceTabs")
+        self.workspace_tabs.setUsesScrollButtons(True)
+        self.workspace_tabs.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+        self.workspace_tabs.setMinimumSize(0, 0)
+        outer.addWidget(self.workspace_tabs, 1)
         self.workspace_tabs.addTab(self._build_design_tab(), "UPS sizing")
         self.workspace_tabs.addTab(self._build_catalog_tab(), "Battery catalog")
         self.workspace_tabs.addTab(self._build_ups_catalog_tab(), "UPS products")
         self.workspace_tabs.addTab(self._build_duty_tab(), "IEEE 485 duty cycle")
-        self.workspace_tabs.addTab(self._build_inrush_tab(), "Inrush / startup")
         self.workspace_tabs.currentChanged.connect(lambda *_: self._refresh_inrush_derived())
+        self.workspace_tabs.addTab(self._build_inrush_tab(), "Inrush / startup")
         self.workspace_tabs.addTab(self._build_report_tab(), "Report & project")
-        buttons = QHBoxLayout(); buttons.setSpacing(8); outer.addLayout(buttons)
+        for index in range(self.workspace_tabs.count()):
+            page = self.workspace_tabs.widget(index)
+            page.setMinimumSize(0, 0)
+            page.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+        buttons_host = QWidget()
+        buttons_host.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+        buttons = QHBoxLayout(buttons_host); buttons.setContentsMargins(0, 0, 0, 0); buttons.setSpacing(8)
         button_icons = {
             "Calculate": "calculate",
             "Save project": "save",
@@ -163,16 +178,31 @@ class MainWindow(QMainWindow):
             if label in button_icons:
                 button.setIcon(lucide_icon(button_icons[label]))
             buttons.addWidget(button)
+        button_strip = QScrollArea()
+        button_strip.setObjectName("ActionButtonStrip")
+        button_strip.setFrameShape(QScrollArea.NoFrame)
+        button_strip.setWidgetResizable(False)
+        button_strip.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        button_strip.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        button_strip.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        button_strip.setMinimumHeight(44)
+        button_strip.setWidget(buttons_host)
+        outer.addWidget(button_strip)
 
 
     def _build_design_tab(self) -> QWidget:
         tab = QWidget(); layout = QHBoxLayout(tab); layout.setContentsMargins(0, 0, 0, 0)
         splitter = QSplitter(Qt.Horizontal); layout.addWidget(splitter)
-        scroll = QScrollArea(); scroll.setWidgetResizable(True); scroll.setMinimumWidth(470); scroll.setMaximumWidth(590)
+        splitter.setMinimumSize(0, 0)
+        splitter.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+        scroll = QScrollArea(); scroll.setWidgetResizable(True); scroll.setMinimumWidth(300)
+        scroll.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Expanding)
         scroll.setFrameShape(QScrollArea.NoFrame)
         form_host = QWidget(); scroll.setWidget(form_host)
         outer_form = QVBoxLayout(form_host); outer_form.setContentsMargins(4, 4, 10, 4)
-        input_tabs = QTabWidget(); input_tabs.setObjectName("InputTabs"); outer_form.addWidget(input_tabs)
+        input_tabs = QTabWidget(); input_tabs.setObjectName("InputTabs")
+        input_tabs.setUsesScrollButtons(True)
+        outer_form.addWidget(input_tabs)
 
         def form_page(title: str) -> QFormLayout:
             page = QWidget(); form = QFormLayout(page); form.setContentsMargins(14, 14, 14, 14); form.setSpacing(9)
@@ -269,7 +299,14 @@ class MainWindow(QMainWindow):
         self.ups_preview = QLabel("Enter load and requirements to derive a UPS frame screen."); self.ups_preview.setWordWrap(True); self.ups_preview.setObjectName("Card"); service_form.addRow("", self.ups_preview)
         splitter.addWidget(scroll)
 
-        right = QTabWidget(); right.setObjectName("ResultTabs"); splitter.addWidget(right); splitter.setStretchFactor(1, 1)
+        right = QTabWidget(); right.setObjectName("ResultTabs")
+        right.setUsesScrollButtons(True)
+        right.setMinimumSize(0, 0)
+        right.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+        splitter.addWidget(right)
+        splitter.setStretchFactor(0, 0); splitter.setStretchFactor(1, 1)
+        splitter.setCollapsible(0, False); splitter.setCollapsible(1, False)
+        splitter.setSizes([470, 760])
         overview_tab = QWidget(); overview_layout = QVBoxLayout(overview_tab); overview_layout.setContentsMargins(16, 16, 16, 16); overview_layout.setSpacing(10)
         self.ups_summary = QLabel("No UPS selection yet."); self.ups_summary.setWordWrap(True); self.ups_summary.setObjectName("Card")
         self.summary = QLabel("No battery calculation yet."); self.summary.setWordWrap(True); self.summary.setObjectName("Card")
@@ -1262,9 +1299,7 @@ class MainWindow(QMainWindow):
 
     # -------------------------------------------------------------- help & settings
     def open_help(self) -> None:
-        chm = bundled_path("phylax", "help", "Phylax_Help.chm")
-        html = bundled_path("phylax", "help", "index.html")
-        open_help_file(self, chm, html)
+        open_engineering_help(self, "ups")
 
     def toggle_theme(self) -> None:
         ThemeManager.instance().toggle()

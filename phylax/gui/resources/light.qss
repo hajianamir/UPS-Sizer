@@ -144,11 +144,15 @@ QLineEdit:disabled, QDoubleSpinBox:disabled, QSpinBox:disabled, QComboBox:disabl
 }
 QComboBox QAbstractItemView {
     background-color: #FFFFFF;
+    color: #152229;
     border: 1px solid #CBD8DD;
     selection-background-color: #E0F0F6;
     selection-color: #152229;
     outline: none;
 }
+QComboBox QAbstractItemView::item { padding: 5px 8px; min-height: 22px; }
+QComboBox QAbstractItemView::item:hover { background-color: #E8EFF1; color: #152229; }
+QComboBox QAbstractItemView::item:selected { background-color: #E0F0F6; color: #152229; }
 QComboBox::drop-down { border: none; width: 26px; }
 QDoubleSpinBox::up-button, QSpinBox::up-button,
 QDoubleSpinBox::down-button, QSpinBox::down-button {

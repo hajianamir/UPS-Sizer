@@ -22,7 +22,7 @@ from PySide6.QtCore import QSettings, QSize, Qt
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QFileDialog, QMainWindow, QMessageBox, QSplitter, QStackedWidget,
-    QToolBar, QTreeWidgetItem, QWidget,
+    QSizePolicy, QToolBar, QTreeWidgetItem, QWidget,
 )
 
 from ..core.battery import BatteryModel
@@ -114,17 +114,23 @@ class ShellWindow(QMainWindow):
         splitter = QSplitter(Qt.Horizontal)
         self.setCentralWidget(splitter)
         self.tree = PSNavRail()
+        self.tree.setMinimumWidth(160)
+        self.tree.setMaximumWidth(240)
         for key, title, tip in MODULES:
             self.tree.add_module_item(key, title, tip)
         self.tree.currentItemChanged.connect(self._on_tree_changed)
         splitter.addWidget(self.tree)
         self.stack = QStackedWidget()
+        self.stack.setMinimumSize(0, 0)
+        self.stack.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
         for key, _, _ in MODULES:
             self.stack.addWidget(self.pages[key])
         splitter.addWidget(self.stack)
+        splitter.setStretchFactor(0, 0)
         splitter.setStretchFactor(1, 1)
         splitter.setCollapsible(0, True)
         splitter.setCollapsible(1, False)
+        splitter.setSizes([210, 1290])
         self.splitter = splitter
         self.statusBar().showMessage("Ready — pick a module and click Calculate.")
 
