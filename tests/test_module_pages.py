@@ -15,9 +15,9 @@ def test_generator_page_acceptance_b_motor_starting(qtbot):
     page.fields["motor_flc_a"].setValue(60)
     _set_choice(page, "application_class", "NEC700")
     page.calculate()
-    assert page.results["selected_rating_kva"] == 500
+    assert page.results["selected_rating_kva"] == 400
     assert page.results["voltage_dip"]["within_limit"] is True
-    assert "500 kVA" in page.output.toPlainText()
+    assert "400 kVA" in page.output.toPlainText()
     assert page.diagram_svg.startswith("<svg")
     assert page.calc_table.rowCount() > 5
     errors, _ = page.validate_for_export()
@@ -48,15 +48,33 @@ def test_generator_page_dip_failure_blocks_export(qtbot):
     assert any("dip" in error for error in errors)
 
 
-def test_charger_page_acceptance_d_snaps_to_50a(qtbot):
+def test_generator_page_multi_motor_rating_class_and_tank(qtbot):
+    page = GeneratorPage(); qtbot.addWidget(page)
+    _set_choice(page, "load_mode", "kw")
+    page.fields["load_value"].setValue(120)
+    _set_choice(page, "rating_class", "PRP")
+    page.fields["fuel_autonomy_h"].setValue(48)
+    page.add_motor_row({"name": "M1", "flc_a": 100, "voltage_v": 400, "phases": 3, "starting_method": "dol"})
+    page.add_motor_row({"name": "M2", "flc_a": 60, "voltage_v": 400, "phases": 3, "starting_method": "star-delta"})
+    page.calculate()
+    assert page.results["rating_class"] == "PRP"
+    assert [s["name"] for s in page.results["starting_steps"]] == ["M1", "M2"]
+    assert page.results["tank"]["sized"] is True
+    assert page.results["tank"]["required_tank"] > 0
+    assert "Tank screen" in page.output.toPlainText()
+    errors, _ = page.validate_for_export()
+    assert errors == []
+
+
+def test_charger_page_acceptance_d_snaps_to_40a(qtbot):
     page = ChargerPage(); qtbot.addWidget(page)
     page.fields["load_current_a"].setValue(10)
     page.fields["battery_ah"].setValue(200)
     page.fields["recharge_hours"].setValue(8)
     page.calculate()
-    assert page.results["calculated_current_a"] == 37.5
-    assert page.results["selected_current_a"] == 50.0
-    assert "50 A" in page.output.toPlainText()
+    assert page.results["calculated_current_a"] == 38.75
+    assert page.results["selected_current_a"] == 40.0
+    assert "40 A" in page.output.toPlainText()
     assert page.diagram_svg.startswith("<svg")
 
 
@@ -125,3 +143,46 @@ def test_solar_page_peak_overload_blocks_export(qtbot):
     page.calculate()
     errors, _ = page.validate_for_export()
     assert any("inverter" in error for error in errors)
+
+
+def test_solar_page_on_grid_sizing_and_payback(qtbot):
+    page = SolarPage(); qtbot.addWidget(page)
+    _set_choice(page, "system_type", "on-grid")
+    _set_choice(page, "panel_model", "Mono 400W template")
+    berlin = [1.0, 1.6, 2.7, 3.8, 4.6, 4.9, 4.8, 4.3, 3.3, 2.1, 1.2, 0.8]
+    for index, value in enumerate(berlin):
+        page.fields[f"psh_{index}"].setValue(value)
+    page.fields["annual_consumption_kwh"].setValue(4000)
+    page.fields["import_price"].setValue(0.30)
+    page.fields["feed_in_tariff"].setValue(0.08)
+    page.fields["cost_per_kwp"].setValue(1200)
+    page.calculate()
+    assert page.results["system_type"] == "on-grid"
+    assert page.results["panel_count"] == 12
+    assert page.results["string_check"]["passes"] is True
+    assert page.results["economics"]["payback_years"] is not None
+    assert "simple payback" in page.output.toPlainText()
+    errors, _ = page.validate_for_export()
+    assert errors == []
+
+
+def test_solar_page_on_grid_string_failure_blocks_export(qtbot):
+    page = SolarPage(); qtbot.addWidget(page)
+    _set_choice(page, "system_type", "on-grid")
+    _set_choice(page, "panel_model", "Mono 400W template")
+    _set_choice(page, "grid_inverter_model", "Grid 3 kW template")
+    for index in range(12):
+        page.fields[f"psh_{index}"].setValue(4.5)
+    page.fields["annual_consumption_kwh"].setValue(4000)
+    page.fields["offset_target_pct"].setValue(10)
+    page.calculate()
+    assert page.results["string_check"]["passes"] is False
+    errors, _ = page.validate_for_export()
+    assert any("string" in error for error in errors)
+
+
+def test_generator_page_keeps_three_decimal_fuel_default(qtbot):
+    # Regression: QDoubleSpinBox rounds setValue() to its current decimals, so
+    # the base helper must setDecimals() before setValue() or 0.025 becomes 0.03.
+    page = GeneratorPage(); qtbot.addWidget(page)
+    assert page.fields["fuel_no_load"].value() == 0.025

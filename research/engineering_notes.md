@@ -150,11 +150,11 @@ The headless runner cannot reliably activate a `.lnk` through interactive ShellE
 
 ## 11. Generator, charger, and solar screening modules
 
-The navigation shell adds three screening modules beside the accepted UPS engine. The UPS engine, formulas, catalogs, GUI, help, and outputs are frozen: `tests/test_ups_frozen.py` pins the UPS files byte-identical to the accepted state and replays the golden acceptance scenario (3-phase 400 V, 200 kVA, 1 h autonomy, EnerSys DataSafe 12HX400, transformer-based, 18-pulse → 38s × 12p, 63.08 min runtime, 1 × 200 kVA frame screen).
+The navigation shell adds three screening modules beside the accepted UPS engine. The UPS engine, GUI, help, catalogs, and tests are pinned byte-for-byte in `tests/ups_frozen_baseline.json`; the 2026-12-10 calculation audit (section 11.5) intentionally re-pinned them, and the golden acceptance scenario (3-phase 400 V, 200 kVA, 1 h autonomy, EnerSys DataSafe 12HX400, transformer-based, 18-pulse → 38s × 12p, 63.08 min runtime, 1 × 200 kVA frame screen) now also pins the frame kW rating, kW loadings, governing capacity, and disclosure count.
 
 ### 11.1 Diesel generator (`core/generator/`)
 
-Screening chain: running kVA → diversity → plus largest-motor starting kVA → future margin (usual band 10–20%) → altitude/temperature derating → next standard frame rating.
+Screening chain: running kVA → diversity → future margin (usual band 10–20%) → altitude/temperature derating → engine-kW cross-check (kW ÷ 0.8 genset PF) → maximum of the continuous checks → sequential motor-starting steps (largest first, each step = preferred base load + starting kVA of the motors being started) → transient dip screen with iterative upsizing → next standard frame rating. Starting kVA is no longer added to running load.
 
 ```text
 S_start = multiple × √3 × V × FLC / 1000        (default multiple 6× FLC)
@@ -163,18 +163,18 @@ temperature factor = 1 − 2%/°C above 40 °C       (screening default; verify 
 dip% = 100 × S_start / (S_start + S_rated / X"d) (X"d default 0.15 pu screening value)
 ```
 
-Application classes encode NEC 700 (10 s transfer, 15% dip screen), NEC 701 (60 s, 20%), NEC 702 (design transfer, 20%), and ISO 8528 PRP/COP labels. Running load below 30% of the selected set raises the wet-stacking/under-loading warning. Fuel figures are generic specific-consumption/thermal-efficiency estimates (diesel/dual-fuel L, natural gas m³, LPG L), never manufacturer fuel curves: tank sizing, runtime claims, and emissions need manufacturer data. Transient recovery, step-load acceptance, governor/AVR stability, harmonics, altitude/temperature/humidity behavior, and NFPA 110 installation/testing requirements are not proven by this screen.
+Raceway/starting-method model: each motor declares a starting method (DOL, soft-starter, or VFD bypass), an apparent-power starting multiple, and a target sequential step; multiple motors per step are allowed (the largest total governs). Application classes encode NEC 700 (10 s transfer, 15% dip screen), NEC 701 (60 s, 20%), NEC 702 (design transfer, 20%), a selectable ISO 8528 rating class (ESP, PRP, LTP, COP) with duty-cycle behavior checks (hour caps, average-load fraction, PRP 10% overload energy), and a standby continuous-loading band (prints a caution below 30% for wet-stacking and blocks above 100%). Fuel figures are generic screening values: diesel uses a part-load curve L/h = rated kW × 0.025 + load kW × 0.26 (flat-SFC override available), and the tank screen targets 133% of the full-rated-load burn for the entered class hours (NFPA 110 main-tank rule) using the 70%-of-rated conservative point. Transient recovery, step-load acceptance, governor/AVR stability, harmonics, altitude/temperature/humidity behavior, and NFPA 110 installation/testing requirements are not proven by this screen.
 
 ### 11.2 DC battery charger (`core/charger_dc/`)
 
 IEEE 946 / IEEE 485 charger-current equation with NEMA standard-current snap-up:
 
 ```text
-I_charger = (K × C / H) + Lc        K = 1.1 lead-acid; Li-ion 1.05 / Ni-Cd 1.2 screening assumptions
+I_charger = (K × C / H) + Lc        K = 1.15 VRLA/GEL industry value (IEEE 946 lead-acid basis 1.1), Ni-Cd 1.4 per IEEE 946/1115, Li-ion 1.05 flagged screening assumption
 P_ac = Vdc × I_selected / η          η typically 0.85–0.90
 ```
 
-Standard ratings 1/3/6/12/15/20/25/35/50/75/100/150/200 A, then 100 A steps. The actual recharge time `K×C/(I_selected − Lc)` is checked against the required recharge input and the optional downtime window; a window violation blocks report export. Three-phase AC input is preferred (lower ripple, smaller filtering); single-phase is allowed with an explicit note. Battery chemistry/Ah selection reuses the UPS battery catalog, but the Ah field remains editable and is what the engine sizes from. Charge profile (float/equalize/temperature compensation), current limits, protection, and battery-manufacturer approval are not established here.
+Industry frame-rating ladder 6/12/16/20/25/30/40/50/75/100/125/150/200 A, then 50/100 A steps (NEMA PE 5 governs construction, not current ratings — the application no longer claims a NEMA rating series). The theoretical recharge time `K×C/(I_selected − Lc)` is checked against the required recharge input and the optional downtime window; a window violation blocks report export. Recharge input is screened to the usual 8–24 h band, the charger-to-battery ratio to ≤ 4:1, and the theoretical time is explicitly labeled a no-taper lower bound. Three-phase AC input is preferred (lower ripple, smaller filtering); single-phase is allowed with an explicit note. Battery chemistry/Ah selection reuses the UPS battery catalog, but the Ah field remains editable and is what the engine sizes from. Charge profile (float/equalize/temperature compensation), current limits, protection, and battery-manufacturer approval are not established here.
 
 ### 11.3 Off-grid solar PV (`core/solar/`)
 
@@ -186,11 +186,31 @@ N_panels = ceil(PV_Wp / panel_Wp)
 C_Ah     = E_daily × autonomy / (V_sys × DOD × η_inv × η_wire)
 ```
 
-Daily energy comes from a Wh/day entry or a load schedule. The design month defaults to the worst PSH month; choosing another month records the shortfall risk. Panel/inverter/battery catalogs are generic screening templates and city PSH rows are illustrative values — the real datasheets and site solar data (PVGIS, NASA POWER, measurements) are mandatory before design. String configuration, MPPT voltage windows, protection, mounting/wind structure, shading, soiling, degradation, and dispatch strategy are not designed here.
+Daily energy comes from a Wh/day entry or a load schedule. The design month defaults to the worst PSH month; choosing another month records the shortfall risk. Panel/inverter/battery catalogs are generic screening templates and city PSH rows are illustrative values — the real datasheets and site solar data (PVGIS, NASA POWER, measurements) are mandatory before design. Off-grid string/MPPT design, protection, mounting/wind structure, shading, soiling, degradation, and dispatch strategy are not designed here.
+
+An on-grid mode sizes a self-consumption array from annual kWh targets: `E_year = P_kWp × PSH_annual × PR` (performance ratio, usual band 0.70–0.90) with a floor-area cap, automatic smallest grid inverter at or above kWp/1.30 DC/AC, an MPPT string window check with temperature-corrected Voc/Vmp bounds (record-low and record-high inputs), NEC 690 / IEC 62548 continuous-current screens on the source and inverter circuits, and self-consumption/feed-in economics with a simple payback screen. Interconnection approval, metering, export control, and tariff verification remain utility work.
 
 ### 11.4 Shell, workspace, and reports
 
 `gui/shell.py` embeds the frozen `MainWindow` as the UPS page and adds the three module pages behind a four-item navigation tree with per-module state retention, a shared light/dark theme setting, and a first-run platform welcome. `core/workspace.py` stores all four validated input sets in one deterministic `.phylax` JSON document. Each module exports a PDF (summary, block diagram, calculations, BOM, warnings, inputs) and an Excel workbook; per-module validation gates block export on unresolved violations (dip limit, downtime window, energy balance, inverter rating). Block diagrams are conceptual screening drawings rendered with bundled DejaVu fonts so report images carry text on any host.
+
+### 11.5 Calculation audit, 2026-12-10 (before/after record)
+
+Authorized (`unfreeze=fix`): the frozen UPS engine, GUI, help, catalogs, and tests were intentionally changed and re-pinned. Every numeric change below was reproduced before (worktree at `7c19ac5`) and after (branch tip) with the same inputs.
+
+UPS frame screen (`core/ups_sizing.py`, `core/sizing.py` demand pass-through, GUI inputs, report rows): the screen was kVA-only, so a 10 kVA/unity-PF load passed a 10 kVA frame whose 9 kW rating the 10 kW load exceeded. The screen now checks both kVA and kW against the site-derated demand, names the governing capacity, applies altitude/temperature derating to the demand (1%/100 m above 1000 m, 1.5%/°C above 40 °C, combined floor 0.50), flags leading-PF loads, and reports the generic 125%/10 min + 150%/1 min overload envelope as a screen against the governing transient. Acceptance scenario A is unchanged in selection and battery (200 kVA frame, 38s × 12p, 63.079 min, 8 curves) and gains the 180 kW frame rating, kW loadings, governing capacity "kW", one disclosure warning (12 → 13), and three audit rows (19 → 22 calculations).
+
+Battery screens (GUI + report disclosures): the duty-cycle warning now states section currents are nominal-voltage derived; the Peukert report row states the 0.05–1.10 clamped fraction. No numeric change.
+
+Generator (`core/generator/`, page, catalog): continuous sizing changed from additive-plus-largest-motor `(150 + 249.4) × 1.15 = 459.3 kVA` to max-of-checks plus sequential steps with dip upsizing; the smoke scenario now reports continuous nameplate 172.5 kVA, dip-driven upsizing to the 250 kVA frame (worst step 357.9 kVA, 17.68% dip vs the 20% NEC 702 screen), and part-load fuel 36.2 L/h (200 × 0.025 + 120 × 0.26). New: multi-motor steps with starting methods, ISO 8528 rating-class duty checks, genset-PF engine-kW cross-check, standby loading band with wet-stack caution, flat-SFC override, and the NFPA 110 133% tank rule. Acceptance B moves 500 → 400 kVA (dip upsizing from max-of-checks), with PRP lock, tank, and multi-motor GUI cases added.
+
+Charger (`core/charger_dc/`, page, reports, validation): VRLA K factor corrected 1.1 → 1.15 (industry value; IEEE 946 lead-acid basis 1.1 disclosed), Ni-Cd corrected 1.2 → 1.4 (IEEE 946/1115); the snap series is now an industry frame ladder (NEMA PE 5 claim removed). The smoke scenario moves 37.5 → 38.75 A calculated, 50 → 40 A frame; theoretical recharge time 5.5 → 7.67 h (no-taper lower bound, labeled). New screens: 8–24 h recharge band, ≤ 4:1 charger-to-battery ratio, taper warning.
+
+Solar: off-grid path bit-identical (6 panels, 2400 Wp, 4s × 4p battery, +691 Wh/day surplus). On-grid mode added (see 11.3). Panel catalog gained honest temperature coefficients (−0.27%/°C Voc, −0.35%/°C Pmax) used by the string window.
+
+Help: generator, charger, UPS (frame-screen article), solar (on-grid articles), battery (screen disclosures), quick-help card, standards (ISO 8528, NFPA 110, IEEE 946/1115, NEC 690), suite (module table + CHM unblock), contents/index maps, and help pins rewritten for the corrected methods; the CHM is rebuilt by CI.
+
+GUI bug fixed during the audit: the module-page numeric helper set the spin-box value before its decimal precision, so the 3-decimal diesel no-load default 0.025 was stored as 0.03 (20% fuel error on the GUI path only; the engine default was always 0.025). `gui/pages/base.py` now sets precision first, with a regression test.
 
 ## 12. Suite rename, help, and desktop verification
 

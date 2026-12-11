@@ -29,7 +29,7 @@ from ..core.project import load_project, save_project
 from ..core.redundancy import modules_needed
 from ..core.sizing import SizingError, SizingInput, calculate_sizing
 from ..core.standards import END_VOLTAGE_PER_CELL, EQUALIZE_VOLTAGE_PER_CELL
-from ..core.ups_sizing import STANDARD_FRAME_KVA, UPSProduct, UPSRequirements, load_ups_catalog, size_ups
+from ..core.ups_sizing import GENERIC_FRAME_OUTPUT_PF, STANDARD_FRAME_KVA, UPSProduct, UPSRequirements, load_ups_catalog, size_ups
 from ..diagrams.curves import (
     efficiency_curve_figure, harmonic_spectrum_figure, inrush_curve_figure,
     modeled_charge_curve_figure, modeled_discharge_curve_figure, peukert_curve_figure,
@@ -220,8 +220,10 @@ class MainWindow(QMainWindow):
         ups_form.addRow(self._section("Efficiency, harmonics & environment"))
         self._number(ups_form, "min_eff", "Minimum efficiency", 0, 0, 99.9, " %", 1, "Compared only with an exact manufacturer operating point at calculated normal loading.")
         self._number(ups_form, "max_thdi", "Maximum input THDi", 100, 0.1, 100, " %", 1, "UPS terminal screen limit. IEEE 519 applies TDD and individual harmonic limits at the PCC, not this terminal THDi value.")
-        self._number(ups_form, "max_ambient", "Maximum UPS ambient", 40, -50, 80, " °C", 1, "Product must be rated for the site maximum ambient; no generic derating is invented.")
-        self._number(ups_form, "altitude", "Site altitude", 0, 0, 10000, " m", 0, "Product must be rated for the site altitude or supported by manufacturer derating data.")
+        self._number(ups_form, "frame_pf", "Frame output PF", 0.9, 0.5, 1, "", 2, "Generic frame kW rating = frame kVA × this PF. Use the manufacturer nameplate PF when known; older three-phase units are often 0.8, modern IT units often unity.")
+        self._check(ups_form, "pf_leading", "Leading PF load", False, "Declare when the load is capacitive/leading; leading-PF capability and any capacitive derating must come from the manufacturer.")
+        self._number(ups_form, "max_ambient", "Maximum UPS ambient", 40, -50, 80, " °C", 1, "Frame screen applies a generic 1.5%/°C derate above 40 °C; products must be rated for the site ambient or supported by manufacturer derating data.")
+        self._number(ups_form, "altitude", "Site altitude", 0, 0, 10000, " m", 0, "Frame screen applies a generic 1%/100 m derate above 1000 m; products must be rated for the site altitude or supported by manufacturer derating data.")
         self._number(ups_form, "pcc_voltage", "PCC voltage (0 = N/A)", 0, 0, 200000, " V", 0, "IEEE 519-2022 Table 2 screen is implemented from 120 V through 69 kV.")
         self._number(ups_form, "pcc_sc", "PCC short-circuit current (0 = N/A)", 0, 0, 10000000, " A", 0, "Isc at the point of common coupling.")
         self._number(ups_form, "pcc_demand", "PCC maximum demand current (0 = N/A)", 0, 0, 10000000, " A", 1, "IL used for Isc/IL and TDD. Supply all three PCC fields together.")
@@ -570,11 +572,18 @@ class MainWindow(QMainWindow):
             selection = size_ups(self.ups_requirements(), self.ups_products)
             selected = selection["selected"]
             status = "Product-backed candidate" if selection["product_backed"] else "Mathematical frame screen"
+            preview_screen = selection["screen"]
+            preview_derate = preview_screen.get("site_derating", {}).get("combined_factor", 1.0)
+            preview_kw = selected.get("normal_load_kw_pct")
+            if preview_kw is None and selected.get("module_kw") and selected.get("total_modules"):
+                preview_kw = selection["demand"]["design_load_kw"] / (selected["total_modules"] * selected["module_kw"]) * 100.0
+            preview_kw_text = "—" if preview_kw is None else f"{preview_kw:.1f}"
             self.ups_preview.setText(
                 f"<b>{status}</b><br>{selected['total_modules']} × {selected['module_kva']:g} kVA "
-                f"({selected['installed_kva']:g} kVA installed) • {self.fields['redundancy'].currentText()}<br>"
+                f"({selected['installed_kva']:g} kVA installed) • {self.fields['redundancy'].currentText()}{preview_screen_note}<br>"
                 f"Design load {selection['demand']['design_load_kva']:.2f} kVA / {selection['demand']['design_load_kw']:.2f} kW • "
-                f"normal loading {selected['normal_load_pct']:.1f}%<br>"
+                f"normal loading {selected['normal_load_pct']:.1f}% kVA / "
+                f"{preview_screen.get('normal_load_kw_pct', 0.0):.1f}% kW<br>"
                 f"Governing transient {selection['demand']['governing_transient_kva']:.2f} kVA for "
                 f"{selection['demand']['governing_transient_duration_s']:g} s ({selection['demand']['governing_transient_name']})"
             )
@@ -772,6 +781,7 @@ class MainWindow(QMainWindow):
             frequency_hz=self.fields["frequency_hz"].value(), industrial=self.fields["industrial"].isChecked(),
             load_type=self.fields["load_type"].currentData(), pulses_preference=self.fields["pulses_preference"].currentData(),
             min_efficiency_pct=self.fields["min_eff"].value(), max_input_thdi_pct=self.fields["max_thdi"].value(),
+            frame_output_pf=self.fields["frame_pf"].value(), load_pf_leading=self.fields["pf_leading"].isChecked(),
             max_ambient_c=self.fields["max_ambient"].value(), altitude_m=self.fields["altitude"].value(),
             pcc_voltage_v=pcc_voltage or None, pcc_short_circuit_current_a=pcc_sc or None,
             pcc_max_demand_current_a=pcc_demand or None,
@@ -856,6 +866,7 @@ class MainWindow(QMainWindow):
             "selection_priority": "selection_priority", "confirm_product_conditions": "confirm_conditions",
             "min_efficiency_pct": "min_eff",
             "max_input_thdi_pct": "max_thdi", "max_ambient_c": "max_ambient", "altitude_m": "altitude",
+            "frame_output_pf": "frame_pf", "load_pf_leading": "pf_leading",
             "pcc_voltage_v": "pcc_voltage", "pcc_short_circuit_current_a": "pcc_sc",
             "pcc_max_demand_current_a": "pcc_demand", "autonomy_hours": "hours",
             "autonomy_minutes": "minutes", "chemistry": "chemistry", "custom_block_voltage": "custom_block_voltage",
@@ -939,12 +950,15 @@ class MainWindow(QMainWindow):
         model = self._selected_model()
         req = raw.get("ups_requirements", {})
         design_kva = raw["load_kva"] * (1 + float(req.get("growth_margin_pct", 0)) / 100.0)
+        design_kw = design_kva * (float(req.get("output_power_factor", raw.get("output_power_factor", 1.0)) or 1.0))
+        frame_pf = float(req.get("frame_output_pf", GENERIC_FRAME_OUTPUT_PF) or GENERIC_FRAME_OUTPUT_PF)
         raw.update({
             "battery_string_voltage": raw["series_blocks"] * (raw["custom_block_voltage"] or model.nominal_voltage) if raw["series_blocks"] else 0,
             "dc_window": [raw["dc_min_voltage"], raw["dc_max_voltage"]],
             "transformer_based": raw["topology"] == "transformer-based",
             "battery_capacity_ah": raw["custom_block_ah"] or model.rated_ah,
             "post_failure_load_pct": modules_needed(design_kva, raw["module_kva"], raw["redundancy"])["post_failure_load_pct"],
+            "post_failure_load_kw_pct": modules_needed(design_kw, raw["module_kva"] * frame_pf, raw["redundancy"])["post_failure_load_pct"],
             "ups_design_kva": design_kva,
             "output_phases": raw["output_phases"],
             "inrush_events": req.get("inrush_events", []),
@@ -992,11 +1006,23 @@ class MainWindow(QMainWindow):
             ups = results["ups_selection"]
             selected = ups["selected"]
             status_label = "Product-backed screening candidate" if ups["product_backed"] else "Mathematical UPS frame screen — manufacturer evidence still required"
+            screen = ups["screen"]
+            derate = screen.get("site_derating", {}).get("combined_factor", 1.0)
+            screen_note = "" if ups["product_backed"] else (
+                f" • governed by {screen.get('governing_capacity', 'kVA')} • site derate {derate * 100:.1f}%")
+            post_kw = selected.get("post_failure_load_kw_pct", selected.get("post_failure_kw_pct"))
+            normal_kw = selected.get("normal_load_kw_pct")
+            if normal_kw is None and selected.get("module_kw") and selected.get("total_modules"):
+                normal_kw = ups["demand"]["design_load_kw"] / (selected["total_modules"] * selected["module_kw"]) * 100.0
+            normal_kw_text = "—" if normal_kw is None else f"{normal_kw:.1f}"
+            post_kw_text = "—" if post_kw is None else f"{post_kw:.1f}"
             self.ups_summary.setText(
                 f"<b>{status_label}</b><br>{selected['total_modules']} × {selected['module_kva']:g} kVA "
-                f"({selected['installed_kva']:g} kVA installed) • {ups['requirements']['redundancy']}<br>"
+                f"({selected['installed_kva']:g} kVA installed) • {ups['requirements']['redundancy']} • "
+                f"governed by {screen.get('governing_capacity', 'kVA')} • site derate {derate * 100:.1f}%<br>"
                 f"Design demand {ups['demand']['design_load_kva']:.2f} kVA / {ups['demand']['design_load_kw']:.2f} kW • "
-                f"normal loading {selected['normal_load_pct']:.1f}% • post-failure {selected['post_failure_load_pct']:.1f}%<br>"
+                f"normal loading {selected['normal_load_pct']:.1f}% kVA / {selected.get('normal_load_kw_pct', 0.0):.1f}% kW • "
+                f"post-failure {selected['post_failure_load_pct']:.1f}% kVA / {post_kw_text}% kW<br>"
                 f"Governing transient {ups['demand']['governing_transient_kva']:.2f} kVA for "
                 f"{ups['demand']['governing_transient_duration_s']:g} s • max battery inrush {results['inrush']['max_dc_current_a']:.1f} A"
             )

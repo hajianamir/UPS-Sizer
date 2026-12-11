@@ -135,10 +135,10 @@ class ModulePage(QWidget):
     def _number(self, form: QFormLayout, key: str, label: str, value: float, lo: float,
                 hi: float, suffix: str, decimals: int = 2, tip: str = "") -> QDoubleSpinBox:
         widget = PSSpinBox()
+        widget.setDecimals(decimals)
         widget.setRange(lo, hi)
         widget.setValue(value)
         widget.setSuffix(suffix)
-        widget.setDecimals(decimals)
         widget.setToolTip(tip or label)
         self.fields[key] = widget
         form.addRow(label, widget)

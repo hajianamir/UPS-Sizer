@@ -40,9 +40,9 @@ from .widgets.ps_nav_rail import PSNavRail
 
 MODULES = [
     ("ups", "UPS Sizing", "Accepted UPS & battery workspace (unchanged)."),
-    ("generator", "Diesel Generator", "Generator screening: starting kVA, derating, fuel."),
-    ("charger", "Battery Charger DC", "DC charger screening: NEMA snap, AC input."),
-    ("solar", "Solar PV Off-Grid", "Off-grid solar screening: array, battery, energy balance."),
+    ("generator", "Diesel Generator", "Generator screening: duty rating, starting steps, derating, voltage dip, fuel and tank."),
+    ("charger", "Battery Charger DC", "DC charger screening: IEEE 946 sizing, AC input."),
+    ("solar", "Solar PV", "Solar screening: off-grid array + battery, or on-grid yield + economics."),
 ]
 
 

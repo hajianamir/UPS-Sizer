@@ -7,29 +7,34 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header><p class="eyebrow">Diesel Generator</p><h1>Generator screening parameters</h1><p class="lead">Running load, motor starting, application class, derating, frame selection, voltage dip and fuel.</p></header>
+<header><p class="eyebrow">Diesel Generator</p><h1>Generator screening parameters</h1><p class="lead">Duty rating, running load, motor-starting sequence, derating, frame selection, voltage dip, fuel and tank.</p></header>
 <nav><a href="index.html">Start</a><a href="suite-overview.html">Suite overview</a><a href="quick-help.html">Quick help</a><a href="charger-parameters.html">Charger parameters</a><a href="solar-parameters.html">Solar parameters</a></nav>
 <main>
 <section>
 <div class="callout warning"><strong>Screening, not a selection.</strong> Ratings, fuel figures and transient behavior must be verified against the manufacturer data of the exact generating set, alternator and controls.</div>
-<h2 id="load">Running load and power factor</h2>
-<p>Enter the diversified running load in kVA or kW with its power factor. A diversity factor below 1.0 models non-coincident demand; record its basis. Non-linear load (UPS, VFD) is flagged because alternator heating, AVR stability and harmonic distortion need manufacturer review and may force oversizing.</p>
-<h2 id="motor">Largest-motor starting</h2>
-<p>Direct-on-line motor starting dominates most generator screens. Enter the motor full-load current with the locked-rotor multiple (default 6× FLC), the starting kVA directly, or select no-motor duty:</p>
+<h2 id="rating">ISO 8528 rating class (duty behavior)</h2>
+<p>The rating class declares how the set is allowed to work, per ISO 8528-1: <b>ESP</b> (emergency standby: at most 200 h/yr, 24 h average at most 70% of ESP, no overload), <b>PRP</b> (prime: unlimited hours on a variable load, 24 h average at most 70%, 10% overload for 1 h in 12 h per ISO 3046-1 industry practice), <b>LTP</b> (limited-time prime: at most 500 h/yr on a constant load up to 100% of the prime rating, no overload) and <b>COP</b> (continuous: unlimited hours on a constant 100% load, no overload). The screen checks the entered operating profile (hours/day × days/year) against the class hour cap and the running loading against the class average-load guideline, and warns on any breach.</p>
+<h2 id="load">Running load, power factor and genset PF</h2>
+<p>Enter the running load in kVA or kW with its power factor. A diversity factor below 1.0 models non-coincident demand; record its basis. The frame must satisfy two independent continuous checks — the <b>alternator-kVA</b> check and the <b>engine-kW</b> check (frame kVA × genset rated PF, default 0.8) — and the larger governs:</p>
+<div class="formula">S<sub>nameplate</sub> = max(S<sub>kVA check</sub>, S<sub>kW check</sub>) &nbsp;&nbsp; | &nbsp;&nbsp; S<sub>kW check</sub> = P<sub>diversified</sub> × (1 + margin) / derating / PF<sub>genset</sub></div>
+<p>Non-linear load (UPS, VFD) is flagged because alternator heating, AVR stability and harmonic distortion need manufacturer review and may force oversizing.</p>
+<h2 id="motor">Motor starting: methods and sequential steps</h2>
+<p>Enter each motor with its full-load current and starting method. Preset locked-rotor multiples are DOL 6×, star-delta 2×, soft starter 3× and VFD 1.5× FLC; every preset is typical and must be verified with the motor and starter datasheets, or enter the starting kVA directly:</p>
 <div class="formula">S<sub>start</sub> = multiple × √3 × V × FLC / 1000 (three-phase)</div>
-<p>The single-step size is checked against the step-load limit (default 50%). Soft-starters and VFDs change the multiple: verify with the motor and starter data.</p>
+<p>Motors start sequentially, largest first: each step is the other running load plus the starting motor, and started motors rejoin the base at running kVA. The worst step is checked against the step-load limit (default 50%) and drives the voltage-dip screen. Starting-kVA mode adds the full starting kVA to the base (conservative) because the motor running kVA cannot be separated.</p>
 <h2 id="application">Application class</h2>
-<p>NEC 700 (emergency, 10-second transfer), NEC 701 (legally required standby, 60-second transfer) and NEC 702 (optional standby) set the transfer expectation and the voltage-dip screening limit. ISO 8528 ESP/PRP/COP labels set the duty expectation. Transfer times and periodic testing are installation requirements the screen does not prove.</p>
+<p>NEC 700 (emergency, 10-second transfer), NEC 701 (legally required standby, 60-second transfer) and NEC 702 (optional standby) set the transfer expectation and the voltage-dip screening limit. Transfer times and periodic testing are installation requirements the screen does not prove. Older projects that stored PRP/COP here are mapped to NEC 702 with the equivalent ISO 8528 rating class.</p>
 <h2 id="derating">Derating and frame selection</h2>
-<p>Required kVA is diversified load plus starting kVA with the future margin (usual band 10–20%), divided by the combined altitude/temperature derating factor, then snapped up to the next standard frame rating:</p>
-<div class="formula">S<sub>nameplate</sub> = (S<sub>diversified</sub> + S<sub>start</sub>) × (1 + margin) / (k<sub>altitude</sub> × k<sub>temperature</sub>)</div>
-<p>Altitude derating defaults to 3.5% per 1000 ft and temperature to 2% per °C above 40 °C. Both are generic screening slopes: the manufacturer altitude/temperature curves govern. Running load below 30% of the selected set raises the wet-stacking and under-loading warning.</p>
+<p>The continuous nameplate is the diversified load with the future margin (usual band 10–20%), divided by the combined altitude/temperature derating factor. The smallest standard frame covering it is then upsized as needed so the worst starting step stays within the dip limit (dip-driven upsizing is reported):</p>
+<div class="formula">S<sub>continuous</sub> = S<sub>diversified</sub> × (1 + margin) / (k<sub>altitude</sub> × k<sub>temperature</sub>)</div>
+<p>Altitude derating defaults to 3.5% per 1000 ft above the reference altitude (default sea level; turbocharged sets commonly hold rating higher — verify the manufacturer curve) and temperature to 2% per °C above 40 °C. Both are generic screening slopes: the manufacturer curves govern. Running load below 30% of the selected set raises the wet-stacking and under-loading warning.</p>
 <h2 id="dip">Starting voltage dip</h2>
-<p>The subtransient-reactance dip estimate is compared with the application-class limit (default 15% for NEC 700, 20% otherwise):</p>
-<div class="formula">dip% = 100 × S<sub>start</sub> / (S<sub>start</sub> + S<sub>rated</sub> / X″d)</div>
+<p>The subtransient-reactance dip estimate uses the total bus kVA during the worst starting step and is compared with the application-class limit (default 15% for NEC 700, 20% otherwise):</p>
+<div class="formula">dip% = 100 × S<sub>step</sub> / (S<sub>step</sub> + S<sub>rated</sub> / X″d)</div>
 <p>X″d defaults to 0.15 pu. A dip-limit violation blocks report export: increase the rating, add soft-start/VFD, split the motor, or obtain manufacturer transient analysis. Recovery time, frequency dip and repeated-start capability are not modeled.</p>
-<h2 id="fuel">Fuel estimates</h2>
-<p>Hourly, daily and annual fuel use is estimated from generic specific fuel consumption (diesel/dual-fuel) or thermal efficiency (natural gas, LPG) at the running load. These are planning estimates only: tank sizing, runtime claims and emissions need the manufacturer fuel curves at the actual load profile.</p>
+<h2 id="fuel">Fuel estimates and tank autonomy</h2>
+<p>Fuel estimates use a part-load screening curve for diesel/dual-fuel (a fixed no-load term plus an incremental term, both editable), or rated thermal efficiency for natural gas/LPG with an explicit part-load warning. Hourly, daily and annual use follows from the running load and the operating profile.</p>
+<p>When a tank autonomy is entered, storage is screened from the <b>full-rated-load</b> burn rate times the autonomy hours times the tank factor (default 133% per the NFPA 110 5.5.3 main-tank rule; NFPA 110 classes 48/72/96 are defined at rated load). Tank sizing, runtime claims and emissions need the manufacturer fuel curves at the actual load profile; day tanks and pipe volume do not count toward the main-tank rule.</p>
 </section>
 </main>
 </body>

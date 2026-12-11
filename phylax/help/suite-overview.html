@@ -16,9 +16,9 @@
 <table>
 <tr><th>Module</th><th>Screens</th><th>Reference</th></tr>
 <tr><td>UPS Sizing</td><td>Requirements-led UPS frame/module selection, battery string, runtime, startup/inrush duty, curves</td><td><a href="ups-parameters.html">UPS parameters</a>, <a href="battery-parameters.html">Battery parameters</a></td></tr>
-<tr><td>Diesel Generator</td><td>Running + motor-starting kVA, application class, derating, frame selection, voltage dip, fuel</td><td><a href="generator-parameters.html">Generator parameters</a></td></tr>
-<tr><td>Battery Charger DC</td><td>Charger current equation, NEMA standard snap, recharge window, AC input power</td><td><a href="charger-parameters.html">Charger parameters</a></td></tr>
-<tr><td>Solar PV Off-Grid</td><td>Energy demand, design-month irradiation, loss budget, array, battery bank, inverter, energy balance</td><td><a href="solar-parameters.html">Solar parameters</a></td></tr>
+<tr><td>Diesel Generator</td><td>ISO 8528 duty rating, engine-kW + alternator-kVA checks, motor-starting sequence, derating, dip-driven frame selection, part-load fuel, tank autonomy</td><td><a href="generator-parameters.html">Generator parameters</a></td></tr>
+<tr><td>Battery Charger DC</td><td>IEEE 946 current equation, efficiency factors, frame rating snap, recharge window, AC input power</td><td><a href="charger-parameters.html">Charger parameters</a></td></tr>
+<tr><td>Solar PV</td><td>Off-grid: demand, design-month irradiation, loss budget, array, battery bank, energy balance. On-grid: annual yield, stringing, code screens, self-consumption and payback</td><td><a href="solar-parameters.html">Solar parameters</a></td></tr>
 </table>
 <p>Pick a module in the left navigation tree. The window title always names the active module. Each page keeps its own inputs and results: navigating away and back never recalculates or clears anything.</p>
 </section>
@@ -38,6 +38,10 @@
 <section>
 <h2 id="reports">Reports and diagrams</h2>
 <p>Each module exports its own PDF (summary, block diagram, calculations, bill of materials, warnings, inputs) and Excel workbook (Summary, Inputs, Calculations, BOM, Warnings, plus a Monthly irradiation sheet for solar). Block diagrams are conceptual screening drawings — never wiring or construction documents. Diagram images embed their own fonts so report figures carry text on any host.</p>
+</section>
+<section>
+<h2 id="blank-pages">If the compiled help opens with blank pages</h2>
+<p>Windows marks a downloaded <b>.chm</b> file as untrusted (zone block) and the viewer then shows the contents tree with blank pages. Right-click <b>Phylax_Help.chm</b> → Properties → <b>Unblock</b> → OK, then reopen help. The application also falls back to these same HTML topics in the browser when the container cannot be used.</p>
 </section>
 </main>
 </body>

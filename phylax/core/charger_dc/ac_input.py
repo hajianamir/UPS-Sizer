@@ -25,9 +25,11 @@ def ac_input_power(*, dc_voltage_v: float, charger_current_a: float,
     ac_power_w = dc_power_w / efficiency
     factor = math.sqrt(3.0) if ac_phases == 3 else 1.0
     ac_current_a = ac_power_w / (factor * ac_voltage_v * ac_input_pf)
-    note = ("Three-phase input preferred: lower ripple, smaller filtering, less distortion."
+    note = ("Three-phase input preferred: lower ripple, smaller filtering, less distortion. "
+            "AC input is screened at nominal DC voltage; float/equalize voltage raises input power."
             if ac_phases == 3 else
-            "Single-phase input selected: expect higher ripple and larger filtering; prefer three-phase where available.")
+            "Single-phase input selected: expect higher ripple and larger filtering; prefer three-phase where available. "
+            "AC input is screened at nominal DC voltage; float/equalize voltage raises input power.")
     return {
         "dc_power_w": dc_power_w, "ac_power_w": ac_power_w,
         "ac_current_a": ac_current_a, "ac_phases": ac_phases,

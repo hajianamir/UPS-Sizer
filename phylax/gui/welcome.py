@@ -22,7 +22,7 @@ TITLE_TEXT = "Power Screening Desk — UPS • Generator • Charger • Solar"
 BODY_TEXT = (
     "<b>Preliminary engineering screening — not for installation or certification.</b><br><br>"
     "1. Pick a module in the left navigation: <b>UPS Sizing</b>, <b>Diesel Generator</b>, "
-    "<b>Battery Charger DC</b> or <b>Solar PV Off-Grid</b>.<br>"
+    "<b>Battery Charger DC</b> or <b>Solar PV</b>.<br>"
     "2. Enter parameters, click <b>Calculate</b>, review warnings and the block diagram.<br>"
     "3. Export a per-module <b>PDF/Excel</b> report, or save all four modules as one "
     "<b>.phylax</b> workspace.<br><br>"

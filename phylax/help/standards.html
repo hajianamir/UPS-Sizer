@@ -38,6 +38,18 @@
 <div class="formula">Required capacity is governed by the maximum section requirement after temperature, aging and design margins.</div>
 <p>Without manufacturer Kt factors, the application performs only a section-energy screen. IEEE 485 lead-acid methods do not establish lithium-ion or Ni-Cd capability.</p>
 
+<h2>ISO 8528-1 — generator set ratings</h2>
+<p>ISO 8528-1 defines emergency standby (ESP), prime (PRP), limited-time prime (LTP) and continuous (COP) ratings with hour caps, average-load guidelines and overload rules. The application screens the entered operating profile against these duty behaviors; it does not convert one rating class into another and does not replace the manufacturer rating declaration.</p>
+
+<h2>NFPA 110 — emergency power supply systems</h2>
+<p>NFPA 110 classifies emergency power supply systems by Class (hours at rated load without refueling), Type (transfer time) and Level (criticality), and requires the main fuel tank to hold 133% of the full-rated-load burn for the class duration. The application uses this rule for its tank screen at rated — not design — load; installation, testing and Level 1 seismic-fuel requirements remain design work.</p>
+
+<h2>IEEE 946 / IEEE 1115 — DC auxiliary power and Ni-Cd sizing</h2>
+<p>IEEE 946 sizes stationary battery chargers as (K × C / H) + L<sub>c</sub> with K = 1.1 for lead-acid and 1.4 for nickel-cadmium, targeting recharge to about 95% of capacity; IEEE 1115 covers Ni-Cd battery sizing. The application follows this method with an industry VRLA factor of 1.15 and a flagged Li-ion screening factor, and reports theoretical (no-taper) recharge times.</p>
+
+<h2>NEC 690 / IEC 62548 — PV system currents</h2>
+<p>NEC 690.8 sizes PV source circuits from I<sub>sc</sub> × 125% and conductors/OCPDs with a further 125% factor; IEC 62548 applies equivalent continuous-current practice. The application reports these as code screens for the on-grid string and inverter circuits; conductor, protection and disconnect design remain engineering work.</p>
+
 <h2>IEC 62485-2 — battery installation safety</h2>
 <p>IEC 62485-2 is relevant to the safety of stationary battery installations. The application uses gassing-current and room-volume inputs only for a preliminary ventilation screen. It does not calculate hydrogen concentration, ventilation code compliance, electrical protection, arc-flash energy or separation distances.</p>
 

@@ -53,7 +53,9 @@ def validate_configuration(cfg: dict) -> tuple[list[str], list[str]]:
     if batt_capacity > 0 and charger_a > 0 and charger_a < batt_capacity / 10:
         warnings.append(f"Charger current {charger_a:g} A < C10/10 ({batt_capacity / 10:.1f} A). Actual recharge may exceed downtime.")
     if _number(cfg.get("post_failure_load_pct")) > 100:
-        errors.append("Post-failure load exceeds continuous module rating; product-specific overload and duration verification required.")
+        errors.append("Post-failure load exceeds continuous module kVA rating; product-specific overload and duration verification required.")
+    if _number(cfg.get("post_failure_load_kw_pct")) > 100:
+        errors.append("Post-failure load exceeds continuous module kW rating; neither the kVA nor the kW nameplate rating may be exceeded.")
     if cfg.get("transformer_based") is False and cfg.get("industrial") and cfg.get("load_type") == "inductive":
         warnings.append("Transformerless UPS for inductive industrial load: consider transformer-based.")
     temp = _number(cfg.get("ambient_temp_c"), 25)

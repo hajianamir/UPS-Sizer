@@ -25,7 +25,7 @@ CUSTOM_ENTRY = "Custom (manual Ah entry)"
 class ChargerPage(ModulePage):
     module_key = "charger"
     module_title = "Battery Charger DC"
-    module_subtitle = "DC charger screening: NEMA current snap and AC input."
+    module_subtitle = "DC charger screening: IEEE 946 current sizing and AC input."
     report_stem = "Charger_report"
 
     def build_form(self) -> None:
@@ -123,8 +123,8 @@ class ChargerPage(ModulePage):
         ac = results["ac"]
         return [
             f"Calculated: {results['calculated_current_a']:.1f} A = ({results['efficiency_factor_k']:g} x {inputs['battery_ah']:g} Ah / {inputs['recharge_hours']:g} h) + {inputs['load_current_a']:g} A",
-            f"Selected NEMA rating: {results['selected_current_a']:g} A at {inputs['dc_voltage_v']:g} VDC",
-            f"Recharge: {results['actual_recharge_hours']:.2f} h actual vs {inputs['recharge_hours']:g} h required",
+            f"Selected frame rating: {results['selected_current_a']:g} A at {inputs['dc_voltage_v']:g} VDC",
+            f"Recharge: {results['theoretical_recharge_hours']:.2f} h theoretical (no taper) vs {inputs['recharge_hours']:g} h required",
             f"AC input: {inputs['ac_phases']}-phase {inputs['ac_voltage_v']:g} V — {ac['ac_power_w']:.0f} W, {ac['ac_current_a']:.1f} A",
             "",
             f"{len(results['warnings'])} warning(s) — see Warnings tab. PRELIMINARY SCREENING ONLY.",

@@ -1,37 +1,48 @@
-"""DC battery charger sizing per IEEE 946 / IEEE 485 methods.
+"""DC battery charger sizing per IEEE 946 / IEEE 1115 / IEEE 485 methods.
 
 Charger current equation::
 
     I_charger = (K x C / H) + L_c
 
-K = 1.1 for lead-acid (VRLA/GEL); chemistry-specific screening values are
-used for Li-ion and Ni-Cd and are reported as assumptions. The calculated
-current is snapped up to the nearest NEMA standard rating (1-200 A, then
-100 A intervals).
+K = 1.1 for lead-acid and 1.4 for nickel-cadmium per IEEE 946 practice;
+valve-regulated lead-acid uses the charger-manufacturer industry value 1.15
+(Hindle sizing guide); Li-ion uses the screening assumption 1.05, reported
+as an assumption. C is the duty-cycle ampere-hours removed and H targets
+recharge to about 95% of capacity. The calculated current is snapped up to
+the nearest industry-typical frame rating (1-1000 A ladder, then 100 A
+intervals); NEMA PE 5 governs utility-charger construction, not this series,
+so every selection must be verified against manufacturer offerings.
 """
 from __future__ import annotations
 
+import math
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .ac_input import ac_input_power
 
-NEMA_STANDARD_A = [1, 3, 6, 12, 15, 20, 25, 35, 50, 75, 100, 150, 200]
+STANDARD_FRAME_A = [1, 3, 6, 12, 16, 20, 25, 30, 40, 50, 75, 100, 125, 150,
+                    200, 250, 300, 400, 500, 600, 800, 1000]
 EFFICIENCY_K = {
-    "VRLA/AGM": 1.1, "GEL": 1.1,
-    "Li-ion (LiFePO4)": 1.05, "Ni-Cd": 1.2,
+    "VRLA/AGM": 1.15, "GEL": 1.15,
+    "Li-ion (LiFePO4)": 1.05, "Ni-Cd": 1.4,
+}
+K_BASIS = {
+    "VRLA/AGM": "VRLA industry value 1.15 (Hindle sizing guide; IEEE 946 lead-acid basis 1.1)",
+    "GEL": "VRLA industry value 1.15 (Hindle sizing guide; IEEE 946 lead-acid basis 1.1)",
+    "Li-ion (LiFePO4)": "Screening assumption 1.05 — verify recharge efficiency with the battery manufacturer",
+    "Ni-Cd": "IEEE 946 / IEEE 1115 practice 1.4",
 }
 
 
-def snap_to_nema(current_a: float) -> float:
-    """Snap a calculated current up to the nearest NEMA standard rating."""
+def snap_to_standard(current_a: float) -> float:
+    """Snap a calculated current up to the nearest industry-typical frame rating."""
     if current_a <= 0:
         raise ValueError("Current must be positive")
-    for rating in NEMA_STANDARD_A:
+    for rating in STANDARD_FRAME_A:
         if rating + 1e-9 >= current_a:
             return float(rating)
-    import math
     return float(math.ceil(current_a / 100.0 - 1e-12) * 100)
 
 
@@ -67,29 +78,37 @@ def size_charger(cfg: ChargerInput) -> dict[str, Any]:
     k = EFFICIENCY_K[cfg.battery_chemistry]
     recharge_component = k * cfg.battery_ah / cfg.recharge_hours
     calculated_a = recharge_component + cfg.load_current_a
+    calculations.append({"item": "Recharge efficiency factor", "formula": K_BASIS[cfg.battery_chemistry],
+                         "value": k, "unit": "ratio"})
     calculations.append({"item": "Recharge current component", "formula": "K x C / H",
                          "value": recharge_component, "unit": "A"})
     calculations.append({"item": "Calculated charger current", "formula": "(K x C / H) + L_c",
                          "value": calculated_a, "unit": "A"})
-    if cfg.battery_chemistry in ("Li-ion (LiFePO4)", "Ni-Cd"):
+    if cfg.battery_chemistry == "Li-ion (LiFePO4)":
         warnings.append(f"K = {k:g} for {cfg.battery_chemistry} is a screening assumption; verify the recharge efficiency with the battery manufacturer.")
-    selected_a = snap_to_nema(calculated_a)
-    calculations.append({"item": "Selected NEMA standard rating", "formula": "Snap up to NEMA standard current",
+    warnings.append("C should be the duty-cycle ampere-hours removed; the entered battery Ah is conservative when the duty removes less. H targets recharge to about 95% of capacity per IEEE 946 practice.")
+    if cfg.recharge_hours < 8:
+        warnings.append(f"Recharge window {cfg.recharge_hours:g} h is below the usual 8 h minimum; short windows demand excessive current — verify with the battery manufacturer.")
+    elif cfg.recharge_hours > 24:
+        warnings.append(f"Recharge window {cfg.recharge_hours:g} h exceeds the usual 8–24 h screening band; record the operating basis.")
+    selected_a = snap_to_standard(calculated_a)
+    calculations.append({"item": "Selected frame rating", "formula": "Snap up to industry-typical frame current; verify manufacturer offerings",
                          "value": selected_a, "unit": "A"})
+    if selected_a > cfg.battery_ah / 4 + 1e-9:
+        warnings.append(f"Selected {selected_a:g} A exceeds one quarter of the {cfg.battery_ah:g} Ah battery (4:1 industry guideline); verify filtering, regulation and the manufacturer charger-to-battery ratio.")
     # Snap-up guarantees selected_a >= calculated_a = recharge + load, so the
     # selected charger always has recharge headroom above the continuous load.
     headroom_a = selected_a - cfg.load_current_a
-    actual_hours = k * cfg.battery_ah / headroom_a
-    calculations.append({"item": "Actual recharge time at selected rating", "formula": "K x C / (I_selected - L_c)",
-                         "value": actual_hours, "unit": "h"})
-    if actual_hours > cfg.recharge_hours + 1e-9:
-        warnings.append(f"Actual recharge time {actual_hours:.2f} h exceeds the required {cfg.recharge_hours:g} h recharge input; the battery amp-hours or recharge window need review.")
+    theoretical_hours = k * cfg.battery_ah / headroom_a
+    calculations.append({"item": "Theoretical recharge time at selected rating", "formula": "K x C / (I_selected - L_c), constant current, no taper",
+                         "value": theoretical_hours, "unit": "h"})
+    warnings.append("Theoretical recharge time is optimistic: actual recharge runs longer because charging current tapers as battery voltage rises.")
     if cfg.downtime_window_h is not None:
-        if actual_hours is None or actual_hours > cfg.downtime_window_h + 1e-9:
-            warnings.append(f"Selected {selected_a:g} A charger cannot restore the battery within the {cfg.downtime_window_h:g} h downtime window.")
+        if theoretical_hours > cfg.downtime_window_h + 1e-9:
+            warnings.append(f"Selected {selected_a:g} A charger cannot restore the battery within the {cfg.downtime_window_h:g} h downtime window (constant-current basis, before taper).")
         else:
-            calculations.append({"item": "Downtime window check", "formula": "Actual recharge time <= downtime window",
-                                 "value": actual_hours, "unit": "h"})
+            calculations.append({"item": "Downtime window check", "formula": "Theoretical recharge time <= downtime window",
+                                 "value": theoretical_hours, "unit": "h"})
     ac = ac_input_power(dc_voltage_v=cfg.dc_voltage_v, charger_current_a=selected_a,
                         efficiency=cfg.efficiency, ac_phases=cfg.ac_phases,
                         ac_voltage_v=cfg.ac_voltage_v, ac_input_pf=cfg.ac_input_pf)
@@ -106,7 +125,7 @@ def size_charger(cfg: ChargerInput) -> dict[str, Any]:
         "recharge_component_a": recharge_component,
         "calculated_current_a": calculated_a,
         "selected_current_a": selected_a,
-        "actual_recharge_hours": actual_hours,
+        "theoretical_recharge_hours": theoretical_hours,
         "ac": ac,
         "calculations": calculations, "warnings": warnings,
         "bom": [

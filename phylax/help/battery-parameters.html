@@ -119,7 +119,7 @@
 <p><span class="meta">Physical meaning</span><br>An empirical exponent describing the reduction in available lead-acid capacity at higher discharge current.</p>
 <div class="formula">I<sup>k</sup> × t = constant &nbsp;&nbsp; | &nbsp;&nbsp; C<sub>effective</sub>(t) = C<sub>rated</sub> × (t/H)<sup>(k−1)/k</sup></div>
 <p><span class="meta">Effect on sizing</span><br>A larger exponent generally increases rate-adjusted Ah for short durations. The engine uses it for the energy/Peukert screen and runtime estimates.</p>
-<p><span class="meta">Limitation</span><br>Peukert is a constant-current approximation and is not a substitute for manufacturer constant-power data, especially at high rates and low temperatures.</p>
+<p><span class="meta">Limitation</span><br>Peukert is a constant-current approximation and is not a substitute for manufacturer constant-power data, especially at high rates and low temperatures. The capacity fraction is clamped to the 0.05–1.10 screening range (disclosed in the report) so far-out-of-range extrapolation cannot invent capacity the datasheet never shows.</p>
 </article>
 
 <article class="parameter" id="charger">
@@ -150,7 +150,7 @@
 <p><span class="meta">Physical meaning</span><br>A time-sequenced load profile whose section durations sum to the requested autonomy. Kt factors are manufacturer capacity-rate factors at cumulative discharge durations.</p>
 <div class="formula">C<sub>section</sub> ≈ (I<sub>section</sub> × K<sub>t,cumulative</sub>) × correction factors</div>
 <p><span class="meta">Effect on sizing</span><br>The governing section determines required capacity when valid manufacturer Kt factors are supplied. Without them, the application performs a section-energy screen and labels it as such.</p>
-<p><span class="meta">Limitation</span><br>IEEE 485 is lead-acid guidance. It does not establish lithium-ion or Ni-Cd design capability.</p>
+<p><span class="meta">Limitation</span><br>IEEE 485 is lead-acid guidance. It does not establish lithium-ion or Ni-Cd design capability. Section currents are derived at nominal string voltage while actual current rises as terminal voltage sags, so the profile needs manufacturer confirmation.</p>
 </article>
 
 <article class="parameter" id="inrush">

@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header><p class="eyebrow">Solar PV Off-Grid</p><h1>Off-grid solar screening parameters</h1><p class="lead">Energy demand, design-month irradiation, loss budget, array, battery bank, inverter and energy balance.</p></header>
+<header><p class="eyebrow">Solar PV</p><h1>Solar screening parameters</h1><p class="lead">Off-grid energy demand, design-month irradiation, loss budget, array, battery bank and energy balance — or on-grid annual yield, stringing, code screens and payback.</p></header>
 <nav><a href="index.html">Start</a><a href="suite-overview.html">Suite overview</a><a href="quick-help.html">Quick help</a><a href="generator-parameters.html">Generator parameters</a><a href="charger-parameters.html">Charger parameters</a></nav>
 <main>
 <section>
@@ -26,6 +26,23 @@
 <p>Series count follows from system voltage over unit voltage; parallel strings round up to cover the required amp-hours. Depth of discharge above the battery screening limit is flagged for cycle-life review. Panel, inverter and battery catalogs are generic screening templates, not manufacturer datasheets.</p>
 <h2 id="balance">Inverter check and energy balance</h2>
 <p>Peak AC load is checked against the inverter continuous rating; an overload blocks report export. The design-month balance (produced versus demanded Wh/day, including the monthly production table) must clear before export.</p>
+</section>
+<section>
+<div class="callout warning"><strong>On-grid screening, not a system design.</strong> Yield, stringing, code-current and payback figures below are screens. Shading, degradation, grid-code compliance, protection, structures and the utility interconnection must be engineered for the installation.</div>
+<h2 id="ongrid">On-grid annual yield</h2>
+<p>On-grid arrays are sized for an annual offset target (default 100% of annual consumption) from annual plane-of-array irradiation and a single editable performance ratio (usual band 0.70–0.90):</p>
+<div class="formula">E<sub>year</sub> = P<sub>kWp</sub> × H<sub>year</sub> × PR &nbsp;&nbsp; | &nbsp;&nbsp; P<sub>kWp</sub> = E<sub>target</sub> / (H<sub>year</sub> × PR)</div>
+<p>Available roof area caps the panel count when entered. The smallest screening grid inverter within the DC/AC limit (default 1.30) is selected automatically, or a model can be fixed; DC/AC oversizing beyond the limit is flagged for clipping review. Peak AC load is recorded only: a grid-tied inverter without storage provides no backup.</p>
+<h2 id="stringing">MPPT string window</h2>
+<p>Each string must fit the inverter MPPT window at temperature-corrected voltages: cold open-circuit voltage against the maximum DC voltage, hot MPP voltage against the MPPT minimum, and string count and current against the tracker limits. The power temperature coefficient stands in for the Vmp coefficient (documented approximation):</p>
+<div class="formula">V<sub>oc,cold</sub> = V<sub>oc</sub> × (1 + β × (T<sub>min</sub> − 25)) &nbsp;&nbsp; | &nbsp;&nbsp; V<sub>mp,hot</sub> = V<sub>mp</sub> × (1 + γ × (T<sub>cell</sub> − 25))</div>
+<p>A string-window failure blocks report export: change panel, inverter or temperature assumptions, or obtain manufacturer stringing verification.</p>
+<h2 id="code">NEC 690 / IEC 62548 current screens</h2>
+<p>PV source-circuit maximum current (I<sub>sc</sub> × 125%) and the conductor/OCPD sizing basis (× 125% again), plus the inverter output-circuit basis (rated AC current × 125% continuous), are reported as code screens. Conductor, OCPD, disconnect and grounding design must still be engineered for the installation.</p>
+<h2 id="economics">Self-consumption, feed-in and simple payback</h2>
+<p>Annual yield is split by the self-consumption ratio (default 0.35 without storage) into self-consumed, feed-in and residual import energy, with the self-sufficiency percentage. When import price, feed-in tariff and installed cost/kWp are entered, first-year savings and the simple payback follow:</p>
+<div class="formula">Payback = CAPEX / (E<sub>self</sub> × import price + E<sub>feed</sub> × feed tariff)</div>
+<p>Simple payback ignores degradation, discounting, O&amp;M escalation, tariff change and financing: it is a screening value only.</p>
 </section>
 </main>
 </body>

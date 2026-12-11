@@ -1,9 +1,10 @@
-"""Numeric-parity contract: the GUI modernization changed zero results.
+"""Before/after parity contract for the 2026-12-10 calculation audit.
 
-Four end-to-end scenarios (one per module) assert the exact accepted
-figures. The presentation layer (QSS, PS* widgets, icons, theme passes) sits
-strictly outside the engine path, so these constants must hold bit-for-bit
-(exact for integers/enums, ``pytest.approx`` for IEEE floats).
+The calculation audit intentionally changed engine numerics (see
+``research/engineering_notes.md`` for the per-scenario justification). These
+four end-to-end scenarios pin the corrected figures: the UPS frame and the
+off-grid solar array are unchanged selections with new disclosures, while
+the generator and charger selections move to the corrected methodology.
 """
 import pytest
 
@@ -12,7 +13,12 @@ from phylax.gui.pages import ChargerPage, GeneratorPage, SolarPage
 
 
 def test_ups_acceptance_scenario_a_is_unchanged(qtbot):
-    """3-phase 400 V, 200 kVA, 1 h autonomy, DataSafe 12HX400, trafo, 18-pulse."""
+    """3-phase 400 V, 200 kVA, 1 h autonomy, DataSafe 12HX400, trafo, 18-pulse.
+
+    Before: 200 kVA frame, 12 warnings. After: identical frame, battery and
+    runtime; one added governing-capacity disclosure (13 warnings) plus the
+    frame kW rating and kW loadings.
+    """
     window = MainWindow()
     qtbot.addWidget(window)
     window.fields["kva"].setValue(200)
@@ -31,14 +37,23 @@ def test_ups_acceptance_scenario_a_is_unchanged(qtbot):
     assert battery["installed_ah_per_string"] == pytest.approx(1092.0)
     assert battery["sizing_method"] == "energy-peukert"
     assert window.results["runtime"]["minutes_by_load_percent"]["100"] == pytest.approx(63.079072560928736)
-    assert window.results["ups_selection"]["selected"]["installed_kva"] == pytest.approx(200.0)
-    assert window.results["ups_selection"]["selected"]["total_modules"] == 1
-    assert len(window.results["warnings"]) == 12
+    selected = window.results["ups_selection"]["selected"]
+    assert selected["installed_kva"] == pytest.approx(200.0)
+    assert selected["total_modules"] == 1
+    assert selected["module_kw"] == pytest.approx(180.0)
+    assert selected["post_failure_load_kw_pct"] == pytest.approx(100.0)
+    assert selected["governing_capacity"] == "kW"
+    assert len(window.results["warnings"]) == 13
     assert window.sld_svg, "SLD must still render"
     assert len(window.curve_figures) == 8, "all eight curve figures must still render"
 
 
-def test_generator_smoke_scenario_selects_500kva(qtbot):
+def test_generator_smoke_scenario_selects_250kva(qtbot):
+    """Before: additive (150 + 249.4) x 1.15 = 459.3 kVA -> 500 kVA frame.
+
+    After: max-of-checks continuous nameplate 172.5 kVA, dip-driven upsizing
+    from 200 to 250 kVA for the 357.9 kVA worst starting step.
+    """
     page = GeneratorPage()
     qtbot.addWidget(page)
     page.fields["load_mode"].setCurrentIndex(page.fields["load_mode"].findData("kw"))
@@ -47,11 +62,19 @@ def test_generator_smoke_scenario_selects_500kva(qtbot):
     page.fields["motor_flc_a"].setValue(60)
     page.calculate()
     assert page.results is not None
-    assert page.results["selected_rating_kva"] == 500
+    assert page.results["selected_rating_kva"] == 250
+    assert page.results["continuous_nameplate_kva"] == pytest.approx(172.5)
+    assert page.results["dip_driven_upsizing"] is True
+    assert page.results["voltage_dip"]["estimated_dip_pct"] == pytest.approx(17.68, rel=1e-2)
+    assert page.results["fuel"]["rate_per_hour"] == pytest.approx(200 * 0.025 + 120 * 0.26)
     assert page.diagram_svg.startswith("<svg") or "<svg" in page.diagram_svg
 
 
-def test_charger_smoke_scenario_selects_50a(qtbot):
+def test_charger_smoke_scenario_selects_40a(qtbot):
+    """Before: K=1.1 VRLA -> 37.5 A -> NEMA 50 A.
+
+    After: K=1.15 VRLA industry value -> 38.75 A -> 40 A frame rating.
+    """
     page = ChargerPage()
     qtbot.addWidget(page)
     page.fields["load_current_a"].setValue(10)
@@ -59,10 +82,12 @@ def test_charger_smoke_scenario_selects_50a(qtbot):
     page.fields["recharge_hours"].setValue(8)
     page.calculate()
     assert page.results is not None
-    assert page.results["selected_current_a"] == 50.0
+    assert page.results["calculated_current_a"] == pytest.approx(38.75)
+    assert page.results["selected_current_a"] == 40.0
 
 
 def test_solar_smoke_scenario_selects_6_panels(qtbot):
+    """Off-grid solar path is bit-identical before and after the audit."""
     page = SolarPage()
     qtbot.addWidget(page)
     page.fields["panel_model"].setCurrentIndex(page.fields["panel_model"].findData("Mono 400W template"))
@@ -71,3 +96,5 @@ def test_solar_smoke_scenario_selects_6_panels(qtbot):
     page.calculate()
     assert page.results is not None
     assert page.results["panel_count"] == 6
+    assert page.results["installed_wp"] == pytest.approx(2400.0)
+    assert (page.results["battery_series"], page.results["battery_parallel"]) == (4, 4)

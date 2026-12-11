@@ -376,7 +376,17 @@ def calculate_sizing(config: SizingInput, battery: BatteryModel,
     )
     energy_required_ah = energy["required_ah"]
     peukert_fraction = peukert_effective_capacity(1.0, battery.rated_hours, autonomy_h, exponent)
+    # Peukert is calibrated near the nameplate rate; far outside that range the
+    # extrapolation is unreliable. Clamp the credit to +10% for long, slow
+    # discharges and the floor to 5% for very high rates so the screen cannot
+    # invent capacity the datasheet never shows. Any clamp is disclosed.
+    raw_peukert_fraction = peukert_fraction
     peukert_fraction = max(0.05, min(1.10, peukert_fraction))
+    if not math.isclose(peukert_fraction, raw_peukert_fraction):
+        warnings.append(
+            f"Peukert extrapolation {raw_peukert_fraction:.3f} is outside the 0.05–1.10 screening range and was "
+            f"clamped to {peukert_fraction:.3f}; verify high/low-rate capability against manufacturer discharge data."
+        )
     rate_adjusted_ah = energy_required_ah / peukert_fraction
 
     duty_result: dict[str, Any] | None = None
@@ -395,6 +405,7 @@ def calculate_sizing(config: SizingInput, battery: BatteryModel,
             required_ah = duty_result["required_ah"]
             method_used = "ieee485-duty-cycle"
             warnings.append("IEEE 485 duty-cycle result depends entirely on user-supplied manufacturer Kt factors; verify every cumulative duration and cutoff.")
+            warnings.append("Duty-cycle section currents are derived at nominal string voltage; actual current rises as terminal voltage sags, so confirm the profile against manufacturer data.")
         else:
             section_energy_ah = math.fsum(
                 (s["load_kva"] * 1000 * config.output_power_factor / config.inverter_efficiency) * s["duration_h"]
@@ -587,7 +598,10 @@ def calculate_sizing(config: SizingInput, battery: BatteryModel,
             {"item": "UPS design apparent power", "formula": "S_design = S_load × (1 + growth margin)", "value": config.ups_requirements.design_kva, "unit": "kVA"},
             {"item": "UPS design active power", "formula": "P_design = S_design × output power factor", "value": config.ups_requirements.design_kw, "unit": "kW"},
             {"item": "Selected UPS module", "formula": "requirements-based frame/product screen", "value": module_kva, "unit": "kVA"},
+            {"item": "Selected UPS module kW", "formula": "frame/product continuous kW rating", "value": float(selected.get("module_kw", 0)), "unit": "kW"},
             {"item": "Installed UPS capacity", "formula": "total modules × module kVA", "value": redundancy["total_modules"] * module_kva, "unit": "kVA"},
+            {"item": "Governing frame capacity", "formula": "kVA or kW, whichever needs more base modules", "value": ups_selection["screen"].get("governing_capacity", ""), "unit": ""},
+            {"item": "Frame site-derating factor", "formula": "altitude factor × temperature factor (generic screen)", "value": ups_selection["screen"].get("site_derating", {}).get("combined_factor", 1.0), "unit": "×"},
         ]
     else:
         module_kva = config.module_kva

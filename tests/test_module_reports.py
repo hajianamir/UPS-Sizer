@@ -39,8 +39,8 @@ def test_diagram_svgs_carry_labels_and_renderer_marker(generator_results, charge
         assert 'data-phylax-renderer="builtin-svg"' in svg
         assert "NOT FOR WIRING" in svg
         assert svg.count("<text") >= 6
-    assert "500 kVA" in generator_block_diagram(generator_results)
-    assert "50 A" in charger_block_diagram(charger_results)
+    assert "400 kVA" in generator_block_diagram(generator_results)
+    assert "40 A" in charger_block_diagram(charger_results)
     assert "2400" in solar_block_diagram(solar_results)
 
 
