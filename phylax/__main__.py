@@ -14,16 +14,17 @@ from PySide6.QtCore import QSettings, Qt
 from PySide6.QtGui import QFont, QIcon
 from PySide6.QtWidgets import QApplication, QDialog
 
-from .gui.help_viewer import find_help_file
-from .gui.main_window import APP_VERSION, MainWindow
-from .gui.shell import MODULES as MODULE_ORDER, PlatformWelcomeDialog, ShellWindow, settings_bool
-from .gui.theme.manager import ThemeManager
 from .core.project import load_project, save_project
 from .core.workspace import load_workspace, save_workspace
 from .diagrams.block_diagram import diagram_to_png
 from .diagrams.sld import svg_to_png
-from .report.pdf_builder import build_bom_csv, build_excel_report, build_pdf_report
+from .gui.help_viewer import find_help_file
+from .gui.main_window import APP_VERSION, MainWindow
+from .gui.shell import MODULES as MODULE_ORDER
+from .gui.shell import PlatformWelcomeDialog, ShellWindow, settings_bool
+from .gui.theme.manager import ThemeManager
 from .report.module_reports import build_module_excel, build_module_pdf
+from .report.pdf_builder import build_bom_csv, build_excel_report, build_pdf_report
 
 
 def _package_version(name: str) -> str:
@@ -129,7 +130,7 @@ def run_smoke_test(output_dir: Path) -> int:
 
 
 def _run_module_smoke_tests(output_dir: Path) -> dict:
-    """Drive the generator/charger/solar pages and the workspace round-trip."""
+    """Drive module pages and verify every workspace section round-trips."""
     shell = ShellWindow()
     generator = shell.pages["generator"]
     generator.fields["load_mode"].setCurrentIndex(generator.fields["load_mode"].findData("kw"))
@@ -165,7 +166,8 @@ def _run_module_smoke_tests(output_dir: Path) -> dict:
     workspace_path = output_dir / "smoke.phylax"
     sections = shell._collect_sections()
     save_workspace(workspace_path, ups=sections["ups"], generator=sections["generator"],
-                   charger=sections["charger"], solar=sections["solar"], metadata={"smoke_test": True})
+                   charger=sections["charger"], solar=sections["solar"], motor=sections["motor"],
+                   metadata={"smoke_test": True})
     reloaded = load_workspace(workspace_path)
     for key, model in sections.items():
         expected = model.model_dump(mode="json") if hasattr(model, "model_dump") else model

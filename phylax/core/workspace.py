@@ -1,7 +1,7 @@
 """Multi-module ``.phylax`` workspace serialization.
 
-The workspace holds the inputs of all four modules (UPS + generator +
-charger + solar) in one portable JSON document. Each module section is
+The workspace holds the inputs of all five modules (UPS + generator +
+charger + solar + motor) in one portable JSON document. Each module section is
 validated with that module's own input schema; modules that were never
 edited are stored as ``null`` and skipped on load.
 """
@@ -15,6 +15,7 @@ from pydantic import ValidationError
 
 from .charger_dc import ChargerInput
 from .generator import GeneratorInput
+from .motor import MotorInput
 from .sizing import SizingInput
 from .solar import SolarInput
 
@@ -26,15 +27,18 @@ MODULE_SCHEMAS = {
     "generator": GeneratorInput,
     "charger": ChargerInput,
     "solar": SolarInput,
+    "motor": MotorInput,
 }
 
 
 def save_workspace(path: Path | str, *, ups: dict | None = None,
                    generator: dict | None = None, charger: dict | None = None,
-                   solar: dict | None = None, metadata: dict | None = None) -> str:
+                   solar: dict | None = None, motor: dict | None = None,
+                   metadata: dict | None = None) -> str:
     """Validate each module section and write the workspace document."""
     sections: dict[str, Any] = {}
-    for name, payload in (("ups", ups), ("generator", generator), ("charger", charger), ("solar", solar)):
+    for name, payload in (("ups", ups), ("generator", generator), ("charger", charger),
+                          ("solar", solar), ("motor", motor)):
         if payload is None:
             sections[name] = None
             continue

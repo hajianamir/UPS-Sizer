@@ -21,8 +21,15 @@ from pydantic import ValidationError
 from PySide6.QtCore import QSettings, QSize, Qt
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
-    QFileDialog, QMainWindow, QMessageBox, QSplitter, QStackedWidget,
-    QSizePolicy, QToolBar, QTreeWidgetItem, QWidget,
+    QFileDialog,
+    QMainWindow,
+    QMessageBox,
+    QSizePolicy,
+    QSplitter,
+    QStackedWidget,
+    QToolBar,
+    QTreeWidgetItem,
+    QWidget,
 )
 
 from ..core.battery import BatteryModel
@@ -236,7 +243,7 @@ class ShellWindow(QMainWindow):
 
     # ------------------------------------------------------------- workspace
     def _collect_sections(self) -> dict[str, Any]:
-        """Collect validated inputs for all four modules; raises on failure."""
+        """Collect validated inputs for all five modules; raises on failure."""
         try:
             ups_inputs = self.ups_window._input_model()
         except (ValidationError, ValueError) as exc:
@@ -265,10 +272,9 @@ class ShellWindow(QMainWindow):
             sections = self._collect_sections()
             save_workspace(
                 path, ups=sections["ups"], generator=sections["generator"],
-                charger=sections["charger"], solar=sections["solar"],
+                charger=sections["charger"], solar=sections["solar"], motor=sections["motor"],
                 metadata={"app_version": APP_VERSION,
-                          "ups_custom_models": [model.to_dict() for model in self.ups_window.custom_models],
-                          "motor_inputs": sections["motor"].model_dump(mode="json")})
+                          "ups_custom_models": [model.to_dict() for model in self.ups_window.custom_models]})
             self.statusBar().showMessage(f"Workspace saved: {path}")
         except Exception as exc:
             QMessageBox.warning(self, "Save failed", str(exc))
@@ -301,9 +307,14 @@ class ShellWindow(QMainWindow):
                 page = self.pages[key]
                 assert hasattr(page, "apply_inputs")
                 page.apply_inputs(modules[key].model_dump(mode="json"))  # type: ignore[attr-defined]
-        motor_inputs = workspace["metadata"].get("motor_inputs")
-        if isinstance(motor_inputs, dict):
-            self.pages["motor"].apply_inputs(motor_inputs)  # type: ignore[attr-defined]
+        motor_inputs = modules.get("motor")
+        if motor_inputs is not None:
+            self.pages["motor"].apply_inputs(motor_inputs.model_dump(mode="json"))  # type: ignore[attr-defined]
+        else:
+            # Read workspaces created by the first Motor Sizing iteration.
+            legacy_motor_inputs = workspace["metadata"].get("motor_inputs")
+            if isinstance(legacy_motor_inputs, dict):
+                self.pages["motor"].apply_inputs(legacy_motor_inputs)  # type: ignore[attr-defined]
 
 
 __all__ = ["MODULES", "PlatformWelcomeDialog", "ShellWindow", "settings_bool"]
