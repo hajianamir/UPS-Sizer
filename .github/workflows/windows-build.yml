@@ -59,13 +59,41 @@ jobs:
               output: { title: 'Linux test suite failed', summary: `\`\`\`text\n${tail}\n\`\`\``.slice(0, 65000) }
             });
       - name: Run source smoke test
-        run: python -m phylax --smoke-test --output-dir smoke-output
+        id: smoke
+        shell: bash
+        run: |
+          mkdir -p test-output
+          set +e
+          python -m phylax --smoke-test --output-dir smoke-output > test-output/smoke-linux.log 2>&1
+          code=$?
+          tail -n 80 test-output/smoke-linux.log
+          if [[ -f smoke-output/smoke_error.txt ]]; then tail -n 80 smoke-output/smoke_error.txt; fi
+          exit $code
+      - name: Publish source smoke diagnostics as a check run
+        if: always() && steps.smoke.outcome == 'failure'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const files = ['test-output/smoke-linux.log', 'smoke-output/smoke_error.txt'];
+            const sections = files.filter(fs.existsSync).map(file => "## " + file + "\n\n```text\n" + fs.readFileSync(file, "utf8").slice(-25000) + "\n```");
+            const summary = sections.join("\n\n").slice(0, 65000) || "Source smoke test failed without diagnostic files.";
+            await github.rest.checks.create({
+              ...context.repo,
+              name: 'Source smoke diagnostics',
+              head_sha: context.sha,
+              status: 'completed',
+              conclusion: 'failure',
+              output: { title: 'Source smoke test failed', summary }
+            });
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: test-and-smoke-results
           path: |
             coverage.xml
             smoke-output/
+            test-output/
           retention-days: 30
 
   windows-build:
