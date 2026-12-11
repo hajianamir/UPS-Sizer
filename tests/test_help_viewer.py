@@ -213,6 +213,7 @@ def test_shell_help_menu_lists_topics_and_about(qtbot, monkeypatch):
         "Generator parameters",
         "Charger parameters",
         "Solar parameters",
+        "Motor parameters",
         "About Phylax",
     ]
     calls = []
@@ -220,7 +221,8 @@ def test_shell_help_menu_lists_topics_and_about(qtbot, monkeypatch):
     by_text = {action.text(): action for action in help_menu.actions()}
     by_text["Engineering help"].trigger()
     by_text["Solar parameters"].trigger()
-    assert calls == ["suite", "solar"]
+    by_text["Motor parameters"].trigger()
+    assert calls == ["suite", "solar", "motor"]
     abouts = []
     monkeypatch.setattr(shell_module, "QMessageBox", types.SimpleNamespace(about=lambda *args: abouts.append(args)))
     by_text["About Phylax"].trigger()

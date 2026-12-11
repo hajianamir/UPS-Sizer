@@ -2,21 +2,22 @@
 
 Date: 2026-12-09. Branch: `arena/a2d4f4ad-ups-sizer`.
 
-## Local checks completed
+## Local checks
 
-- Installed the project/dev requirements in an isolated `.venv` from the configured package index.
-- `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 .venv/bin/pytest -q tests/test_generator.py tests/test_charger_dc.py tests/test_solar.py tests/test_core_edge_cases.py tests/test_battery_engineering.py tests/test_module_reports.py tests/test_motor_sizing.py` — **138 passed**.
-- Motor core test coverage (`coverage run --source=phylax.core.motor ... tests/test_motor_sizing.py`) — **97%** across the new motor core; motor module tests all passed.
-- Ruff, `compileall`, and `git diff --check` — passed for the new implementation and updated test expectations.
-- Wheel build via `pip wheel . --no-deps`; archive inspection confirmed the motor engine, catalog, GUI page and report were included. This only validates Python packaging/data inclusion, not the Windows executable.
-- SHA-256 verification — **189** unchanged baseline files, zero mismatches. Three GUI test files were removed from the baseline manifest after the user explicitly authorized updating their stale four-module assertions.
+- Project/dev dependencies installed in an isolated `.venv`.
+- Selected non-GUI regression suite — **138 passed** (generator, charger, solar, core edge cases, battery engineering, module reports and motor engine/report tests).
+- New motor core tests — **18 passed**; motor core coverage **97%**.
+- Ruff, `compileall`, `git diff --check`, and source wheel/data inclusion checks passed.
+- Frozen SHA-256 baseline — 189 unchanged files, zero mismatches. The three explicitly authorized GUI-test updates are excluded from the frozen baseline manifest.
+- Local GUI collection remains blocked by missing system `libGL.so.1`; no local GUI runtime pass is claimed.
 
-## GUI test execution
+## Remote GUI/core test run
 
-- Attempted GUI tests with `QT_QPA_PLATFORM=offscreen`. Collection fails before the application launches because this Linux environment lacks `libGL.so.1` (`PySide6.QtSvgWidgets` import error). The workflow's Ubuntu job installs `libgl1`, but the local environment cannot obtain that OS package from the permitted network hosts.
-- Updated only the stale module-count/order assertions, with explicit user authorization: `tests/test_shell.py`, `tests/test_modern_ui.py`, and `tests/test_help_viewer.py`. They now expect the five-module tree/stack, navigation icons, and launch order. GUI runtime confirmation is pending the remote CI run.
+- Pushed the authorized test expectation updates and ran the repo's Ubuntu test job with Qt system libraries.
+- Run `48869160855` executed all 446 tests: **445 passed, 1 failed**. Aggregate core coverage was **93.26%** (above the 90% gate).
+- The only failure was `tests/test_help_viewer.py::test_shell_help_menu_lists_topics_and_about`: the expected menu list had not yet included the newly registered `Motor parameters` action. That assertion has now been updated and also checks the motor-topic action. The workflow's original Linux test step did not retain its log, so a diagnostic check-run step has been added to the workflow for subsequent failures.
+- Windows build and clean-VM jobs were correctly skipped because the Linux test job failed. No portable executable or installer was produced in that run.
 
-## Windows build and clean-VM verification
+## Windows portable / Inno Setup / clean-VM
 
-- This environment has no Windows runner, PowerShell, Wine, Docker/Podman, or Inno Setup compiler, so local Windows portable, Inno Setup, installer-upgrade/uninstall, and clean-VM checks are unavailable.
-- The repository workflow `.github/workflows/windows-build.yml` contains Ubuntu tests plus Windows portable build, Inno Setup installer, and clean-VM verification jobs. The branch had no remote ref or workflow run before this follow-up. Per the user's authorization, the active branch will be pushed to trigger that workflow; its results will be recorded here once complete.
+The active branch was pushed with user authorization. The workflow contains Windows PyInstaller portable build, Inno Setup compile/install verification and clean-VM checks. These phases have not completed yet because the preceding Linux test failed. A new workflow run is expected after the final GUI expectation fix; results will be added when it completes.
