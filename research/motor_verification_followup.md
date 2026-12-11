@@ -4,23 +4,24 @@ Date: 2026-12-09. Branch: `arena/a2d4f4ad-ups-sizer`.
 
 ## Local checks
 
-- Selected non-GUI regression suite — **138 passed** before the final workspace serialization correction.
-- New motor core tests — **18 passed**; motor core coverage **97%**.
-- After the workspace correction, workspace + motor core tests — **24 passed** with pytest plugin autoload disabled.
-- Ruff on workspace/core workspace tests, `compileall`, `git diff --check`, and source wheel/data inclusion checks passed.
-- Frozen SHA-256 baseline — 189 unchanged files, zero mismatches. The three authorized GUI-test edits are excluded from the frozen baseline manifest.
-- Local GUI collection remains blocked by missing system `libGL.so.1`; no local GUI runtime pass is claimed.
+- Workspace + motor core tests — **24 passed** (`tests/test_workspace.py` and `tests/test_motor_sizing.py`, pytest plugin autoload disabled).
+- Ruff passed on `phylax/core/workspace.py` and `tests/test_workspace.py`; workflow YAML parsed with the expected installer deadline and clean-VM job; `compileall` and `git diff --check` passed.
+- Motor core tests had previously measured **97% coverage**; the earlier selected regression suite had **138 passed**.
+- The 189-file frozen SHA-256 baseline had zero mismatches; explicitly authorized GUI test expectation files are excluded from its manifest.
+- Local GUI collection cannot run in this Linux sandbox because `libGL.so.1` is absent. GUI test execution and runtime were verified in CI instead.
 
-## CI run 48872036142 (`c72f9e3`)
+## Earlier transient CI failure
 
-- Ubuntu full test suite and source GUI smoke test both passed after Motor became a first-class workspace section.
-- Windows full test suite passed.
-- Windows PyInstaller one-file build, help-resource proof, portable folder assembly, shortcut creation, packaged GUI/smoke verification, and noninteractive desktop evidence step passed.
-- Inno Setup compiler installation and installer compilation passed.
-- The silent installer verification step did not report a result: the Windows job failed with the runner annotation “The hosted runner lost communication with the server.” The step was still marked in progress when the runner was lost; this is an infrastructure interruption, not a recorded assertion failure or successful install/uninstall test.
-- `windows-clean-vm` was skipped because it depends on `windows-build`; no clean-VM result is claimed.
-- Attempted to rerun the failed run and dispatch manually; GitHub rejected both (workflow rerun not available; dispatch returned 403).
+Run `48872036142` passed Linux tests and smoke, the Windows suite, portable executable/GUI/shortcut verification and installer build. The silent installer step was interrupted when the hosted Windows runner lost communication with GitHub; clean-VM was skipped as a dependent job. This was a runner infrastructure failure, not a recorded test assertion failure. GitHub did not permit rerunning or manual dispatch, so the installer verification was bounded and its diagnostics made unconditional on failure/timeout before triggering a fresh push run.
 
-## Follow-up for repeatability
+## Final verification — run `48900492912`
 
-The installer verifier now bounds each child process at 240 seconds, terminates timed-out process trees, limits condition polling to 90 seconds, and the corresponding CI step has a 30-minute deadline. Its diagnostic publishing step runs for every non-success outcome. This is intended to surface phase-specific failure evidence before the entire Windows job expires; it does not count as verification. A fresh push-triggered workflow run is needed to establish silent install/upgrade/uninstall and clean-VM results.
+[GitHub Actions run](https://github.com/hajianamir/UPS-Sizer/actions/runs/48900492912) completed successfully. All jobs passed:
+
+- Linux full test suite and source smoke test.
+- Windows full test suite, including existing GUI compatibility tests.
+- Windows one-file PyInstaller build, compiled help-resource proof, portable-folder assembly, packaged GUI/smoke verification and shortcut checks.
+- Inno Setup installer build and silent install/upgrade/icons/uninstall verification on the Windows build runner.
+- Separate `windows-2022` clean-VM job: downloaded artifacts without checkout or Python, passed portable executable/GUI verification and passed silent installer install/smoke/uninstall verification.
+
+The verifier now bounds each child process at 240 seconds, terminates timed-out process trees, uses 90-second condition waits and has a 30-minute step deadline so a hang fails with diagnostics instead of consuming the whole Windows job. This bounded path was exercised successfully in both installer verification jobs.
