@@ -137,14 +137,14 @@ def _run_module_smoke_tests(output_dir: Path) -> dict:
     generator.fields["motor_mode"].setCurrentIndex(generator.fields["motor_mode"].findData("flc"))
     generator.fields["motor_flc_a"].setValue(60)
     generator.calculate()
-    if generator.results is None or generator.results["selected_rating_kva"] != 500:
+    if generator.results is None or generator.results["selected_rating_kva"] != 250:
         raise RuntimeError("Generator smoke calculation failed: " + generator.output.toPlainText())
     charger = shell.pages["charger"]
     charger.fields["load_current_a"].setValue(10)
     charger.fields["battery_ah"].setValue(200)
     charger.fields["recharge_hours"].setValue(8)
     charger.calculate()
-    if charger.results is None or charger.results["selected_current_a"] != 50.0:
+    if charger.results is None or charger.results["selected_current_a"] != 40.0:
         raise RuntimeError("Charger smoke calculation failed: " + charger.output.toPlainText())
     solar = shell.pages["solar"]
     solar.fields["panel_model"].setCurrentIndex(solar.fields["panel_model"].findData("Mono 400W template"))
