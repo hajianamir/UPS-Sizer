@@ -36,7 +36,7 @@ $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIden
     ).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 Write-Stamp "User: $([Security.Principal.WindowsIdentity]::GetCurrent().Name) | Elevated admin: $isAdmin"
 
-function Invoke-Step([string]$File, [string[]]$Arguments, [string]$Label) {
+function Invoke-Step([string]$File, [string[]]$Arguments, [string]$Label, [int]$TimeoutSeconds = 240) {
     Write-Stamp "--- $Label"
     Write-Stamp "Command: $File $($Arguments -join ' ')"
     # NOTE: the call operator (&) does NOT wait for GUI-subsystem executables
@@ -46,17 +46,23 @@ function Invoke-Step([string]$File, [string[]]$Arguments, [string]$Label) {
     # them synchronously; an unbounded -Wait once hung a CI job until timeout.
     $proc = Start-Process -FilePath $File -ArgumentList $Arguments -PassThru -NoNewWindow
     Write-Stamp "Started pid $($proc.Id)"
-    # Bounded wait only: no unbounded WaitForExit anywhere, so a stuck phase
-    # always fails fast with a transcript instead of timing out the CI job.
-    if (-not $proc.WaitForExit(420000)) {
-        try { if (-not $proc.HasExited) { $proc.Kill() } } catch { }
-        throw "$Label timed out after 420 seconds (pid $($proc.Id) killed)"
+    # Bound each GUI-subsystem command separately. The CI step has a larger
+    # overall deadline so this timeout can produce a transcript and diagnostics
+    # instead of letting a stuck child consume the whole Windows job.
+    if (-not $proc.WaitForExit($TimeoutSeconds * 1000)) {
+        try {
+            if (-not $proc.HasExited) {
+                & taskkill.exe /PID $proc.Id /T /F 2>$null | Out-Null
+                if (-not $proc.WaitForExit(5000)) { $proc.Kill() }
+            }
+        } catch { }
+        throw "$Label timed out after $TimeoutSeconds seconds (pid $($proc.Id) terminated)"
     }
     Write-Stamp "Exit code: $($proc.ExitCode)"
     if ($proc.ExitCode -ne 0) { throw "$Label failed with exit code $($proc.ExitCode)" }
 }
 
-function Wait-ForCondition([string]$Label, [scriptblock]$Test, [int]$TimeoutSeconds = 120) {
+function Wait-ForCondition([string]$Label, [scriptblock]$Test, [int]$TimeoutSeconds = 90) {
     Write-Stamp "Waiting: $Label (up to $TimeoutSeconds s)"
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     do {
