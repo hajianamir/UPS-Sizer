@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QToolBar
 
 from phylax.gui.main_window import MainWindow
 from phylax.gui.pages import ChargerPage, GeneratorPage, SolarPage
-from phylax.gui.shell import ShellWindow
+from phylax.gui.shell import MODULES, ShellWindow
 
 RESOURCES = Path(__file__).resolve().parent.parent / "phylax" / "gui" / "resources"
 
@@ -45,8 +45,8 @@ def test_shell_toolbar_has_icons_and_single_status_bar(qtbot):
 def test_navigation_items_have_module_markers(qtbot):
     shell = ShellWindow()
     qtbot.addWidget(shell)
-    assert shell.tree.topLevelItemCount() == 4
-    for index in range(4):
+    assert shell.tree.topLevelItemCount() == 5
+    for index in range(len(MODULES)):
         assert not shell.tree.topLevelItem(index).icon(0).isNull()
 
 

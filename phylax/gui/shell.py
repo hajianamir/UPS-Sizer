@@ -33,6 +33,7 @@ from .help_viewer import open_engineering_help
 from .icons import icon as lucide_icon
 from .main_window import APP_VERSION, MainWindow
 from .pages import ChargerPage, GeneratorPage, SolarPage
+from .pages.motor_page import MotorPage
 from .settings_dialog import SettingsDialog
 from .theme.manager import ThemeManager
 from .welcome import WelcomeDialog
@@ -43,6 +44,7 @@ MODULES = [
     ("generator", "Diesel Generator", "Generator screening: duty rating, starting steps, derating, voltage dip, fuel and tank."),
     ("charger", "Battery Charger DC", "DC charger screening: IEEE 946 sizing, AC input."),
     ("solar", "Solar PV", "Solar screening: off-grid array + battery, or on-grid yield + economics."),
+    ("motor", "Motor Sizing", "Application load, motor rating, starting, torque-speed and environmental screening."),
 ]
 
 
@@ -90,6 +92,7 @@ class ShellWindow(QMainWindow):
             "generator": GeneratorPage(),
             "charger": ChargerPage(),
             "solar": SolarPage(),
+            "motor": MotorPage(),
         }
         self._build_ui()
         self._apply_theme()
@@ -165,6 +168,7 @@ class ShellWindow(QMainWindow):
             ("generator", "Generator parameters"),
             ("charger", "Charger parameters"),
             ("solar", "Solar parameters"),
+            ("motor", "Motor parameters"),
         ):
             help_menu.addAction(label, lambda _checked=False, topic=key: open_engineering_help(self, topic))
         help_menu.addSeparator()
@@ -246,6 +250,10 @@ class ShellWindow(QMainWindow):
             except (ValidationError, ValueError) as exc:
                 title = next(module[1] for module in MODULES if module[0] == key)
                 raise ValueError(f"{title} inputs are incomplete:\n{exc}") from exc
+        try:
+            sections["motor"] = self.pages["motor"].current_inputs()
+        except (ValidationError, ValueError) as exc:
+            raise ValueError(f"Motor Sizing inputs are incomplete:\n{exc}") from exc
         return sections
 
     def save_workspace(self) -> None:
@@ -259,7 +267,8 @@ class ShellWindow(QMainWindow):
                 path, ups=sections["ups"], generator=sections["generator"],
                 charger=sections["charger"], solar=sections["solar"],
                 metadata={"app_version": APP_VERSION,
-                          "ups_custom_models": [model.to_dict() for model in self.ups_window.custom_models]})
+                          "ups_custom_models": [model.to_dict() for model in self.ups_window.custom_models],
+                          "motor_inputs": sections["motor"].model_dump(mode="json")})
             self.statusBar().showMessage(f"Workspace saved: {path}")
         except Exception as exc:
             QMessageBox.warning(self, "Save failed", str(exc))
@@ -292,6 +301,9 @@ class ShellWindow(QMainWindow):
                 page = self.pages[key]
                 assert hasattr(page, "apply_inputs")
                 page.apply_inputs(modules[key].model_dump(mode="json"))  # type: ignore[attr-defined]
+        motor_inputs = workspace["metadata"].get("motor_inputs")
+        if isinstance(motor_inputs, dict):
+            self.pages["motor"].apply_inputs(motor_inputs)  # type: ignore[attr-defined]
 
 
 __all__ = ["MODULES", "PlatformWelcomeDialog", "ShellWindow", "settings_bool"]

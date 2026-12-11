@@ -32,7 +32,7 @@ phylax = "phylax.__main__:main"
 include = ["phylax*"]
 
 [tool.setuptools.package-data]
-phylax = ["catalogs/*.json", "catalogs/referenced/*.json", "gui/resources/*.qss", "gui/resources/*.ico", "help/*.html", "help/*.css", "help/*.hhp", "help/*.hhc", "help/*.hhk", "help/*.chm"]
+phylax = ["catalogs/*.json", "catalogs/referenced/*.json", "catalogs/motor/*.json", "gui/resources/*.qss", "gui/resources/*.ico", "help/*.html", "help/*.css", "help/*.hhp", "help/*.hhc", "help/*.hhk", "help/*.chm"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
