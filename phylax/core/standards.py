@@ -39,6 +39,11 @@ IEEE485_VENTED_TEMP_TABLE = {
 # Panasonic LC-P / LC-X datasheets publish remaining 20 h capacity at -15 C
 # (65%), 0 C (85%), 25 C (100%) and 40 C (102%).  This is a screening basis,
 # not a generic VRLA standard table.  No credit is taken above 25 C.
+# NOTE: these factors are remaining-capacity reciprocals, while the IEEE 485
+# flooded table above holds duty-cycle capacity factors.  Both are applied as
+# capacity multipliers in the same slot, which is conservative for screening
+# but mixes two quantity definitions; interpolation between the sparse VRLA
+# anchors (notably 5-20 C) must be verified against the manufacturer curve.
 VRLA_SCREENING_TEMP_TABLE = {-15.0: 1.538, 0.0: 1.176, 25.0: 1.000, 40.0: 1.000}
 
 # Backwards-compatible name used by older callers.
@@ -82,23 +87,32 @@ def temp_correction_factor(temp_c: float, chemistry: str = "Flooded Lead-Acid") 
     return max(1.0, value) if value != 1.0 else value
 
 
+LEAD_ACID_CHEMISTRIES = ("VRLA/AGM", "GEL", "Flooded Lead-Acid")
+
+
 def temperature_assessment(temp_c: float, chemistry: str, override: float | None = None) -> dict:
     if override is not None:
         if isinstance(override, bool) or not isinstance(override, (int, float)) or not math.isfinite(override) or override <= 0:
             raise ValueError("Temperature factor override must be finite and positive")
         return {"factor": float(override), "basis": "User-supplied manufacturer factor", "override": True,
-                "warning": "User factor applicability must be verified against the selected battery datasheet."}
+                "warning": "User factor applicability must be verified against the selected battery datasheet.",
+                "heat_warning": None}
     factor = temp_correction_factor(temp_c, chemistry)
     if chemistry in ("Li-ion (LiFePO4)", "Ni-Cd"):
         warning = "No generic temperature correction is bundled for this chemistry; obtain manufacturer low-temperature discharge and BMS data."
         basis = "Unity placeholder — manufacturer data required"
     elif chemistry in ("VRLA/AGM", "GEL"):
-        warning = "VRLA screening factor uses Panasonic LC-P/LC-X data; verify the selected manufacturer's temperature curve."
+        warning = ("VRLA screening factor uses Panasonic LC-P/LC-X data with linear interpolation between the "
+                   "-15/0/25 C published anchors; verify the selected manufacturer's temperature curve, especially the 5-20 C band.")
         basis = "Panasonic LC-P/LC-X screening basis"
     else:
         warning = "IEEE 485 Table 1 applies to vented lead-acid 1.215 SG; confirm electrolyte temperature and specific gravity."
         basis = "IEEE 485-2020 Table 1"
-    return {"factor": factor, "basis": basis, "override": False, "warning": warning}
+    heat_warning = None
+    if temp_c >= 30 and chemistry in LEAD_ACID_CHEMISTRIES:
+        heat_warning = (f"Battery ambient {temp_c:g} C is at or above 30 C: lead-acid life roughly halves per +10 K and no "
+                        "capacity credit is taken above 25 C; verify cooling, ventilation and the manufacturer high-temperature ratings.")
+    return {"factor": factor, "basis": basis, "override": False, "warning": warning, "heat_warning": heat_warning}
 
 
 FLOAT_VOLTAGE_PER_CELL = {
@@ -135,10 +149,12 @@ def efficiency_at_load(load_frac: float, transformer_based: bool, industrial: bo
 
 
 def dc_bus_voltage(ac_line_voltage: float, phases: int) -> float:
-    """Approximate rectifier DC bus; product topology must be confirmed."""
+    """Approximate rectifier DC bus (mean values); product topology must be confirmed."""
     if phases not in (1, 3) or not math.isfinite(ac_line_voltage) or ac_line_voltage <= 0:
         raise ValueError("Invalid AC voltage or phase count")
-    return ac_line_voltage * (1.35 if phases == 3 else 1.41)
+    # 3-phase 6-pulse mean 3*sqrt(2)/pi = 1.3505; single-phase full-bridge
+    # mean 2*sqrt(2)/pi = 0.9003 (F-7: never the sqrt(2) peak).
+    return ac_line_voltage * (1.35 if phases == 3 else 0.9003)
 
 
 def recommended_string_voltage(dc_bus: float, block_voltage: float = 12.0) -> float:

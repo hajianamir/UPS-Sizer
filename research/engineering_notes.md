@@ -19,7 +19,7 @@ Peukert fraction = (t / H)^((k − 1) / k)
 C_energy = C_linear / Peukert fraction
 ```
 
-The catalog search prefers C8, then C10, then C20 capacity ratings. Series blocks must satisfy both the minimum DC voltage at end of discharge and the maximum charge voltage within the user-supplied inverter window. Parallel strings are increased until the independent modeled runtime cross-check meets the requested autonomy. Runtime search is capped at 10,000 hours. `N` redundancy is allowed but explicitly warns that a single module failure is an outage.
+The catalog search prefers C10, then C20, then C8 capacity ratings. Series blocks must satisfy both the minimum DC voltage at end of discharge and the maximum charge voltage within the user-supplied inverter window. Parallel strings are increased until the independent modeled runtime cross-check meets the requested autonomy. Runtime search is capped at 10,000 hours. `N` redundancy is allowed but explicitly warns that a single module failure is an outage.
 
 Peukert is an approximation, particularly at short UPS discharge durations and at rates outside the fitted data. High-rate manufacturer constant-power tables are preferable. Exact linear Ah scaling with autonomy is not physically valid once rate effects apply. Plots are modeled estimates, not guarantees.
 
@@ -80,7 +80,7 @@ E_start = P_DC × t / 3600 ;  C_start = E_start × correction / (V_string × DOD
 ΔV ≈ I_DC,per-string × N_series × R_block
 ```
 
-The larger of autonomy-method Ah and standalone startup-energy Ah is selected, and the capacity increment is reported. Exact manufacturer discharge-current rows at the event duration and cutoff voltage can increase the parallel-string count; missing high-rate data remains an explicit unknown. The ohmic voltage sag is an approximation from catalog per-block internal resistance only; it is not a transient electrochemical model. A startup that overlaps a defined autonomy sequence must be represented in the IEEE 485 duty-cycle profile so time ordering is not double-counted.
+The larger of autonomy-method Ah and standalone startup-energy Ah is selected, and the capacity increment is reported. The DC current is an average (real-power) value — the battery supplies real power while DC-link capacitors absorb the ripple — so at startup PF below 0.8 the screen warns that peak/ripple current substantially exceeds the average and must be verified separately. Exact manufacturer discharge-current rows at the event duration and cutoff voltage can increase the parallel-string count; missing high-rate data remains an explicit unknown. The ohmic voltage sag is an approximation from catalog per-block internal resistance only; it is not a transient electrochemical model. A startup that overlaps a defined autonomy sequence must be represented in the IEEE 485 duty-cycle profile so time ordering is not double-counted.
 
 The aggregate-current model does not represent harmonics during starting, phase unbalance, reverse power flow, protection selectivity, short-circuit withstand, or BMS/contactor current limits. Short inrush typically affects UPS overload and battery high-rate/voltage-sag checks without materially changing autonomy Ah; long startup energy can govern capacity.
 
@@ -181,7 +181,7 @@ Industry frame-rating ladder 6/12/16/20/25/30/40/50/75/100/125/150/200 A, then 5
 Design-month energy-balance screen with an itemized loss budget:
 
 ```text
-PV_Wp    = E_daily / (PSH_design × η_system)      η_system = soiling × mismatch × wiring × controller × battery round-trip
+PV_Wp    = E_daily / (PSH_design × η_system)      η_system = soiling × mismatch × wiring × controller × battery round-trip × inverter × AC wiring
 N_panels = ceil(PV_Wp / panel_Wp)
 C_Ah     = E_daily × autonomy / (V_sys × DOD × η_inv × η_wire)
 ```
@@ -211,6 +211,66 @@ Solar: off-grid path bit-identical (6 panels, 2400 Wp, 4s × 4p battery, +691 Wh
 Help: generator, charger, UPS (frame-screen article), solar (on-grid articles), battery (screen disclosures), quick-help card, standards (ISO 8528, NFPA 110, IEEE 946/1115, NEC 690), suite (module table + CHM unblock), contents/index maps, and help pins rewritten for the corrected methods; the CHM is rebuilt by CI.
 
 GUI bug fixed during the audit: the module-page numeric helper set the spin-box value before its decimal precision, so the 3-decimal diesel no-load default 0.025 was stored as 0.03 (20% fuel error on the GUI path only; the engine default was always 0.025). `gui/pages/base.py` now sets precision first, with a regression test.
+
+### 11.6 Verification-audit disposition, 2026-12-11 (findings F-1–F-11)
+
+An independent line-by-line audit (`CALCULATION_VERIFICATION.md`, branch
+`arena/4047e47a-ups-sizer`, audited commit `985185b`) re-derived every formula
+and parameter against IEEE 485-2020, IEEE 519-2022, IEC 62040-3, IEC 62485-2,
+IEEE 946, ISO 8528, NEC 700/701/702, NFPA 110 and the bundled catalogs. Each
+finding was re-verified against this branch's post-2026-12-10 code (which had
+already superseded the audited generator/charger/UPS methods) and dispositioned
+as follows. Note the audit's §2.8/§2.9 "verified correct" labels describe the
+pre-2026-12-10 charger/generator code; the 2026-12-10 corrections (§11.5) stand.
+
+- **F-1 (fixed):** off-grid array now covers inverter + AC wiring losses
+  (`eta_system` gains both factors with loss-budget rows). Required array rises
+  8.55% at defaults; acceptance F still selects 6 panels but surplus falls
+  +691 → +6 Wh/day; acceptance G moves 8 → 9 panels. Battery round-trip stays
+  array-side only (stored vs produced energy), documented in code.
+- **F-2 (fixed):** `_runtime_at_load` no longer multiplies usable DC Wh by
+  inverter efficiency a second time (the `efficiency` parameter is removed).
+  Scenario A: 12 → 11 strings (1001 Ah), runtime 63.079 → 62.821 min, and the
+  escalation warning disappears (12 warnings). Invariant test asserts
+  usable-Wh = P_dc × t exactly.
+- **F-3 (fixed):** removed the LC-P12200BP constant-power rows (A-column copy at
+  ~1/10 value) and, found by the new tripwire, the CSB HR1221W row (per-cell
+  21 W stored as W/block, 1/6 value). Catalog notes record both removals with
+  dates. New tests: every discharge row must imply 8–125% of rated Ah, plus a
+  cross-row I×V envelope where both row types exist; auto sizing for the
+  worked case returns to the energy/Peukert path (≤3 strings, was 15).
+- **F-4 (fixed):** `per_module_normal_load_pct` = `normal_load_pct` (was
+  `100/total`). Latent field, no consumers.
+- **F-5 (fixed):** lead-acid ambient ≥ 30 °C now warns (life halves per +10 K,
+  no hot-side credit); VRLA warning discloses linear interpolation between the
+  −15/0/25 °C anchors and the 5–20 °C verification band; code comment records
+  the mixed quantity definitions (remaining-capacity reciprocals vs IEEE 485
+  duty-cycle factors). No curve points invented.
+- **F-6 (already addressed, pinned):** out-of-Table-2 PCC voltages already
+  warned in the engine and were already scoped in help; added a test pin and
+  one help sentence stating current screens above 69 kV report unevaluated.
+- **F-7 (fixed):** single-phase rectifier DC bus uses the full-bridge mean
+  0.9003 (was √2 peak); 230 V 1-ph suggested bus 324.3 → 207.1 V.
+  Informational (string suggestion) only.
+- **F-8 (physics judgment, warning added):** the audit suggested a kVA basis
+  for battery DC current; that would overstate the battery's *average* current
+  by 1/PF (the battery supplies real power; DC-link capacitors absorb ripple),
+  so the kW-based average stands as correct for energy/C-rate. Added the
+  missing protection: startup PF < 0.8 now warns that peak/ripple current
+  substantially exceeds the average screen, plus a §5 sentence on the basis.
+- **F-9 (fixed):** conceptual charge curve starts at min(nominal, 0.97×float)
+  and runs bulk → one absorption hold → float with no post-absorption
+  re-equalize excursion.
+- **F-10 (fixed):** removed the `- 0.0` artifact; the C/I ideal floor is
+  labeled (no efficiency, taper, or DC load) and the report's 1.2C/I +
+  unknown-actual pairing is documented as deliberate.
+- **F-11 (fixed, adapted to the frame ladder):** charger results carry a
+  frame snap-up margin row with a >25% warning (e.g. 601 → 800 A notes +33%),
+  and a downtime window shorter than H says so instead of blaming the battery.
+- **Register NOTEs:** corrected the C10→C20→C8 preference doc (§2, was
+  documented C8-first); the C10/10-from-C20 charger check stays (conservative
+  direction); out-of-table temperature still raises with the manufacturer-factor
+  guidance (correct conservative behavior).
 
 ## 12. Suite rename, help, and desktop verification
 

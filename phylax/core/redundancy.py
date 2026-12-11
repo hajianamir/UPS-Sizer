@@ -48,7 +48,7 @@ def modules_needed(load_kva: float, module_kva: float, scheme: str) -> dict:
         "warning": "Capacity estimate assumes equal sharing and full transfer; it does not verify transfer capability or uninterrupted service.",
         "scheme": normalized, "base_modules": base, "total_modules": total, "buses": buses,
         "modules_per_bus": total // buses, "normal_load_pct": normal_pct,
-        "per_module_normal_load_pct": 100 / total,
+        "per_module_normal_load_pct": normal_pct,
         "post_failure_load_pct": post_pct, "single_module_fail_pct": single_pct,
         "post_failure_survives": not overload, "overload": overload,
         "within_overload_window": None, "states": states,

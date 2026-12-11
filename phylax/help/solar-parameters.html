@@ -18,7 +18,8 @@
 <p>Peak sun hours (kWh/m²/day) size the array for the weakest month so the energy balance holds when the sun is lowest. The design month defaults to the worst PSH month; choosing another month records the shortfall risk in the report. Catalog city rows are illustrative screening values: verify with site measurements, PVGIS or NASA POWER.</p>
 <h2 id="losses">Itemized loss budget</h2>
 <p>Every efficiency factor is shown separately so the system efficiency is auditable:</p>
-<div class="formula">η<sub>system</sub> = soiling × mismatch × wiring × controller × battery round-trip</div>
+<div class="formula">η<sub>system</sub> = soiling × mismatch × wiring × controller × battery round-trip × inverter × AC wiring</div>
+<p>Daily demand is AC energy at the load, so the array covers inverter and AC wiring losses too. Battery round-trip applies on the array side only: the battery capacity below is stored (post-loss) energy.</p>
 <h2 id="array">Array sizing</h2>
 <div class="formula">PV<sub>Wp</sub> = E<sub>daily</sub> / (PSH<sub>design</sub> × η<sub>system</sub>) &nbsp;&nbsp; | &nbsp;&nbsp; N<sub>panels</sub> = ceil(PV<sub>Wp</sub> / panel<sub>Wp</sub>)</div>
 <h2 id="battery">Battery bank sizing</h2>

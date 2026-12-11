@@ -120,7 +120,7 @@ def test_solar_page_acceptance_g_design_month_rescales(qtbot):
     page.fields["psh_3"].setValue(3.2)
     page.calculate()
     assert page.results["psh"]["design_month"] == "Apr"
-    assert page.results["panel_count"] == 8
+    assert page.results["panel_count"] == 9
 
 
 def test_solar_page_schedule_mode_totals_energy(qtbot):

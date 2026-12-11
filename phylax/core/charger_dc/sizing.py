@@ -94,6 +94,11 @@ def size_charger(cfg: ChargerInput) -> dict[str, Any]:
     selected_a = snap_to_standard(calculated_a)
     calculations.append({"item": "Selected frame rating", "formula": "Snap up to industry-typical frame current; verify manufacturer offerings",
                          "value": selected_a, "unit": "A"})
+    snap_margin_pct = (selected_a - calculated_a) / calculated_a * 100
+    calculations.append({"item": "Frame snap-up margin", "formula": "(I_selected - I_calculated) / I_calculated",
+                         "value": snap_margin_pct, "unit": "%"})
+    if snap_margin_pct > 25:
+        warnings.append(f"Frame snap-up adds {snap_margin_pct:.0f}% above the calculated {calculated_a:g} A; if excessive, revisit the recharge target H or verify intermediate manufacturer ratings.")
     if selected_a > cfg.battery_ah / 4 + 1e-9:
         warnings.append(f"Selected {selected_a:g} A exceeds one quarter of the {cfg.battery_ah:g} Ah battery (4:1 industry guideline); verify filtering, regulation and the manufacturer charger-to-battery ratio.")
     # Snap-up guarantees selected_a >= calculated_a = recharge + load, so the
@@ -104,6 +109,8 @@ def size_charger(cfg: ChargerInput) -> dict[str, Any]:
                          "value": theoretical_hours, "unit": "h"})
     warnings.append("Theoretical recharge time is optimistic: actual recharge runs longer because charging current tapers as battery voltage rises.")
     if cfg.downtime_window_h is not None:
+        if cfg.downtime_window_h < cfg.recharge_hours - 1e-9:
+            warnings.append(f"Downtime window {cfg.downtime_window_h:g} h is shorter than the recharge target H = {cfg.recharge_hours:g} h; the window check below is against the window, not H.")
         if theoretical_hours > cfg.downtime_window_h + 1e-9:
             warnings.append(f"Selected {selected_a:g} A charger cannot restore the battery within the {cfg.downtime_window_h:g} h downtime window (constant-current basis, before taper).")
         else:

@@ -32,10 +32,12 @@ def test_acceptance_f_8kwh_day_sizing():
         daily_energy_wh=8000, autonomy_days=2, system_voltage_v=48,
         panel_model=PANEL, inverter_model=INVERTER, battery_model=BATTERY,
         peak_load_kw=3, depth_of_discharge=0.5, monthly_psh=[4.5] * 12))
-    assert result["system_efficiency"] == pytest.approx(0.95 * 0.98 * 0.98 * 0.98 * 0.9)
+    assert result["system_efficiency"] == pytest.approx(0.95 * 0.98 * 0.98 * 0.98 * 0.9 * 0.94 * 0.98)
     assert result["required_array_wp"] == pytest.approx(8000 / (4.5 * result["system_efficiency"]))
+    assert result["required_array_wp"] == pytest.approx(2398.17, rel=1e-4)
     assert result["panel_count"] == 6
     assert result["installed_wp"] == pytest.approx(2400.0)
+    assert result["daily_surplus_wh"] == pytest.approx(6.12, rel=1e-2)
     assert result["required_battery_ah"] == pytest.approx(16000 / (48 * 0.5 * 0.94 * 0.98))
     assert (result["battery_series"], result["battery_parallel"]) == (4, 4)
     assert result["battery_units"] == 16

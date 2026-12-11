@@ -79,34 +79,8 @@
     "source_url": "https://api.pim.na.industrial.panasonic.com/file_stream/main/fileversion/3551",
     "source_revision": "LC-P12200BP individual datasheet",
     "data_status": "manufacturer-transcribed",
-    "notes": "Legacy/discontinued at end of 2021 in some markets. 20 h 200 Ah, 10 h 187 Ah, 25 C. Current and power rows at 10.5 V cutoff.",
-    "constant_power_rows": [
-      {
-        "runtime_minutes": 15,
-        "end_voltage_per_cell": 1.67,
-        "watts_per_block": 336
-      },
-      {
-        "runtime_minutes": 30,
-        "end_voltage_per_cell": 1.67,
-        "watts_per_block": 206
-      },
-      {
-        "runtime_minutes": 60,
-        "end_voltage_per_cell": 1.67,
-        "watts_per_block": 118
-      },
-      {
-        "runtime_minutes": 120,
-        "end_voltage_per_cell": 1.67,
-        "watts_per_block": 81.5
-      },
-      {
-        "runtime_minutes": 240,
-        "end_voltage_per_cell": 1.67,
-        "watts_per_block": 56.4
-      }
-    ],
+    "notes": "Legacy/discontinued at end of 2021 in some markets. 20 h 200 Ah, 10 h 187 Ah, 25 C. Current rows at 10.5 V cutoff. Constant-power rows REMOVED 2026-12-11: the transcribed W/block values duplicated the A/block current column (~1/10 of the physical I×V envelope) and corrupted auto sizing; see research/engineering_notes.md section 11.6 (F-3).",
+    "constant_power_rows": [],
     "discharge_current_rows": [
       {
         "runtime_minutes": 15,

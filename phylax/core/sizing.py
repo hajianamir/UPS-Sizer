@@ -133,16 +133,21 @@ def _interpolate_power(rows: list[dict[str, float]], runtime_min: float, cutoff:
     return None, "No usable manufacturer power datum"
 
 
-def _runtime_at_load(installed_ah: float, string_voltage: float, dod: float, efficiency: float,
+def _runtime_at_load(installed_ah: float, string_voltage: float, dod: float,
                      full_load_power_w: float, load_fraction: float, exponent: float,
                      rated_hours: float, correction: float) -> float:
-    """Solve the Peukert/energy runtime equation by bisection (hours)."""
+    """Solve the Peukert/energy runtime equation by bisection (hours).
+
+    Both sides are DC energy: usable battery Wh versus P_dc x t, where P_dc
+    already includes inverter efficiency.  No second efficiency factor is
+    applied (F-2: a former x-efficiency term under-predicted runtime ~8%).
+    """
     power = full_load_power_w * load_fraction
     if power <= 0:
         return math.inf
 
     def delivered(hours: float) -> float:
-        return installed_ah * peukert_effective_capacity(1.0, rated_hours, hours, exponent) * string_voltage * dod * efficiency / correction
+        return installed_ah * peukert_effective_capacity(1.0, rated_hours, hours, exponent) * string_voltage * dod / correction
 
     low, high = 1e-6, 10000.0
     if delivered(high) > power * high:
@@ -183,13 +188,15 @@ def estimate_charge_curve(*, string_voltage: float, cells: int, chemistry: str,
     if recharge_hours <= 0:
         raise ValueError("Recharge time must be positive")
     float_v, max_v = cells * float_vpc, cells * max_charge_vpc
-    start = string_voltage * 0.92
+    # Conceptual depiction only (F-9): bulk rise from a recovering discharged
+    # voltage just under float, one absorption hold, then float.  No second
+    # equalize excursion after absorption — VRLA/AGM must not be equalized.
+    start = min(string_voltage, float_v * 0.97)
     if chemistry in ("GEL", "Li-ion (LiFePO4)"):
         # No equalize stage; absorption is controlled by the manufacturer/BMS.
         stages = [(0, start), (recharge_hours * 0.08, max_v), (recharge_hours * 0.82, max_v), (recharge_hours, float_v)]
     else:
-        stages = [(0, start), (recharge_hours * 0.05, max_v), (recharge_hours * 0.65, max_v),
-                  (recharge_hours * 0.72, float_v), (recharge_hours * 0.90, max_v), (recharge_hours, float_v)]
+        stages = [(0, start), (recharge_hours * 0.05, max_v), (recharge_hours * 0.82, max_v), (recharge_hours, float_v)]
     return [{"hours": hour, "voltage_v": voltage} for hour, voltage in stages]
 
 
@@ -362,6 +369,8 @@ def calculate_sizing(config: SizingInput, battery: BatteryModel,
     autonomy_h = config.autonomy_hours_decimal
     temp = temperature_assessment(config.ambient_temp_c, config.chemistry, config.temperature_factor_override)
     warnings.append(temp["warning"])
+    if temp["heat_warning"]:
+        warnings.append(temp["heat_warning"])
     exponent = config.peukert_override or battery.peukert_exponent
     correction = config.aging_factor * temp["factor"] * config.design_margin
     dod = DOD_LIMITS[config.chemistry]
@@ -495,7 +504,7 @@ def calculate_sizing(config: SizingInput, battery: BatteryModel,
 
     runtimes_min = {
         str(load): _runtime_at_load(
-            installed_ah, string_voltage, dod, config.inverter_efficiency, battery_power_w,
+            installed_ah, string_voltage, dod, battery_power_w,
             load / 100.0, exponent, battery.rated_hours, correction,
         ) * 60
         for load in (25, 50, 75, 100)
@@ -509,7 +518,7 @@ def calculate_sizing(config: SizingInput, battery: BatteryModel,
             total_blocks = n_series * n_parallel
             installed_ah = n_parallel * block_ah
             runtimes_min["100"] = _runtime_at_load(
-                installed_ah, string_voltage, dod, config.inverter_efficiency, battery_power_w,
+                installed_ah, string_voltage, dod, battery_power_w,
                 1.0, exponent, battery.rated_hours, correction,
             ) * 60
         if n_parallel != original_parallel:
@@ -519,7 +528,7 @@ def calculate_sizing(config: SizingInput, battery: BatteryModel,
         capacity_margin_pct = (installed_ah / required_ah - 1) * 100
         runtimes_min = {
             str(load): _runtime_at_load(
-                installed_ah, string_voltage, dod, config.inverter_efficiency, battery_power_w,
+                installed_ah, string_voltage, dod, battery_power_w,
                 load / 100.0, exponent, battery.rated_hours, correction,
             ) * 60
             for load in (25, 50, 75, 100)
@@ -539,6 +548,13 @@ def calculate_sizing(config: SizingInput, battery: BatteryModel,
         if not inrush["all_exact_current_evidence_available"]:
             warnings.append("One or more inrush events lack exact manufacturer high-rate discharge-current data at the event duration and cutoff; battery current capability remains unknown.")
         for event in inrush["events"]:
+            if event["power_factor"] < 0.8:
+                warnings.append(
+                    f"Inrush event '{event['name']}' has startup PF {event['power_factor']:g}: the DC current screen is an "
+                    "average (real-power) value and peak/ripple current is substantially higher at low PF; verify BMS limits, "
+                    "fuses, cables and connectors against manufacturer peak data."
+                )
+        for event in inrush["events"]:
             if event["estimated_terminal_voltage_v"] is not None and event["estimated_terminal_voltage_v"] < dc_min:
                 warnings.append(
                     f"Inrush event '{event['name']}' has an approximate ohmic terminal voltage "
@@ -555,7 +571,10 @@ def calculate_sizing(config: SizingInput, battery: BatteryModel,
     )
 
     charger = charger_check(installed_ah, config.charger_current_a, config.recharge_downtime_h)
-    charger["theoretical_minimum_recharge_h"] = installed_ah / max(config.charger_current_a - 0.0, 1e-9)
+    # Ideal C/I floor only (F-10): no charging efficiency, no taper, no
+    # simultaneous DC load.  The report shows the 1.2C/I screening estimate
+    # and treats the actual time as unknown for exactly these reasons.
+    charger["theoretical_minimum_recharge_h"] = installed_ah / max(config.charger_current_a, 1e-9)
     charger["actual_recharge_time"] = "Unknown — manufacturer charge profile and taper required"
     if charger["warning"]:
         warnings.append(charger["warning"])

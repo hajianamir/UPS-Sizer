@@ -284,3 +284,17 @@ def test_interpolation_exact_loglog_and_missing_rows():
     assert _interpolate_power(rows, 30, 1.67)[0] is None
     assert _interpolate_power(rows, 15, 1.8)[0] is None
     assert _interpolate_power(rows, 5, 1.67)[0] is None
+
+
+def test_per_module_normal_load_matches_normal_load_pct():
+    # F-4: each module carries load/total, i.e. normal_load_pct — not 100/total.
+    result = modules_needed(200, 100, "N+1")
+    assert result["total_modules"] == 3
+    assert result["per_module_normal_load_pct"] == pytest.approx(200 / 300 * 100)
+    assert result["per_module_normal_load_pct"] == pytest.approx(result["normal_load_pct"])
+
+
+def test_dc_bus_uses_rectifier_mean_values():
+    # F-7: 3-phase 6-pulse mean 1.35; single-phase full-bridge mean 0.9003.
+    assert dc_bus_voltage(400, 3) == pytest.approx(540.0)
+    assert dc_bus_voltage(230, 1) == pytest.approx(207.07, rel=1e-4)

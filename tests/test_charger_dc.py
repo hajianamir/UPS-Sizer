@@ -89,3 +89,20 @@ def test_recharge_window_and_ratio_guidelines_warn():
 def test_blank_battery_model_rejected():
     with pytest.raises(ValueError, match="blank"):
         ChargerInput(dc_voltage_v=48, battery_ah=100, recharge_hours=10, battery_model="  ")
+
+
+def test_large_snap_up_margin_warns():
+    # F-11: 601 A calculated snaps to the 800 A frame (+33%) with a warning.
+    result = size_charger(ChargerInput(dc_voltage_v=110, battery_ah=5220, recharge_hours=10))
+    assert result["calculated_current_a"] == pytest.approx(1.15 * 5220 / 10)
+    assert result["selected_current_a"] == 800.0
+    assert any("snap-up adds 33%" in warning for warning in result["warnings"])
+    margin = next(c for c in result["calculations"] if c["item"] == "Frame snap-up margin")
+    assert margin["value"] == pytest.approx((800 - 1.15 * 522) / (1.15 * 522) * 100)
+
+
+def test_window_shorter_than_h_is_noted():
+    # F-11: a window below H explains itself instead of blaming the battery.
+    result = size_charger(ChargerInput(dc_voltage_v=48, battery_ah=200, recharge_hours=10,
+                                       downtime_window_h=6))
+    assert any("shorter than the recharge target H" in warning for warning in result["warnings"])

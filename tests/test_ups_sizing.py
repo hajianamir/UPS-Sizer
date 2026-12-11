@@ -296,3 +296,10 @@ def test_governing_transient_records_kw_loading_and_overload_screen():
     assert selected["governing_transient_pct_surviving_kw"] == pytest.approx(20 / 13.5 * 100)
     assert selected["generic_overload_screen"]["status"] == "within_generic_envelope"
     assert any("surviving continuous kW" in warning for warning in result["warnings"])
+
+
+def test_ieee_519_above_69kv_is_reported_unevaluated():
+    # F-6: out-of-table PCC voltages must say so, not silently skip the screen.
+    result = size_ups(requirements(pcc_voltage_v=110000, pcc_short_circuit_current_a=10000,
+                                   pcc_max_demand_current_a=100))
+    assert any("not implemented for the entered PCC voltage" in warning for warning in result["warnings"])

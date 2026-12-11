@@ -152,9 +152,14 @@ def _size_off_grid(cfg: SolarInput, catalogs: dict[str, Any]) -> dict[str, Any]:
                          "value": design_psh, "unit": "kWh/m2/day"})
     warnings.append(f"{psh['note']} Verify with site solar data (PVGIS, NASA POWER, or measurements).")
 
+    # Daily demand is AC energy at the load, so the array must also cover the
+    # inverter and AC wiring losses (F-1).  Battery round-trip stays on the
+    # array side only: the array must produce the extra charge energy, while
+    # the battery capacity below is stored (post-loss) energy.
     losses = [("Soiling", cfg.loss_soiling), ("Mismatch", cfg.loss_mismatch),
               ("Array wiring", cfg.loss_wiring), ("Charge controller/MPPT", cfg.loss_controller),
-              ("Battery round-trip", cfg.loss_battery_roundtrip)]
+              ("Battery round-trip", cfg.loss_battery_roundtrip),
+              ("Inverter", cfg.inverter_efficiency), ("AC wiring", cfg.wire_efficiency)]
     eta_system = 1.0
     for name, factor in losses:
         eta_system *= factor
