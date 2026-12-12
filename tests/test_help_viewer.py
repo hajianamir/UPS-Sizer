@@ -252,6 +252,7 @@ def test_gui_launch_test_navigates_all_modules_and_resolves_help(tmp_path):
     output = tmp_path / "gui_launch_result.json"
     env = os.environ.copy()
     env.setdefault("QT_QPA_PLATFORM", "offscreen")
+    env["PYTHONFAULTHANDLER"] = "1"
     completed = subprocess.run(
         [sys.executable, "-m", "phylax", "--gui-launch-test", "--output-dir", str(tmp_path)],
         env=env,
