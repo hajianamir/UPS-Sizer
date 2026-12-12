@@ -214,6 +214,11 @@ def test_shell_help_menu_lists_topics_and_about(qtbot, monkeypatch):
         "Charger parameters",
         "Solar parameters",
         "Motor parameters",
+        "Cable parameters",
+        "Transformer parameters",
+        "ATS parameters",
+        "Capacitor parameters",
+        "Harmonic parameters",
         "About Phylax",
     ]
     calls = []
