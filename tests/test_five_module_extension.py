@@ -35,7 +35,9 @@ def test_frozen_phylax_files_match_pre_extension_sha256_manifest():
         # Windows checkouts may translate tracked LF text files to CRLF.
         # Compare canonical LF bytes so this source-integrity guard measures
         # content rather than the local Git line-ending policy.
-        content = (ROOT / relative).read_bytes().replace(b"\r\n", b"\n")
+        content = (ROOT / relative).read_bytes()
+        if b"\0" not in content:
+            content = content.replace(b"\r\n", b"\n")
         actual = hashlib.sha256(content).hexdigest()
         assert actual == expected, f"Frozen file changed: {relative}"
 
