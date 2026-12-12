@@ -335,6 +335,13 @@ class ShellWindow(QMainWindow):
             # MainWindow is a QMainWindow embedded as a page; target its
             # central contents so Qt does not rebuild a nested window style.
             page_target = page.centralWidget() if page is self.ups_window else page
+            # Plot canvases are native QtAgg widgets. Restrict repolishing of
+            # plot-heavy module pages to their form pane; their diagrams and
+            # plots receive explicit palette/theme refreshes below.
+            if page is not self.ups_window and hasattr(page, "plot_canvas"):
+                splitter = page.findChild(QSplitter)
+                if splitter is not None:
+                    page_target = splitter.widget(0)
             targets: list[QWidget] = [page_target or page, self.tree, self.menuBar(), self.toolbar, self.statusBar()]
             targets.extend(self.menuBar().findChildren(QMenu))
             for target in targets:

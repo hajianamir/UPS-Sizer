@@ -51,6 +51,7 @@ jobs:
             tests/test_help_viewer.py::test_gui_launch_test_navigates_all_modules_and_resolves_help \
             tests/test_navigator.py::test_keyboard_navigation_moves_between_modules \
             tests/test_navigator.py::test_theme_round_trip_returns_to_start \
+            tests/test_snapshots.py::test_snapshot_metric_calibration \
             tests/test_modern_ui.py::test_configure_application_sets_modern_baseline; do
             echo "===== $test =====" >> test-output/gui-focused.log
             python -m pytest -q "$test" >> test-output/gui-focused.log 2>&1
