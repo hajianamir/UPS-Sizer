@@ -14,6 +14,7 @@ def test_ten_module_navigation_retains_inputs_and_calculated_results(qtbot):
     available = shell.tree.topLevelItemCount() + sum(shell.tree.topLevelItem(i).childCount() for i in range(shell.tree.topLevelItemCount()))
     assert available == len(expected_keys) == 10
     assert shell.stack.count() == 5  # stable five group containers; child pages are nested in their groups
+    qtbot.wait(10)  # queued page stylesheet update runs after the selection signal unwinds
     assert shell.ups_window.centralWidget().styleSheet()  # active UPS contents own the current-mode QSS
 
     for key in expected_keys[1:]:

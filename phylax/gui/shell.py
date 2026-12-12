@@ -331,12 +331,16 @@ class ShellWindow(QMainWindow):
             # MainWindow is a QMainWindow embedded as a page; target its
             # central contents so Qt does not rebuild a nested window style.
             page_target = page.centralWidget() if page is self.ups_window else page
-            targets: list[QWidget] = [page_target or page]
-            if not page_only:
-                targets.extend([self.tree, self.menuBar(), self.toolbar, self.statusBar()])
+            if page_only:
+                # Selection changes are themselves emitted from Qt widget
+                # signals. Defer style-engine work until that signal unwinds.
+                target = page_target or page
+                QTimer.singleShot(0, lambda target=target: self.theme_manager.apply(target))
+            else:
+                targets: list[QWidget] = [page_target or page, self.tree, self.menuBar(), self.toolbar, self.statusBar()]
                 targets.extend(self.menuBar().findChildren(QMenu))
-            for target in targets:
-                self.theme_manager.apply(target)
+                for target in targets:
+                    self.theme_manager.apply(target)
         self.ups_window._dark = self.theme_manager.is_dark
 
     def _refresh_embedded_ups_theme(self) -> None:
