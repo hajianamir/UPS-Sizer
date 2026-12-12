@@ -23,6 +23,7 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QFileDialog,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QSizePolicy,
     QSplitter,
@@ -50,6 +51,8 @@ from .settings_dialog import SettingsDialog
 from .theme.manager import ThemeManager
 from .welcome import WelcomeDialog
 from .widgets.ps_nav_rail import PSNavRail
+from .widgets.plot_theme import apply_plot_theme
+from .widgets.svg_theme import recolor_svg
 
 # Preserve the original five top-level groups so existing workflows retain
 # their stable shell structure. The additional pages appear as expanded child
@@ -103,16 +106,20 @@ class ShellWindow(QMainWindow):
         self.setWindowIcon(QIcon(str(Path(__file__).parent / "resources" / "app.ico")))
         self.resize(1500, 950)
         self.ups_window = MainWindow()
-        # The shell is the single stylesheet owner for the embedded page tree.
-        # Avoid nested QMainWindow stylesheet proxies: those trigger a Qt crash
-        # while the root stylesheet is repolished during theme changes.
-        self.ups_window._theme_embedded = True
+        # The shell owns the shared stylesheet for its embedded page. Remove
+        # the standalone window's stylesheet and disconnect its standalone
+        # theme slot so Qt only repolishes this widget tree through one owner.
         self.ups_window.setStyleSheet("")
+        try:
+            self.theme_manager.theme_changed.disconnect(self.ups_window._on_manager_theme_changed)
+        except (RuntimeError, TypeError):
+            pass
         # QSettings backends persist booleans as "true"/"false" strings, which
         # plain bool() reads as True. Normalize the embedded window's theme
         # flag from the shared setting so both panes always agree.
         self.ups_window._dark = settings_bool(self.settings, "dark_theme", False)
-        self.ups_window._apply_theme()
+        if hasattr(self.ups_window, "theme_button"):
+            self.ups_window.theme_button.hide()  # the shell has the single theme control
         self.ups_window.setWindowFlags(Qt.Widget)
         # The shell owns the status line; the embedded page keeps recording
         # messages on its (hidden) bar so every showMessage call stays valid.
@@ -138,6 +145,7 @@ class ShellWindow(QMainWindow):
     def _build_ui(self) -> None:
         self._build_menus()
         toolbar = QToolBar("Workspace")
+        self.toolbar = toolbar
         toolbar.setMovable(False)
         toolbar.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         toolbar.setIconSize(QSize(18, 18))
@@ -204,7 +212,7 @@ class ShellWindow(QMainWindow):
         unchanged stylesheets, so this handler cannot recurse.
         """
         self._apply_theme()
-        self.ups_window._apply_theme()
+        self._refresh_embedded_ups_theme()
         if hasattr(self, "tree"):
             self.tree.refresh_icons()
         for page in getattr(self, "pages", {}).values():
@@ -267,7 +275,7 @@ class ShellWindow(QMainWindow):
             # both panes always agree.
             self.ups_window._dark = self.theme_manager.is_dark
             self._apply_theme()
-            self.ups_window._apply_theme()
+            self._refresh_embedded_ups_theme()
 
     # ------------------------------------------------------------ navigation
     def _on_tree_changed(self, current: QTreeWidgetItem | None, _previous: QTreeWidgetItem | None) -> None:
@@ -306,15 +314,42 @@ class ShellWindow(QMainWindow):
         # caller disconnects the broadcast.
         self.ups_window._dark = self.theme_manager.is_dark
         self._apply_theme()
-        self.ups_window._apply_theme()
+        self._refresh_embedded_ups_theme()
 
     def _apply_theme(self) -> None:
         self.settings.sync()
-        # Window-level stylesheet (content identical to the generated QSS
-        # resource): children inherit it, and the pinned styleSheet() hook
-        # keeps working. Cheap when unchanged (manager skips re-polish).
-        self.theme_manager.apply(self)
+        if not getattr(self, "_theme_initialized", False):
+            # Install the stable root QSS once. Replacing it on every toggle
+            # makes Qt repolish the QMainWindow/menu tree and crashes on the
+            # offscreen platform; later changes target the independent surfaces.
+            self.theme_manager.apply(self)
+            self._theme_initialized = True
+        else:
+            targets: list[QWidget] = [
+                self.centralWidget(), self.menuBar(), self.toolbar, self.statusBar(),
+            ]
+            targets.extend(self.menuBar().findChildren(QMenu))
+            for target in targets:
+                self.theme_manager.apply(target)
         self.ups_window._dark = self.theme_manager.is_dark
+
+    def _refresh_embedded_ups_theme(self) -> None:
+        """Retint the frozen UPS module without reapplying its window QSS."""
+        manager = self.theme_manager
+        window = self.ups_window
+        window._dark = manager.is_dark
+        if hasattr(window, "theme_button"):
+            window.theme_button.setIcon(lucide_icon("sun" if window._dark else "moon"))
+        mode = manager.resolved_mode()
+        if getattr(window, "_last_visual_mode", None) == mode:
+            return
+        window._last_visual_mode = mode
+        for key, figure in getattr(window, "curve_figures", {}).items():
+            apply_plot_theme(figure, mode)
+            if key in getattr(window, "plots", {}):
+                window.plots[key].set_figure(figure)
+        if getattr(window, "sld_svg", "") and hasattr(window, "sld"):
+            window.sld.load(recolor_svg(window.sld_svg, mode).encode("utf-8"))
 
     # ------------------------------------------------------------- workspace
     def _collect_sections(self) -> dict[str, Any]:

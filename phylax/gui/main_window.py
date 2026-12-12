@@ -105,10 +105,6 @@ class MainWindow(QMainWindow):
         self.fields: dict[str, QWidget] = {}
         self._loading = False
         self._dark = bool(self.settings.value("dark_theme", False))
-        # When embedded in the multi-module shell, the parent owns the shared
-        # QSS. Keeping a second stylesheet on this nested QMainWindow makes Qt
-        # repolish the same widget tree through two style-sheet proxies.
-        self._theme_embedded = False
         self._build_ui()
         # The shell embeds this window as a page. Let tab pages and scroll
         # areas absorb constrained viewports instead of propagating their
@@ -1317,8 +1313,7 @@ class MainWindow(QMainWindow):
 
     def _apply_theme(self) -> None:
         manager = ThemeManager.instance()
-        if not self._theme_embedded:
-            manager.apply(self)
+        manager.apply(self)
         self._dark = manager.is_dark
         if hasattr(self, "theme_button"):
             self.theme_button.setIcon(lucide_icon("sun" if self._dark else "moon"))
