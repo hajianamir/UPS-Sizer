@@ -327,7 +327,11 @@ class ShellWindow(QMainWindow):
             self._theme_initialized = True
         else:
             key = getattr(self, "_current_module_key", "ups")
-            targets: list[QWidget] = [self.pages.get(key, self.ups_window)]
+            page = self.pages.get(key, self.ups_window)
+            # MainWindow is a QMainWindow embedded as a page; target its
+            # central contents so Qt does not rebuild a nested window style.
+            page_target = page.centralWidget() if page is self.ups_window else page
+            targets: list[QWidget] = [page_target or page]
             if not page_only:
                 targets.extend([self.tree, self.menuBar(), self.toolbar, self.statusBar()])
                 targets.extend(self.menuBar().findChildren(QMenu))
