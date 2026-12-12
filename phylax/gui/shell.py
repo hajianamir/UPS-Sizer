@@ -235,6 +235,19 @@ class ShellWindow(QMainWindow):
         help_menu.addSeparator()
         help_menu.addAction(lucide_icon("info"), "About Phylax", self.show_about)
 
+    def closeEvent(self, event) -> None:
+        """Disconnect the singleton theme broadcaster before a window closes.
+
+        Pytest and the real application can create/close several shell windows
+        during one process lifetime. Disconnect explicitly so a later theme
+        change never invokes a slot on a closed Qt wrapper.
+        """
+        try:
+            self.theme_manager.theme_changed.disconnect(self._on_theme_changed)
+        except (RuntimeError, TypeError):
+            pass
+        super().closeEvent(event)
+
     def show_about(self) -> None:
         # Frozen contract (test_help_viewer): the Help-menu About action calls
         # QMessageBox.about with the version in the body. The body keeps every

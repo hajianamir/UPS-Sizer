@@ -26,6 +26,23 @@ def test_ten_module_navigation_retains_inputs_and_calculated_results(qtbot):
         assert shell.pages[key].results is not None, key
 
 
+def test_closed_shell_disconnects_from_theme_broadcast(qtbot, monkeypatch):
+    from phylax.gui.theme.manager import ThemeManager
+
+    shell = ShellWindow()
+    qtbot.addWidget(shell)
+    calls = []
+    monkeypatch.setattr(shell, "_apply_theme", lambda: calls.append("applied"))
+    shell.close()
+
+    manager = ThemeManager.instance()
+    original_mode = manager.mode
+    manager.toggle()
+    assert calls == []
+    manager.set_mode(original_mode)
+    assert calls == []
+
+
 def test_workspace_save_load_restores_all_ten_module_inputs(qtbot, tmp_path):
     shell = ShellWindow()
     qtbot.addWidget(shell)
