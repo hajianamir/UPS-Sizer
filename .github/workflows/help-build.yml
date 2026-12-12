@@ -51,6 +51,34 @@ jobs:
           $signature = [System.Text.Encoding]::ASCII.GetString($bytes, 0, 4)
           if ($signature -ne "ITSF") { throw "Invalid CHM/ITSF signature: $signature" }
           Write-Host "Validated $path ($($bytes.Length) bytes)"
+      - name: Verify every extension topic is inside the compiled CHM
+        shell: pwsh
+        run: |
+          $chm = (Resolve-Path "phylax\help\Phylax_Help.chm").Path
+          $output = Join-Path $env:RUNNER_TEMP "phylax-chm-decompiled"
+          New-Item -ItemType Directory -Force -Path $output | Out-Null
+          $hh = Join-Path $env:WINDIR "hh.exe"
+          if (-not (Test-Path $hh)) { throw "HTML Help decompiler not found: $hh" }
+          $process = Start-Process -FilePath $hh -ArgumentList @("-decompile", $output, $chm) -PassThru
+          if (-not $process.WaitForExit(60000)) {
+            $process.Kill()
+            throw "CHM decompilation timed out"
+          }
+          $topics = @(
+            "extension\motor-parameters.html",
+            "extension\cable-parameters.html",
+            "extension\transformer-parameters.html",
+            "extension\ats-parameters.html",
+            "extension\capacitor-parameters.html",
+            "extension\harmonic-parameters.html"
+          )
+          foreach ($topic in $topics) {
+            $decompiled = Join-Path $output $topic
+            if (-not (Test-Path $decompiled -PathType Leaf)) {
+              throw "Compiled CHM is missing topic $topic"
+            }
+            Write-Host "Verified compiled CHM topic: $topic"
+          }
       - name: Commit compiled CHM to the active branch
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         shell: pwsh

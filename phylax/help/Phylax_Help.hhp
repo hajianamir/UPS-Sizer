@@ -25,4 +25,10 @@ suite-overview.html
 generator-parameters.html
 charger-parameters.html
 solar-parameters.html
+extension/motor-parameters.html
+extension/cable-parameters.html
+extension/transformer-parameters.html
+extension/ats-parameters.html
+extension/capacitor-parameters.html
+extension/harmonic-parameters.html
 styles.css

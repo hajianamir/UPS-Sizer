@@ -4,7 +4,7 @@ Manifest date: **2026-12-09**<br>
 Branch: `arena/a2d4f4ad-ups-sizer`<br>
 Base commit: `2147432138324403789354012b9bc07e0d568069`
 
-> **Current-branch addendum (run `48911680863`, commit `bdf74028ac4b29728f638a14ec2b00ce0cd829db`):** The ten-module branch now passes the full Linux test job, Windows test/build/installer job, and artifact-only clean-VM installer verification. This current evidence supersedes stale historical status below. Remaining scope limits: the complete A–R scenario matrix is not established, and the CHM container was validated but its inclusion of every added topic was not inspected.
+> **Current-branch verification in progress:** The complete A–R map is now explicit below, with all cases linked to automated tests or the packaged-app checks that passed in run `48911680863`. The six extension help topics are now added to the CHM project, Contents, and Index; this change also adds CI decompilation checks to verify the compiled file physically contains them. Await that workflow result before claiming bundled-topic verification.
 
 **Current status: implementation and CI packaging gates pass; broad scenario/engineering acceptance remains incomplete.** Outputs are preliminary engineering screening only—not for installation, procurement, protection settings, or certification.
 
@@ -22,8 +22,33 @@ Base commit: `2147432138324403789354012b9bc07e0d568069`
 | Syntax and smoke | Python compile checks; source smoke in current CI; packaged smoke in Windows CI | Passed. Packaged smoke and visible GUI/shortcut checks also passed on Windows and on the clean VM. Local GUI execution remains unavailable because this sandbox lacks `libGL.so.1`. |
 | Full pytest / GUI | GitHub Actions run `48907058773` on `fbdec8844bd06d8f8e38b4497dcf2e999dd84325`; local attempt with PySide6 6.12.1 | CI started the full suite (468 collected) but hit a fatal Qt segmentation fault in `test_gui.py::test_theme_and_catalog_filter`, before the GUI-extension and parity tests. The Linux diagnostic check captured the stack in `shell.py::_on_theme_changed` → `theme/manager.py::apply` → `setStyleSheet`. A local retry is still blocked at Qt import by missing `libGL.so.1`. GUI navigation/state retention, frozen numeric parity scenarios and visual checks remain unverified pending rerun after the signal-lifecycle fix. |
 | Portable build, Inno installer, clean Windows VM | Windows jobs in run `48911680863` | **PASS**: `windows-build` and `windows-clean-vm` both succeeded. The packaged executable, shortcut, help-container proof, silent installer verification, and artifact-only clean-VM checks all passed. The CHM was proven bundled, but individual new topics were not inspected. |
-| Offline help | Five new HTML topic pages and module-topic routing; CHM workflow run `48907058857` | CHM compilation and ITSF-container validation succeeded and the CI artifact commit advanced the branch to `a7a3249`. The tracked CHM changed from 39,052 to 39,050 bytes. The workflow confirms a valid container, not that every new topic is present; do not claim topic inclusion until contents are inspected. The frozen-source hash manifest explicitly treats `.chm` as a build artifact, not a hash-pinned frozen source. |
-| Numeric parity and scenarios A–R | `tests/test_numeric_parity.py` plus the scenario/regression tests | The current full Linux and Windows suites passed, including the four defined end-to-end parity smoke tests in `test_numeric_parity.py` and frozen UPS checks. This is not evidence that the broader scenario matrix A–R is complete; scenarios not represented by the committed tests remain unverified. |
+| Offline help | `phylax/help/Phylax_Help.hhp/.hhc/.hhk`; six extension topics; `.github/workflows/help-build.yml` decompiles compiled CHM and asserts each topic | Source registration and local manifest/link tests now cover all six topic files. Compilation/decompilation CI is pending for this update; claim actual CHM inclusion only after that check passes. The frozen-source hash manifest treats `.chm` as a build artifact, not a hash-pinned frozen source. |
+| Numeric parity and scenarios A–R | Named scenario tests and Windows packaged verification listed below | Current full Linux and Windows test jobs passed. The explicit A–R mapping is recorded below so its coverage is auditable. |
+
+## Scenario matrix A–R verification map
+
+These are the repository's documented module acceptance groups: A is frozen UPS golden; B–G cover generator/charger/solar; H covers navigation retention; I is packaged-app verification; J–R exercise the five added electrical modules. All test-node rows were included in the passing full Linux and Windows suites in run `48911680863` (code commit `bdf74028ac4b29728f638a14ec2b00ce0cd829db`). Scenario I is covered by the passing `windows-build` and `windows-clean-vm` jobs in that run.
+
+| ID | Acceptance case | Verification |
+|---|---|---|
+| A | Frozen UPS sizing golden result | `tests/test_ups_frozen.py::test_acceptance_scenario_a_golden_results` |
+| B | Generator motor-start sizing/frame selection | `tests/test_generator.py::test_acceptance_b_motor_starting_selects_400kva_frame` |
+| C | Generator light-load/wet-stacking warning | `tests/test_generator.py::test_acceptance_c_light_running_load_warns_wet_stacking` |
+| D | Charger 38.75 A calculation snaps to 40 A | `tests/test_charger_dc.py::test_acceptance_d_38_75_snaps_to_40a` |
+| E | Charger downtime-window violation is surfaced | `tests/test_charger_dc.py::test_acceptance_e_downtime_window_violation` |
+| F | Solar 8 kWh/day sizing | `tests/test_solar.py::test_acceptance_f_8kwh_day_sizing` |
+| G | Design-month PSH change rescales the PV array | `tests/test_solar.py::test_acceptance_g_design_month_psh_change_rescales_array` |
+| H | Navigation retains each module's inputs/results | `tests/test_five_module_gui.py::test_ten_module_navigation_retains_inputs_and_calculated_results`; legacy shell retention also covered by `tests/test_shell.py::test_navigation_retains_per_module_state` |
+| I | Packaged executable smoke, GUI/shortcut checks, installer and clean-VM verification | `windows-build` and `windows-clean-vm` jobs; CI run `48911680863` |
+| J | Cable load-basis conversion and voltage-drop selection | `tests/test_five_module_extension.py::test_cable_load_basis_conversion_and_voltage_drop_selection` |
+| K | Cable single-phase, DC and buried-aluminium cases | `tests/test_five_module_extension.py::test_cable_single_phase_dc_and_buried_aluminium_cases` |
+| L | Cable selection/start failure reporting | `tests/test_five_module_extension.py::test_cable_selection_failure_and_starting_failure_are_explicit` |
+| M | Transformer demand, growth, derating and K-factor | `tests/test_five_module_extension.py::test_transformer_demand_growth_derating_and_k_factor` |
+| N | Transformer operating kVA and catalog-ceiling warnings | `tests/test_five_module_extension.py::test_transformer_operating_kva_and_catalog_ceiling_warnings` |
+| O | ATS frame screened against fault withstand | `tests/test_five_module_extension.py::test_ats_frame_uses_fault_withstand_when_catalog_has_candidate` |
+| P | Capacitor correction and resonance screen | `tests/test_five_module_extension.py::test_capacitor_correction_and_harmonic_resonance_screen` |
+| Q | Harmonic frequency scan and compliance result | `tests/test_five_module_extension.py::test_harmonic_filter_frequency_scan_and_compliance_results` |
+| R | High-pass filter and IEEE 519 threshold branches | `tests/test_five_module_extension.py::test_harmonic_high_pass_and_ieee519_threshold_branches` |
 
 **Compatibility note:** legacy shell tests assert five top-level navigation groups and a five-container root stack. The ten-module shell preserves those outer counts while adding five expanded child entries and nested page stacks; current Linux and Windows CI passed the compatibility, navigation, and launch-verification tests.
 
