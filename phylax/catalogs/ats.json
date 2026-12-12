@@ -1,0 +1,119 @@
+{
+  "catalog_metadata": {
+    "source_type": "synthetic screening envelope",
+    "normative_data": false,
+    "basis": "Not a UL 1008 certified rating or manufacturer combination table. Require listed equipment and tested OCPD coordination."
+  },
+  "frames": [
+    {
+      "frame_a": 100,
+      "poles": [
+        2,
+        3,
+        4
+      ],
+      "wcr_breaker_ka": 10.0,
+      "wcr_fuse_ka": 20.0
+    },
+    {
+      "frame_a": 200,
+      "poles": [
+        2,
+        3,
+        4
+      ],
+      "wcr_breaker_ka": 25.0,
+      "wcr_fuse_ka": 30.0
+    },
+    {
+      "frame_a": 400,
+      "poles": [
+        2,
+        3,
+        4
+      ],
+      "wcr_breaker_ka": 50.0,
+      "wcr_fuse_ka": 60.0
+    },
+    {
+      "frame_a": 600,
+      "poles": [
+        2,
+        3,
+        4
+      ],
+      "wcr_breaker_ka": 65.0,
+      "wcr_fuse_ka": 65.0
+    },
+    {
+      "frame_a": 800,
+      "poles": [
+        2,
+        3,
+        4
+      ],
+      "wcr_breaker_ka": 65.0,
+      "wcr_fuse_ka": 65.0
+    },
+    {
+      "frame_a": 1000,
+      "poles": [
+        2,
+        3,
+        4
+      ],
+      "wcr_breaker_ka": 65.0,
+      "wcr_fuse_ka": 65.0
+    },
+    {
+      "frame_a": 1200,
+      "poles": [
+        2,
+        3,
+        4
+      ],
+      "wcr_breaker_ka": 65.0,
+      "wcr_fuse_ka": 65.0
+    },
+    {
+      "frame_a": 1600,
+      "poles": [
+        2,
+        3,
+        4
+      ],
+      "wcr_breaker_ka": 65.0,
+      "wcr_fuse_ka": 65.0
+    },
+    {
+      "frame_a": 2000,
+      "poles": [
+        2,
+        3,
+        4
+      ],
+      "wcr_breaker_ka": 65.0,
+      "wcr_fuse_ka": 65.0
+    },
+    {
+      "frame_a": 3000,
+      "poles": [
+        2,
+        3,
+        4
+      ],
+      "wcr_breaker_ka": 65.0,
+      "wcr_fuse_ka": 65.0
+    },
+    {
+      "frame_a": 4000,
+      "poles": [
+        2,
+        3,
+        4
+      ],
+      "wcr_breaker_ka": 65.0,
+      "wcr_fuse_ka": 65.0
+    }
+  ]
+}

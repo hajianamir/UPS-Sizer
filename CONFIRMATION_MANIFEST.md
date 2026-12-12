@@ -1,8 +1,35 @@
-# Confirmation Manifest — Phylax 1.0.0
+# Confirmation Manifest — Ten-module Phylax extension (2.0.0)
 
-Manifest date: **2026-12-10**<br>
-Branch: `arena/bea8d9c8-ups-sizer`<br>
-Base commit: `31c769f0523a517c1b1f1d70890f98cf193af0a0`
+Manifest date: **2026-12-09**<br>
+Branch: `arena/a2d4f4ad-ups-sizer`<br>
+Base commit: `2147432138324403789354012b9bc07e0d568069`
+
+> **Current-branch addendum:** This status supersedes the implementation and verification claims in the historical records below. Those records document earlier five-module states and are not evidence that the current ten-module extension has passed GUI, Windows packaging, installer, or clean-VM verification.
+
+**Current status: partially implemented; desktop/Windows acceptance is not complete. Preliminary engineering screening only; not for installation, procurement, protection settings, or certification.**
+
+## Current branch: five added modules
+
+| Area | Current evidence | Result / limitation |
+|---|---|---|
+| New sizing engines and inputs | `phylax/core/{cable,transformer,ats,capacitor,harmonic}/`; catalogs under `phylax/catalogs/` | Implemented as screening aids with synthetic/illustrative values; not normative or certified equipment selections. |
+| Reports, diagrams, validation and plots | New report wrappers and shared screening renderer; `phylax/diagrams/new_modules.py`; per-module validation modules; Cable and Harmonic GUI plots | Engine/report/diagram smoke checks ran locally. Reports are not a substitute for full engineering studies. |
+| GUI pages and all-ten shell registration | Five new `PS*`-based pages; `phylax/gui/shell.py`; `tests/test_five_module_gui.py` | Code added. GUI construction, page calculation, navigation and state-retention tests were **not run** because Qt cannot load in this sandbox (`libGL.so.1` missing). |
+| Workspace | `phylax/core/workspace.py`; new all-ten round-trip in `tests/test_five_module_extension.py` | Core serialization round-trip passed. Shell-driven save/load was not GUI-tested. |
+| Frozen files | `research/frozen_baseline_sha256.json` pins 109 tracked `phylax/` files from baseline `48dc7dc9e6b99f2c87e255a382659ff1c27aa6c0`; `tests/test_ups_frozen.py::test_frozen_ups_files_are_byte_identical` also passed | Existing frozen UPS files and the tracked pre-extension files covered by the new manifest match their baselines. Shell/workspace registration, `__main__.py`, new files, welcome/help viewer and added HTML topics are outside that hash list. |
+| New tests | `tests/test_five_module_extension.py`, `tests/test_five_module_gui.py` | Formula and edge branches, all-five PDF/XLSX export, catalog/package inclusion and ten-section workspace round-trip are covered. The GUI test is present but unexecuted. Existing tests were not edited. |
+| Verification run | Non-GUI regression selection with `pytest-cov`; Qt-dependent GUI modules excluded | **325 passed**, **91.45% core coverage** (over the configured 90% gate) in this selection. A targeted frozen-byte, extension, workspace, help, installer and packaging selection passed **48 tests**. This is not a full-suite pass because GUI-dependent tests were excluded. |
+| Syntax and local smoke | `python -m compileall -q phylax`; direct engine + SVG XML checks for all five modules | Passed. PDF/XLSX export tests also passed for all five. No desktop application launch or full source smoke test was completed. |
+| Full pytest / GUI | Default pytest invocation | **Blocked during pytest startup** by `ImportError: libGL.so.1` from PySide6/pytest-qt. Qt-dependent tests, GUI navigation/state retention, frozen numeric parity scenarios and visual checks remain unverified. |
+| Portable build, Inno installer, clean Windows VM | No Windows build tools/runner used in this turn | **Not built or tested.** Static packaging/installer contract tests passed, but no `Phylax.exe`, installer binary, byte-identity proof, or clean-Windows-VM evidence was produced. |
+| Offline help | Five new HTML topic pages and module-topic routing added; existing frozen CHM source files were left byte-identical | The compiled `Phylax_Help.chm` and CHM contents were not rebuilt to include the new pages. The added topics are available through the in-app HTML viewer; CHM rebuild/verification is a release prerequisite. |
+| Numeric parity and scenarios A–R | New-engine formula/sample tests only | The complete requested scenario matrix A–R and frozen-module numeric parity were not replayed; no claim of parity or full acceptance is made. |
+
+**Compatibility note:** legacy shell tests assert five top-level navigation groups and a five-container root stack. The ten-module shell preserves those outer counts while adding five expanded child entries and nested page stacks, so the old test contract is intended to remain valid. This compatibility path was not executed here because Qt could not load; CI must confirm it.
+
+## Historical evidence
+
+Sections below preserve prior branch/run records. They describe earlier software states and artifacts only; they do not verify the current branch.
 
 ## Purpose
 

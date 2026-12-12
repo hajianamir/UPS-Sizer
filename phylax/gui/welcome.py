@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QVBoxLayout, QWidget,
+    QDialog, QDialogButtonBox, QGridLayout, QLabel, QVBoxLayout, QWidget,
 )
 
 from .icons import pixmap as lucide_pixmap
@@ -18,13 +18,13 @@ from .widgets.ps_card import PSCard
 from .widgets.ps_switch import PSSwitch
 
 WINDOW_TITLE = "Welcome to Phylax"
-TITLE_TEXT = "Power Screening Desk — UPS • Generator • Charger • Solar"
+TITLE_TEXT = "Power Screening Desk — Ten electrical sizing screens"
 BODY_TEXT = (
     "<b>Preliminary engineering screening — not for installation or certification.</b><br><br>"
-    "1. Pick a module in the left navigation: <b>UPS Sizing</b>, <b>Diesel Generator</b>, "
-    "<b>Battery Charger DC</b> or <b>Solar PV</b>.<br>"
+    "1. Pick one of ten modules in the left navigation: UPS, Generator, Charger, Solar, Motor, "
+    "Cable, Transformer, ATS, Capacitor Bank, or Harmonic &amp; Filter Sizing.<br>"
     "2. Enter parameters, click <b>Calculate</b>, review warnings and the block diagram.<br>"
-    "3. Export a per-module <b>PDF/Excel</b> report, or save all four modules as one "
+    "3. Export a per-module <b>PDF/Excel</b> report, or save all ten modules as one "
     "<b>.phylax</b> workspace.<br><br>"
     "Manufacturer data, protection, and local code compliance must be verified by a "
     "qualified engineer. All catalogs and calculations are available offline."
@@ -40,7 +40,7 @@ _MODULE_ACCENTS = {
 
 
 class WelcomeDialog(QDialog):
-    """First-run welcome describing the four screening modules."""
+    """First-run welcome describing the ten screening modules."""
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -66,14 +66,15 @@ class WelcomeDialog(QDialog):
         layout.addWidget(buttons)
 
     def _module_cards(self) -> QWidget:
-        # Deferred import: shell.py owns MODULES and imports this dialog.
-        from .shell import MODULES
+        # Deferred import: shell.py owns module metadata and imports this dialog.
+        from .shell import ALL_MODULES
 
-        row = QWidget()
-        cards = QHBoxLayout(row)
+        grid_host = QWidget()
+        cards = QGridLayout(grid_host)
         cards.setContentsMargins(0, 0, 0, 0)
-        cards.setSpacing(8)
-        for key, module_title, tip in MODULES:
+        cards.setHorizontalSpacing(8)
+        cards.setVerticalSpacing(8)
+        for index, (key, module_title, tip) in enumerate(ALL_MODULES):
             card = PSCard(module_title)
             glyph = QLabel()
             glyph.setPixmap(lucide_pixmap(key, 26, _MODULE_ACCENTS.get(key, "#334155")))
@@ -83,5 +84,5 @@ class WelcomeDialog(QDialog):
             blurb.setWordWrap(True)
             card.body_layout.addWidget(blurb)
             card.body_layout.addStretch(1)
-            cards.addWidget(card, 1)
-        return row
+            cards.addWidget(card, index // 5, index % 5)
+        return grid_host

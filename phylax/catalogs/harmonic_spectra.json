@@ -1,0 +1,40 @@
+{
+  "catalog_metadata": {
+    "source_type": "representative screening spectra",
+    "normative_data": false,
+    "basis": "Typical illustrative harmonic magnitudes as percent of fundamental; site measurement and IEEE 519 PCC assessment required."
+  },
+  "spectra": {
+    "six_pulse": {
+      "5": 20,
+      "7": 14.3,
+      "11": 9.1,
+      "13": 7.7,
+      "17": 5.9,
+      "19": 5.3,
+      "23": 4.3,
+      "25": 4.0
+    },
+    "twelve_pulse": {
+      "11": 9.1,
+      "13": 7.7,
+      "23": 4.3,
+      "25": 4.0
+    },
+    "vfd": {
+      "5": 35,
+      "7": 18,
+      "11": 8,
+      "13": 6,
+      "17": 4,
+      "19": 3
+    },
+    "it_load": {
+      "3": 30,
+      "5": 10,
+      "7": 5,
+      "9": 3,
+      "11": 2
+    }
+  }
+}

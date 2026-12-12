@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "phylax"
 version = "2.0.0"
-description = "Offline power screening desktop application (UPS, generator, charger, solar) — preliminary engineering screening"
+description = "Offline electrical screening desktop application with ten sizing modules — preliminary engineering screening"
 readme = "README.md"
 requires-python = ">=3.11"
 license = {text = "MIT"}
@@ -32,7 +32,7 @@ phylax = "phylax.__main__:main"
 include = ["phylax*"]
 
 [tool.setuptools.package-data]
-phylax = ["catalogs/*.json", "catalogs/referenced/*.json", "catalogs/motor/*.json", "gui/resources/*.qss", "gui/resources/*.ico", "help/*.html", "help/*.css", "help/*.hhp", "help/*.hhc", "help/*.hhk", "help/*.chm"]
+phylax = ["catalogs/*.json", "catalogs/referenced/*.json", "catalogs/motor/*.json", "gui/resources/*.qss", "gui/resources/*.ico", "help/*.html", "help/extension/*.html", "help/*.css", "help/*.hhp", "help/*.hhc", "help/*.hhk", "help/*.chm"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

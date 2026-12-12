@@ -2,8 +2,14 @@
 
 **Preliminary engineering screen — not for installation, procurement, protection settings, or certification.**
 
-Phylax is a local PySide6 desktop application for exploring UPS/battery configurations, documenting assumptions, and exporting reviewable calculations. A left-navigation shell hosts four screening modules — **UPS Sizing** (the accepted engine, embedded unchanged), **Diesel Generator**, **Battery Charger DC**, and **Solar PV Off-Grid** — with per-module PDF/Excel reports and one app-level `.phylax` workspace file. It integrates:
+Phylax is a local PySide6 desktop application for exploring UPS/battery configurations, documenting assumptions, and exporting reviewable calculations. A left-navigation shell hosts ten screening modules — **UPS Sizing** (the accepted engine, embedded unchanged), **Diesel Generator**, **Battery Charger DC**, **Solar PV**, **Motor**, **Cable**, **Transformer**, **ATS**, **Capacitor Bank**, and **Harmonic & Filter Sizing** — with per-module PDF/Excel reports and one app-level `.phylax` workspace file. It integrates:
 
+- cable ampacity, derating, AC/DC voltage-drop and optional motor-start terminal-voltage screening;
+- transformer connected/operating demand, growth, environmental derating, harmonic K-factor and fault-level screening;
+- ATS current-frame and generic upstream-device-dependent WCR screening;
+- capacitor-bank PF correction, resonance/detuning and operating-limit screening;
+- harmonic-filter component sizing, reduced-order frequency scan, and estimated THDv/TDD;
+- motor application load, rating, starting method and torque-speed screening;
 - diesel generator screening from running load, largest-motor starting kVA, ISO 8528 / NEC application classes, altitude/temperature derating, fuel estimates, and a starting-voltage-dip screen;
 - DC battery charger screening with the IEEE 946 `I = K·C/H + Lc` equation, NEMA standard-current snap, and AC input power/current checks;
 - off-grid solar screening with design-month peak sun hours, an itemized loss budget, array/battery/inverter sizing, and a daily energy balance;
@@ -24,12 +30,12 @@ The software identifies blocking conditions and engineering review items. A succ
 
 ## Download options (Windows)
 
-Every CI run on `windows-build` publishes two channels built from the **same** verified binary:
+The `windows-build` pipeline is configured to publish two channels built from the **same** verified binary:
 
 - **Portable folder** (`Phylax-Windows-x64` artifact): unzip and run `Phylax.exe` — no installation, no admin rights, no network. Ships the executable, the compiled help container, the desktop-verification scripts, and the verification evidence.
 - **Installer** (`Phylax-Setup` artifact): `Phylax-Setup.exe` is a thin Inno Setup 6 wrapper around the same portable output — it runs no second build and installs no Python, drivers, or runtimes. Supports per-machine (admin) and per-user installs, silent mode (`/VERYSILENT /SUPPRESSMSGBOXES /NORESTART`), in-place upgrades (one Add/Remove Programs entry), and prompts on uninstall whether to keep your projects and settings.
 
-Both channels pass the same installed-app smoke test on a clean Windows VM before the artifacts publish.
+The workflow is configured to verify both channels on a clean Windows VM before publishing. This checkout’s newly extended ten-module build still requires a fresh Windows workflow run before its artifacts can be claimed as verified. See [CONFIRMATION_MANIFEST.md](CONFIRMATION_MANIFEST.md) for the current branch’s exact evidence and limitations.
 
 ## Run from source
 
@@ -89,7 +95,7 @@ UPS products are intentionally not bundled. Use **UPS products → Import UPS pr
 
 ## Engineering help (CHM)
 
-The **Help** menu (or `F1`), the **Engineering help** button, and the per-module **Module help** buttons open the packaged Microsoft Compiled HTML Help file, `phylax/help/Phylax_Help.chm`, on Windows — deep-linked to the matching module topic. Opening never fails silently: the app tries the `.chm` association, then `hh.exe` directly, then the HTML sources in the default browser, and reports the outcome instead of swallowing errors. Start with **Quick help** for the workflow, governing-result guide, input checklist and formula card. Detailed UPS and battery topics explain each parameter's physical meaning, sizing effect, formulas, evidence requirements and standards limitations, including startup/inrush calculations and their limits.
+The **Help** menu (or `F1`), the **Engineering help** button, and per-module **Module help** buttons open the in-app offline HTML reference and deep-link to the selected module topic. The five added modules have new offline HTML help pages. The existing compiled Microsoft CHM remains byte-identical to preserve the frozen help baseline; its contents do not yet include these new pages and must be rebuilt and verified on Windows before release. Opening help never fails silently: the app falls back through the available CHM/HTML launchers and reports the outcome. Start with **Quick help** for the workflow, governing-result guide, input checklist and formula card. Detailed UPS and battery topics explain each parameter's physical meaning, sizing effect, formulas, evidence requirements and standards limitations, including startup/inrush calculations and their limits.
 
 To rebuild the CHM on Windows with HTML Help Workshop or Free Pascal:
 
@@ -117,7 +123,7 @@ CI runs the same script with `-NonInteractive`, which attempts the shortcut acti
 - BOM CSV is a screening list, not a purchasing specification.
 - SLD/block-diagram output is conceptual only. Static/maintenance bypass, DC protection, conductor sizing, grounding, ratings, and selectivity require engineering design.
 - `.upsproj` files store validated inputs, selected models, custom models, results, diagram, and metadata as deterministic JSON.
-- `.phylax` workspace files store the validated inputs of all four modules (plus UPS custom-battery models) as deterministic JSON; use the shell toolbar to save/load them.
+- `.phylax` workspace files store the validated inputs of all ten modules (plus UPS custom-battery models) as deterministic JSON; use the shell toolbar to save/load them.
 
 ## Tests
 
@@ -126,7 +132,7 @@ python -m pip install -e ".[dev]"
 QT_QPA_PLATFORM=offscreen python -m pytest
 ```
 
-The test suite covers requirements-led UPS selection, startup/inrush conversion and evidence checks, battery high-rate/energy/voltage screens, battery engineering, power/redundancy, catalog validation, charts, SLD rendering, exports/projects, CHM quick help and reference sources, packaging configuration, and GUI workflows. It also pins the accepted UPS module byte-identical plus a golden acceptance scenario, and covers the generator/charger/solar engines, module reports, workspace round-trip, and shell navigation. Core coverage is configured with a 90% gate. A nonfatal Matplotlib figure-retention warning can appear in GUI tests; close figures after use to avoid unnecessary memory growth. A NumPy ABI warning can appear if a plotting/binary dependency was built against NumPy 1.x; treat that as a dependency compatibility issue and pin a supported NumPy 1.x line or rebuild the affected dependency against NumPy 2 before release.
+The test suite covers requirements-led UPS selection, startup/inrush conversion and evidence checks, battery high-rate/energy/voltage screens, battery engineering, power/redundancy, catalog validation, charts, SLD rendering, exports/projects, CHM quick help and reference sources, packaging configuration, and GUI workflows. It also pins the accepted UPS module byte-identical plus a golden acceptance scenario, and covers the generator/charger/solar engines, module reports, workspace round-trip, and shell navigation. Core coverage is configured with a 90% gate. A nonfatal Matplotlib figure-retention warning can appear in GUI tests; close figures after use to avoid unnecessary memory growth. A NumPy ABI warning can appear if a plotting/binary dependency was built against NumPy 1.x; treat that as a dependency compatibility issue and pin a supported NumPy 1.x line or rebuild the affected dependency against NumPy 2 before release. The current ten-module branch’s test selection, known frozen-help registration conflict and unverified Windows/GUI checks are recorded in `CONFIRMATION_MANIFEST.md`; do not infer a full-suite or release pass from the historical platform records below.
 
 ## Windows package
 
@@ -136,12 +142,12 @@ The `Scripts ... is not on PATH` warnings are harmless. The build commands below
 
 PyInstaller is platform-specific and cannot produce a Windows executable from Linux. The repository's GitHub Actions workflow builds and verifies the executable on Windows.
 
-Successful CI run (four-module platform, 266 tests): https://github.com/hajianamir/UPS-Sizer/actions/runs/48510459962
+Historical successful CI run (prior four-module platform, 266 tests; not evidence for the current ten-module extension): https://github.com/hajianamir/UPS-Sizer/actions/runs/48510459962
 
 That run completed all three jobs successfully:
 
-- `test`: Linux tests, coverage, and 4-module source smoke test;
-- `windows-build`: Windows tests, one-file windowed build, packaged 4-module smoke test, native Windows GUI readiness, and shortcut verification;
+- `test`: Linux tests, coverage, and source smoke test;
+- `windows-build`: Windows tests, one-file windowed build, packaged smoke test, native Windows GUI readiness, and shortcut verification;
 - `windows-clean-vm`: fresh `windows-2022` runner, artifact-only download, no checkout or Python setup, empty dedicated `PATH`, and repeated packaged/GUI/shortcut-target verification.
 
 Published artifacts:

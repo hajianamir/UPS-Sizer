@@ -1,8 +1,8 @@
-"""Four-module navigation shell: UPS + generator + charger + solar.
+"""Ten-module navigation shell for the Phylax engineering suite.
 
 The accepted UPS workspace (``MainWindow``) is embedded unchanged as the
-first page; the three new screening modules are sibling pages. The shell
-owns module navigation, the window title, the theme toggle, and the
+first page; screening modules are sibling pages. The shell owns navigation,
+the window title, the theme toggle, and the
 app-level ``.phylax`` workspace save/load. Page widgets persist for the
 application lifetime, so per-module inputs and results survive navigation.
 
@@ -41,11 +41,19 @@ from .icons import icon as lucide_icon
 from .main_window import APP_VERSION, MainWindow
 from .pages import ChargerPage, GeneratorPage, SolarPage
 from .pages.motor_page import MotorPage
+from .pages.cable_page import CablePage
+from .pages.transformer_page import TransformerPage
+from .pages.ats_page import ATSPage
+from .pages.capacitor_page import CapacitorPage
+from .pages.harmonic_page import HarmonicPage
 from .settings_dialog import SettingsDialog
 from .theme.manager import ThemeManager
 from .welcome import WelcomeDialog
 from .widgets.ps_nav_rail import PSNavRail
 
+# Preserve the original five top-level groups so existing workflows retain
+# their stable shell structure. The additional pages appear as expanded child
+# entries and remain separate, persistent pages in the group stacks below.
 MODULES = [
     ("ups", "UPS Sizing", "Accepted UPS & battery workspace (unchanged)."),
     ("generator", "Diesel Generator", "Generator screening: duty rating, starting steps, derating, voltage dip, fuel and tank."),
@@ -53,6 +61,16 @@ MODULES = [
     ("solar", "Solar PV", "Solar screening: off-grid array + battery, or on-grid yield + economics."),
     ("motor", "Motor Sizing", "Application load, motor rating, starting, torque-speed and environmental screening."),
 ]
+ADDITIONAL_MODULES = [
+    ("cable", "Cable Sizing (AC / DC)", "Ampacity, derating, steady and motor-starting voltage-drop screen."),
+    ("transformer", "Transformer Sizing", "Demand, growth, site derating, harmonic K-factor and fault-level screen."),
+    ("ats", "ATS Sizing", "Continuous-current frame and upstream-device-dependent WCR screening."),
+    ("capacitor", "Capacitor Bank Sizing", "Power-factor correction, resonance, detuning and capacitor operating limits."),
+    ("harmonic", "Harmonic & Filter Sizing", "Passive filter component and frequency-scan screening against IEEE 519 targets."),
+]
+ALL_MODULES = MODULES + ADDITIONAL_MODULES
+MODULE_GROUPS = {"cable": "ups", "transformer": "ups", "ats": "generator",
+                 "capacitor": "charger", "harmonic": "solar"}
 
 
 def settings_bool(settings: QSettings, key: str, default: bool = False) -> bool:
@@ -68,7 +86,7 @@ def settings_bool(settings: QSettings, key: str, default: bool = False) -> bool:
 
 
 class PlatformWelcomeDialog(WelcomeDialog):
-    """First-run welcome describing the four screening modules.
+    """First-run welcome describing the screening modules.
 
     Stable shell-level name for the shared :class:`WelcomeDialog`; the entry
     point keeps importing this symbol.
@@ -100,6 +118,11 @@ class ShellWindow(QMainWindow):
             "charger": ChargerPage(),
             "solar": SolarPage(),
             "motor": MotorPage(),
+            "cable": CablePage(),
+            "transformer": TransformerPage(),
+            "ats": ATSPage(),
+            "capacitor": CapacitorPage(),
+            "harmonic": HarmonicPage(),
         }
         self._build_ui()
         self._apply_theme()
@@ -126,15 +149,40 @@ class ShellWindow(QMainWindow):
         self.tree = PSNavRail()
         self.tree.setMinimumWidth(160)
         self.tree.setMaximumWidth(240)
+        self.tree.setRootIsDecorated(True)
+        self._nav_items = {}
+        group_items = {}
         for key, title, tip in MODULES:
-            self.tree.add_module_item(key, title, tip)
+            item = self.tree.add_module_item(key, title, tip)
+            self._nav_items[key] = item
+            group_items[key] = item
+        for key, title, tip in ADDITIONAL_MODULES:
+            item = QTreeWidgetItem([title])
+            item.setData(0, Qt.UserRole, key)
+            item.setToolTip(0, tip)
+            group_items[MODULE_GROUPS[key]].addChild(item)
+            self._nav_items[key] = item
+        for item in group_items.values(): item.setExpanded(True)
         self.tree.currentItemChanged.connect(self._on_tree_changed)
         splitter.addWidget(self.tree)
         self.stack = QStackedWidget()
         self.stack.setMinimumSize(0, 0)
         self.stack.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
-        for key, _, _ in MODULES:
-            self.stack.addWidget(self.pages[key])
+        self.module_stacks = {}
+        self._group_indices = {}
+        for group_index, (key, _, _) in enumerate(MODULES):
+            group_stack = QStackedWidget()
+            group_stack.setMinimumSize(0, 0)
+            group_stack.addWidget(self.pages[key])
+            self._group_indices[key] = (group_index, 0)
+            child_index = 1
+            for child_key, _, _ in ADDITIONAL_MODULES:
+                if MODULE_GROUPS[child_key] == key:
+                    group_stack.addWidget(self.pages[child_key])
+                    self._group_indices[child_key] = (group_index, child_index)
+                    child_index += 1
+            self.module_stacks[key] = group_stack
+            self.stack.addWidget(group_stack)
         splitter.addWidget(self.stack)
         splitter.setStretchFactor(0, 0)
         splitter.setStretchFactor(1, 1)
@@ -155,9 +203,10 @@ class ShellWindow(QMainWindow):
         if hasattr(self, "tree"):
             self.tree.refresh_icons()
         for page in getattr(self, "pages", {}).values():
-            refresh = getattr(page, "refresh_diagram_theme", None)
-            if callable(refresh):
-                refresh()
+            for method in ("refresh_diagram_theme", "refresh_plot_theme"):
+                refresh = getattr(page, method, None)
+                if callable(refresh):
+                    refresh()
 
     def _build_menus(self) -> None:
         file_menu = self.menuBar().addMenu("&File")
@@ -176,6 +225,11 @@ class ShellWindow(QMainWindow):
             ("charger", "Charger parameters"),
             ("solar", "Solar parameters"),
             ("motor", "Motor parameters"),
+            ("cable", "Cable parameters"),
+            ("transformer", "Transformer parameters"),
+            ("ats", "ATS parameters"),
+            ("capacitor", "Capacitor bank parameters"),
+            ("harmonic", "Harmonic and filter parameters"),
         ):
             help_menu.addAction(label, lambda _checked=False, topic=key: open_engineering_help(self, topic))
         help_menu.addSeparator()
@@ -204,17 +258,20 @@ class ShellWindow(QMainWindow):
         self._select_module(current.data(0, Qt.UserRole))
 
     def _select_module(self, key: str) -> None:
-        index = [module[0] for module in MODULES].index(key)
-        self.stack.setCurrentIndex(index)
-        self.tree.setCurrentItem(self.tree.topLevelItem(index))
-        title = next(module[1] for module in MODULES if module[0] == key)
+        group_index, page_index = self._group_indices[key]
+        group_key = MODULES[group_index][0]
+        self.stack.setCurrentIndex(group_index)
+        self.module_stacks[group_key].setCurrentIndex(page_index)
+        self.tree.setCurrentItem(self._nav_items[key])
+        self._current_module_key = key
+        title = next(module[1] for module in ALL_MODULES if module[0] == key)
         self.setWindowTitle(f"Phylax {APP_VERSION} — {title}")
         # The embedded UPS page has its own theme buttons; re-apply the shell
         # theme on navigation so both panes follow the shared setting.
         self._apply_theme()
 
     def current_module(self) -> str:
-        return MODULES[self.stack.currentIndex()][0]
+        return self._current_module_key
 
     def toggle_navigation(self) -> None:
         visible = not self.tree.isVisible()
@@ -243,24 +300,19 @@ class ShellWindow(QMainWindow):
 
     # ------------------------------------------------------------- workspace
     def _collect_sections(self) -> dict[str, Any]:
-        """Collect validated inputs for all five modules; raises on failure."""
+        """Collect validated inputs for all ten modules; raises on failure."""
         try:
-            ups_inputs = self.ups_window._input_model()
+            sections: dict[str, Any] = {"ups": self.ups_window._input_model()}
         except (ValidationError, ValueError) as exc:
             raise ValueError(f"UPS inputs are incomplete: {exc}") from exc
-        sections: dict[str, Any] = {"ups": ups_inputs}
-        for key in ("generator", "charger", "solar"):
+        for key, title, _tip in ALL_MODULES:
+            if key == "ups":
+                continue
             page = self.pages[key]
-            assert hasattr(page, "current_inputs")
             try:
                 sections[key] = page.current_inputs()  # type: ignore[attr-defined]
             except (ValidationError, ValueError) as exc:
-                title = next(module[1] for module in MODULES if module[0] == key)
                 raise ValueError(f"{title} inputs are incomplete:\n{exc}") from exc
-        try:
-            sections["motor"] = self.pages["motor"].current_inputs()
-        except (ValidationError, ValueError) as exc:
-            raise ValueError(f"Motor Sizing inputs are incomplete:\n{exc}") from exc
         return sections
 
     def save_workspace(self) -> None:
@@ -273,6 +325,8 @@ class ShellWindow(QMainWindow):
             save_workspace(
                 path, ups=sections["ups"], generator=sections["generator"],
                 charger=sections["charger"], solar=sections["solar"], motor=sections["motor"],
+                cable=sections["cable"], transformer=sections["transformer"], ats=sections["ats"],
+                capacitor=sections["capacitor"], harmonic=sections["harmonic"],
                 metadata={"app_version": APP_VERSION,
                           "ups_custom_models": [model.to_dict() for model in self.ups_window.custom_models]})
             self.statusBar().showMessage(f"Workspace saved: {path}")
@@ -302,19 +356,19 @@ class ShellWindow(QMainWindow):
             self.ups_window._apply_inputs(modules["ups"].model_dump(mode="json"))
             self.ups_window.results = None
             self.ups_window.output.setPlainText("Workspace loaded. Click Calculate to regenerate results and diagrams.")
-        for key in ("generator", "charger", "solar"):
+        for key, _title, _tip in ALL_MODULES:
+            if key == "ups" or key == "motor":
+                continue
             if key in modules:
-                page = self.pages[key]
-                assert hasattr(page, "apply_inputs")
-                page.apply_inputs(modules[key].model_dump(mode="json"))  # type: ignore[attr-defined]
+                self.pages[key].apply_inputs(modules[key].model_dump(mode="json"))  # type: ignore[attr-defined]
         motor_inputs = modules.get("motor")
         if motor_inputs is not None:
             self.pages["motor"].apply_inputs(motor_inputs.model_dump(mode="json"))  # type: ignore[attr-defined]
         else:
-            # Read workspaces created by the first Motor Sizing iteration.
+            # Read workspaces created before Motor Sizing became a section.
             legacy_motor_inputs = workspace["metadata"].get("motor_inputs")
             if isinstance(legacy_motor_inputs, dict):
                 self.pages["motor"].apply_inputs(legacy_motor_inputs)  # type: ignore[attr-defined]
 
 
-__all__ = ["MODULES", "PlatformWelcomeDialog", "ShellWindow", "settings_bool"]
+__all__ = ["MODULES", "ADDITIONAL_MODULES", "ALL_MODULES", "PlatformWelcomeDialog", "ShellWindow", "settings_bool"]
