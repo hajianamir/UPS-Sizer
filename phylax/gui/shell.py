@@ -18,12 +18,11 @@ from pathlib import Path
 from typing import Any
 
 from pydantic import ValidationError
-from PySide6.QtCore import QSettings, QSize, Qt
+from PySide6.QtCore import QSettings, QSize, Qt, QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QFileDialog,
     QMainWindow,
-    QMenu,
     QMessageBox,
     QSizePolicy,
     QSplitter,
@@ -145,7 +144,6 @@ class ShellWindow(QMainWindow):
     def _build_ui(self) -> None:
         self._build_menus()
         toolbar = QToolBar("Workspace")
-        self.toolbar = toolbar
         toolbar.setMovable(False)
         toolbar.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         toolbar.setIconSize(QSize(18, 18))
@@ -211,7 +209,10 @@ class ShellWindow(QMainWindow):
         The manager emits only on real mode changes and each apply skips
         unchanged stylesheets, so this handler cannot recurse.
         """
-        self._apply_theme()
+        # Do not repolish the shell synchronously from ThemeManager's signal;
+        # Qt can crash while the style engine is walking this nested widget tree.
+        # Queue the stylesheet mutation after signal delivery completes.
+        QTimer.singleShot(0, self._apply_theme)
         self._refresh_embedded_ups_theme()
         if hasattr(self, "tree"):
             self.tree.refresh_icons()
@@ -274,7 +275,6 @@ class ShellWindow(QMainWindow):
             # refreshes every surface); mirror the flag explicitly as well so
             # both panes always agree.
             self.ups_window._dark = self.theme_manager.is_dark
-            self._apply_theme()
             self._refresh_embedded_ups_theme()
 
     # ------------------------------------------------------------ navigation
@@ -292,9 +292,8 @@ class ShellWindow(QMainWindow):
         self._current_module_key = key
         title = next(module[1] for module in ALL_MODULES if module[0] == key)
         self.setWindowTitle(f"Phylax {APP_VERSION} — {title}")
-        # The embedded UPS page has its own theme buttons; re-apply the shell
-        # theme on navigation so both panes follow the shared setting.
-        self._apply_theme()
+        # Theme changes are broadcast centrally; navigation does not mutate
+        # stylesheets and therefore never needs to repolish the widget tree.
 
     def current_module(self) -> str:
         return self._current_module_key
@@ -313,24 +312,11 @@ class ShellWindow(QMainWindow):
         # explicitly as well so the embedded window agrees even if a future
         # caller disconnects the broadcast.
         self.ups_window._dark = self.theme_manager.is_dark
-        self._apply_theme()
         self._refresh_embedded_ups_theme()
 
     def _apply_theme(self) -> None:
         self.settings.sync()
-        if not getattr(self, "_theme_initialized", False):
-            # Install the stable root QSS once. Replacing it on every toggle
-            # makes Qt repolish the QMainWindow/menu tree and crashes on the
-            # offscreen platform; later changes target the independent surfaces.
-            self.theme_manager.apply(self)
-            self._theme_initialized = True
-        else:
-            targets: list[QWidget] = [
-                self.centralWidget(), self.menuBar(), self.toolbar, self.statusBar(),
-            ]
-            targets.extend(self.menuBar().findChildren(QMenu))
-            for target in targets:
-                self.theme_manager.apply(target)
+        self.theme_manager.apply(self)
         self.ups_window._dark = self.theme_manager.is_dark
 
     def _refresh_embedded_ups_theme(self) -> None:
