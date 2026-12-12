@@ -1,5 +1,7 @@
 """Help resolution/opening, shell/page entry points, launch verification."""
 import json
+import os
+import subprocess
 import sys
 import types
 from pathlib import Path
@@ -247,10 +249,17 @@ def test_module_pages_have_help_buttons(qtbot, monkeypatch):
 
 
 def test_gui_launch_test_navigates_all_modules_and_resolves_help(tmp_path):
-    from phylax.__main__ import run_gui_launch_test
-
     output = tmp_path / "gui_launch_result.json"
-    assert run_gui_launch_test(output) == 0
+    env = os.environ.copy()
+    env.setdefault("QT_QPA_PLATFORM", "offscreen")
+    completed = subprocess.run(
+        [sys.executable, "-m", "phylax", "--gui-launch-test", "--output-dir", str(tmp_path)],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=90,
+    )
+    assert completed.returncode == 0, completed.stdout + "\\n" + completed.stderr
     data = json.loads(output.read_text(encoding="utf-8"))
     assert data["status"] == "PASS"
     assert data["modules_navigated"] == ["ups", "generator", "charger", "solar", "motor"]
