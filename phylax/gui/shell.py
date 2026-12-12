@@ -23,6 +23,7 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QFileDialog,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QSizePolicy,
     QSplitter,
@@ -144,6 +145,7 @@ class ShellWindow(QMainWindow):
     def _build_ui(self) -> None:
         self._build_menus()
         toolbar = QToolBar("Workspace")
+        self.toolbar = toolbar
         toolbar.setMovable(False)
         toolbar.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         toolbar.setIconSize(QSize(18, 18))
@@ -292,8 +294,9 @@ class ShellWindow(QMainWindow):
         self._current_module_key = key
         title = next(module[1] for module in ALL_MODULES if module[0] == key)
         self.setWindowTitle(f"Phylax {APP_VERSION} — {title}")
-        # Theme changes are broadcast centrally; navigation does not mutate
-        # stylesheets and therefore never needs to repolish the widget tree.
+        # Keep an inactive module's QSS current without restyling the whole
+        # shell/page tree. The selected page is now part of the active view.
+        self._apply_theme(page_only=True)
 
     def current_module(self) -> str:
         return self._current_module_key
@@ -314,9 +317,22 @@ class ShellWindow(QMainWindow):
         self.ups_window._dark = self.theme_manager.is_dark
         self._refresh_embedded_ups_theme()
 
-    def _apply_theme(self) -> None:
+    def _apply_theme(self, *, page_only: bool = False) -> None:
         self.settings.sync()
-        self.theme_manager.apply(self)
+        if not getattr(self, "_theme_initialized", False):
+            # Establish the inherited shell stylesheet once. Theme changes and
+            # navigation then update only the visible page and compact chrome;
+            # repolishing the full ten-page tree has crashed Qt offscreen.
+            self.theme_manager.apply(self)
+            self._theme_initialized = True
+        else:
+            key = getattr(self, "_current_module_key", "ups")
+            targets: list[QWidget] = [self.pages.get(key, self.ups_window)]
+            if not page_only:
+                targets.extend([self.tree, self.menuBar(), self.toolbar, self.statusBar()])
+                targets.extend(self.menuBar().findChildren(QMenu))
+            for target in targets:
+                self.theme_manager.apply(target)
         self.ups_window._dark = self.theme_manager.is_dark
 
     def _refresh_embedded_ups_theme(self) -> None:
