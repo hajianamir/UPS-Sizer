@@ -40,6 +40,22 @@ jobs:
           code=$?
           tail -n 60 test-output/pytest-linux.log
           exit $code
+      - name: Isolate GUI failures after full-suite failure
+        if: always() && steps.lintest.outcome == 'failure'
+        shell: bash
+        run: |
+          set +e
+          mkdir -p test-output
+          for test in \
+            tests/test_help_viewer.py::test_shell_help_menu_lists_topics_and_about \
+            tests/test_help_viewer.py::test_gui_launch_test_navigates_all_modules_and_resolves_help \
+            tests/test_modern_ui.py::test_configure_application_sets_modern_baseline; do
+            echo "===== $test =====" >> test-output/gui-focused.log
+            python -m pytest -q "$test" >> test-output/gui-focused.log 2>&1
+            echo "exit=$?" >> test-output/gui-focused.log
+          done
+          tail -n 160 test-output/gui-focused.log
+          exit 0
       - name: Publish Linux test diagnostics as a check run
         if: always() && steps.lintest.outcome == 'failure'
         uses: actions/github-script@v7
@@ -48,15 +64,20 @@ jobs:
             const fs = require('fs');
             const file = 'test-output/pytest-linux.log';
             const tail = fs.existsSync(file)
-              ? fs.readFileSync(file, 'utf8').slice(-60000)
+              ? fs.readFileSync(file, 'utf8').slice(-35000)
               : 'Linux test step failed without a log file.';
+            const focusedFile = 'test-output/gui-focused.log';
+            const focused = fs.existsSync(focusedFile)
+              ? fs.readFileSync(focusedFile, 'utf8').slice(-28000)
+              : 'Focused GUI diagnostics were not available.';
+            const summary = `## Full-suite tail\n\n\`\`\`text\n${tail}\n\`\`\`\n\n## Focused GUI failures\n\n\`\`\`text\n${focused}\n\`\`\``.slice(0, 65000);
             await github.rest.checks.create({
               ...context.repo,
               name: 'Linux test diagnostics',
               head_sha: context.sha,
               status: 'completed',
               conclusion: 'failure',
-              output: { title: 'Linux test suite failed', summary: `\`\`\`text\n${tail}\n\`\`\``.slice(0, 65000) }
+              output: { title: 'Linux test suite failed', summary }
             });
       - name: Run source smoke test
         id: smoke
