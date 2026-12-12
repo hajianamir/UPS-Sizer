@@ -294,9 +294,6 @@ class ShellWindow(QMainWindow):
         self._current_module_key = key
         title = next(module[1] for module in ALL_MODULES if module[0] == key)
         self.setWindowTitle(f"Phylax {APP_VERSION} — {title}")
-        # Keep an inactive module's QSS current without restyling the whole
-        # shell/page tree. The selected page is now part of the active view.
-        self._apply_theme(page_only=True)
 
     def current_module(self) -> str:
         return self._current_module_key
@@ -317,7 +314,7 @@ class ShellWindow(QMainWindow):
         self.ups_window._dark = self.theme_manager.is_dark
         self._refresh_embedded_ups_theme()
 
-    def _apply_theme(self, *, page_only: bool = False) -> None:
+    def _apply_theme(self) -> None:
         self.settings.sync()
         if not getattr(self, "_theme_initialized", False):
             # Establish the inherited shell stylesheet once. Theme changes and
@@ -331,16 +328,10 @@ class ShellWindow(QMainWindow):
             # MainWindow is a QMainWindow embedded as a page; target its
             # central contents so Qt does not rebuild a nested window style.
             page_target = page.centralWidget() if page is self.ups_window else page
-            if page_only:
-                # Selection changes are themselves emitted from Qt widget
-                # signals. Defer style-engine work until that signal unwinds.
-                target = page_target or page
-                QTimer.singleShot(0, lambda target=target: self.theme_manager.apply(target))
-            else:
-                targets: list[QWidget] = [page_target or page, self.tree, self.menuBar(), self.toolbar, self.statusBar()]
-                targets.extend(self.menuBar().findChildren(QMenu))
-                for target in targets:
-                    self.theme_manager.apply(target)
+            targets: list[QWidget] = [page_target or page, self.tree, self.menuBar(), self.toolbar, self.statusBar()]
+            targets.extend(self.menuBar().findChildren(QMenu))
+            for target in targets:
+                self.theme_manager.apply(target)
         self.ups_window._dark = self.theme_manager.is_dark
 
     def _refresh_embedded_ups_theme(self) -> None:
