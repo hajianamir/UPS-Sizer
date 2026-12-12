@@ -103,6 +103,11 @@ class ShellWindow(QMainWindow):
         self.setWindowIcon(QIcon(str(Path(__file__).parent / "resources" / "app.ico")))
         self.resize(1500, 950)
         self.ups_window = MainWindow()
+        # The shell is the single stylesheet owner for the embedded page tree.
+        # Avoid nested QMainWindow stylesheet proxies: those trigger a Qt crash
+        # while the root stylesheet is repolished during theme changes.
+        self.ups_window._theme_embedded = True
+        self.ups_window.setStyleSheet("")
         # QSettings backends persist booleans as "true"/"false" strings, which
         # plain bool() reads as True. Normalize the embedded window's theme
         # flag from the shared setting so both panes always agree.

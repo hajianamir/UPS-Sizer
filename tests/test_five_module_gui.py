@@ -14,6 +14,7 @@ def test_ten_module_navigation_retains_inputs_and_calculated_results(qtbot):
     available = shell.tree.topLevelItemCount() + sum(shell.tree.topLevelItem(i).childCount() for i in range(shell.tree.topLevelItemCount()))
     assert available == len(expected_keys) == 10
     assert shell.stack.count() == 5  # stable five group containers; child pages are nested in their groups
+    assert shell.ups_window.styleSheet() == ""  # QSS is inherited from the shell, never nested
 
     for key in expected_keys[1:]:
         page = shell.pages[key]
