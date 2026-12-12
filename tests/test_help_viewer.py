@@ -263,7 +263,10 @@ def test_gui_launch_test_navigates_all_modules_and_resolves_help(tmp_path):
     assert completed.returncode == 0, completed.stdout + "\\n" + completed.stderr
     data = json.loads(output.read_text(encoding="utf-8"))
     assert data["status"] == "PASS"
-    assert data["modules_navigated"] == ["ups", "generator", "charger", "solar", "motor"]
+    assert data["modules_navigated"] == [
+        "ups", "generator", "charger", "solar", "motor",
+        "cable", "transformer", "ats", "capacitor", "harmonic",
+    ]
     assert data["theme_toggle_restored"] is True
     assert data["ups_embedded"] is True
     assert data["help_resolved_exists"] is True
