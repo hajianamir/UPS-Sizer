@@ -53,12 +53,13 @@ def test_keyboard_navigation_moves_between_modules(qtbot):
     shell.tree.setCurrentItem(shell.tree.topLevelItem(0))
     assert shell.current_module() == "ups"
     QTest.keyClick(shell.tree, Qt.Key_Down)
+    assert shell.current_module() == "cable"
+    QTest.keyClick(shell.tree, Qt.Key_Down)
+    assert shell.current_module() == "transformer"
+    QTest.keyClick(shell.tree, Qt.Key_Down)
     assert shell.current_module() == "generator"
-    QTest.keyClick(shell.tree, Qt.Key_Down)
-    QTest.keyClick(shell.tree, Qt.Key_Down)
-    assert shell.current_module() == "solar"
     QTest.keyClick(shell.tree, Qt.Key_Up)
-    assert shell.current_module() == "charger"
+    assert shell.current_module() == "transformer"
 
 
 def test_navigation_toggle_flips_labels(qtbot):

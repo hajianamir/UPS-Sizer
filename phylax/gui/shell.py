@@ -213,8 +213,11 @@ class ShellWindow(QMainWindow):
         """
         # Do not repolish the shell synchronously from ThemeManager's signal;
         # Qt can crash while the style engine is walking this nested widget tree.
-        # Queue the stylesheet mutation after signal delivery completes.
-        QTimer.singleShot(0, self._apply_theme)
+        # Coalesce rapid changes and apply the latest mode once signal delivery
+        # and the whole current event stack have completed.
+        if not getattr(self, "_theme_update_pending", False):
+            self._theme_update_pending = True
+            QTimer.singleShot(0, self._apply_queued_theme)
         self._refresh_embedded_ups_theme()
         if hasattr(self, "tree"):
             self.tree.refresh_icons()
@@ -313,6 +316,10 @@ class ShellWindow(QMainWindow):
         # caller disconnects the broadcast.
         self.ups_window._dark = self.theme_manager.is_dark
         self._refresh_embedded_ups_theme()
+
+    def _apply_queued_theme(self) -> None:
+        self._theme_update_pending = False
+        self._apply_theme()
 
     def _apply_theme(self) -> None:
         self.settings.sync()
