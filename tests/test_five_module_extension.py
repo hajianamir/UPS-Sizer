@@ -32,7 +32,11 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_frozen_phylax_files_match_pre_extension_sha256_manifest():
     manifest = json.loads((ROOT / "research/frozen_baseline_sha256.json").read_text())
     for relative, expected in manifest["sha256"].items():
-        actual = hashlib.sha256((ROOT / relative).read_bytes()).hexdigest()
+        # Windows checkouts may translate tracked LF text files to CRLF.
+        # Compare canonical LF bytes so this source-integrity guard measures
+        # content rather than the local Git line-ending policy.
+        content = (ROOT / relative).read_bytes().replace(b"\r\n", b"\n")
+        actual = hashlib.sha256(content).hexdigest()
         assert actual == expected, f"Frozen file changed: {relative}"
 
 
