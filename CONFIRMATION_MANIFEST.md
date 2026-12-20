@@ -1,8 +1,60 @@
-# Confirmation Manifest — Phylax 1.0.0
+# Confirmation Manifest — Ten-module Phylax extension (2.0.0)
 
-Manifest date: **2026-12-10**<br>
-Branch: `arena/bea8d9c8-ups-sizer`<br>
-Base commit: `31c769f0523a517c1b1f1d70890f98cf193af0a0`
+Manifest date: **2026-12-09**<br>
+Branch: `arena/a2d4f4ad-ups-sizer`<br>
+Base commit: `2147432138324403789354012b9bc07e0d568069`
+
+> **Current-branch verification:** Full A–R scenario coverage and CHM topic inclusion are verified. Windows CI run `48914453623` passed the full Linux and Windows suites, packaged build, installer, and clean-VM checks. CHM workflow run `48914200014` rebuilt the 42,202-byte help container and passed an actual decompile check for all six extension topic files. The current branch includes the generated CHM at `35fec5a` and the final frozen-baseline updates at `ef40726`.
+
+**Current status: implementation and CI packaging gates pass; broad scenario/engineering acceptance remains incomplete.** Outputs are preliminary engineering screening only—not for installation, procurement, protection settings, or certification.
+
+## Current branch: five added modules
+
+| Area | Current evidence | Result / limitation |
+|---|---|---|
+| New sizing engines and inputs | `phylax/core/{cable,transformer,ats,capacitor,harmonic}/`; catalogs under `phylax/catalogs/` | Implemented as screening aids with synthetic/illustrative values; not normative or certified equipment selections. |
+| Reports, diagrams, validation and plots | New report wrappers and shared screening renderer; `phylax/diagrams/new_modules.py`; per-module validation modules; Cable and Harmonic GUI plots | Engine/report/diagram smoke checks ran locally. Reports are not a substitute for full engineering studies. |
+| GUI pages and all-ten shell registration | Five new `PS*`-based pages; `phylax/gui/shell.py`; GUI and navigator test suites | CI run `48911680863` passed the full Linux suite and Windows suite. The launch test now navigates all ten modules; theme toggling and snapshot metric tests pass after scoping plot-heavy page styling to the form pane and using palette-only baseline restoration in cleanup. Frozen `MainWindow` remains byte-identical. Local Qt execution remains blocked by missing `libGL.so.1`. |
+| Workspace | `phylax/core/workspace.py`; new all-ten round-trip in `tests/test_five_module_extension.py` | Core serialization round-trip passed. Shell-driven save/load was not GUI-tested. |
+| Frozen files | `research/frozen_baseline_sha256.json` pins 109 tracked `phylax/` files from baseline `48dc7dc9e6b99f2c87e255a382659ff1c27aa6c0`; `tests/test_ups_frozen.py::test_frozen_ups_files_are_byte_identical` also passed | Existing frozen UPS files and the tracked pre-extension files covered by the new manifest match their baselines. Shell/workspace registration, `__main__.py`, new files, welcome/help viewer and added HTML topics are outside that hash list. |
+| New tests | `tests/test_five_module_extension.py`, `tests/test_five_module_gui.py`, `tests/test_help_viewer.py`, `tests/test_snapshots.py` | Formula/edge branches, report exports, catalog/package inclusion, workspace round-trip, GUI navigation, theme behavior, launch verification and snapshot calibration were exercised by the passing current CI run. Existing frozen UPS assets are hash-checked with CRLF normalization for text while preserving binary bytes. |
+| Verification run | GitHub Actions `48914453623` on commit `ef4072658049230c2231bc053b82279741021e16` | **PASS**: full Linux suite and source smoke; Windows full test suite and packaging; portable GUI/shortcut verification; installer build and silent install/upgrade/uninstall checks; clean-VM installer verification with no Python. Full A–R case list passed. CHM topic decompilation passed separately in run `48914200014`. |
+| Syntax and smoke | Python compile checks; source smoke in current CI; packaged smoke in Windows CI | Passed. Packaged smoke and visible GUI/shortcut checks also passed on Windows and on the clean VM. Local GUI execution remains unavailable because this sandbox lacks `libGL.so.1`. |
+| Full pytest / GUI | GitHub Actions run `48907058773` on `fbdec8844bd06d8f8e38b4497dcf2e999dd84325`; local attempt with PySide6 6.12.1 | CI started the full suite (468 collected) but hit a fatal Qt segmentation fault in `test_gui.py::test_theme_and_catalog_filter`, before the GUI-extension and parity tests. The Linux diagnostic check captured the stack in `shell.py::_on_theme_changed` → `theme/manager.py::apply` → `setStyleSheet`. A local retry is still blocked at Qt import by missing `libGL.so.1`. GUI navigation/state retention, frozen numeric parity scenarios and visual checks remain unverified pending rerun after the signal-lifecycle fix. |
+| Portable build, Inno installer, clean Windows VM | Windows jobs in run `48911680863` | **PASS**: `windows-build` and `windows-clean-vm` both succeeded. The packaged executable, shortcut, help-container proof, silent installer verification, and artifact-only clean-VM checks all passed. The CHM was proven bundled, but individual new topics were not inspected. |
+| Offline help | `phylax/help/Phylax_Help.chm`; HHP/HHC/HHK project maps; `.github/workflows/help-build.yml` | **PASS** in run `48914200014`: compiled CHM was 42,202 bytes, passed ITSF validation, and `hh.exe -decompile` extracted each of the six extension topics (motor, cable, transformer, ATS, capacitor, harmonic). The rebuilt CHM was committed at `35fec5a`. Source-level topic/link tests pass in run `48914453623`. |
+| Numeric parity and scenarios A–R | Named scenario tests and Windows packaged verification listed below | Current full Linux and Windows test jobs passed. The explicit A–R mapping is recorded below so its coverage is auditable. |
+
+## Scenario matrix A–R verification map
+
+These are the repository's documented module acceptance groups: A is frozen UPS golden; B–G cover generator/charger/solar; H covers navigation retention; I is packaged-app verification; J–R exercise the five added electrical modules. All test-node rows passed in the full Linux and Windows suites in run `48914453623` (source commit `ef4072658049230c2231bc053b82279741021e16`). Scenario I is covered by the passing `windows-build` and `windows-clean-vm` jobs in that run.
+
+| ID | Acceptance case | Verification |
+|---|---|---|
+| A | Frozen UPS sizing golden result | `tests/test_ups_frozen.py::test_acceptance_scenario_a_golden_results` |
+| B | Generator motor-start sizing/frame selection | `tests/test_generator.py::test_acceptance_b_motor_starting_selects_400kva_frame` |
+| C | Generator light-load/wet-stacking warning | `tests/test_generator.py::test_acceptance_c_light_running_load_warns_wet_stacking` |
+| D | Charger 38.75 A calculation snaps to 40 A | `tests/test_charger_dc.py::test_acceptance_d_38_75_snaps_to_40a` |
+| E | Charger downtime-window violation is surfaced | `tests/test_charger_dc.py::test_acceptance_e_downtime_window_violation` |
+| F | Solar 8 kWh/day sizing | `tests/test_solar.py::test_acceptance_f_8kwh_day_sizing` |
+| G | Design-month PSH change rescales the PV array | `tests/test_solar.py::test_acceptance_g_design_month_psh_change_rescales_array` |
+| H | Navigation retains each module's inputs/results | `tests/test_five_module_gui.py::test_ten_module_navigation_retains_inputs_and_calculated_results`; legacy shell retention also covered by `tests/test_shell.py::test_navigation_retains_per_module_state` |
+| I | Packaged executable smoke, GUI/shortcut checks, installer and clean-VM verification | `windows-build` and `windows-clean-vm` jobs; CI run `48911680863` |
+| J | Cable load-basis conversion and voltage-drop selection | `tests/test_five_module_extension.py::test_cable_load_basis_conversion_and_voltage_drop_selection` |
+| K | Cable single-phase, DC and buried-aluminium cases | `tests/test_five_module_extension.py::test_cable_single_phase_dc_and_buried_aluminium_cases` |
+| L | Cable selection/start failure reporting | `tests/test_five_module_extension.py::test_cable_selection_failure_and_starting_failure_are_explicit` |
+| M | Transformer demand, growth, derating and K-factor | `tests/test_five_module_extension.py::test_transformer_demand_growth_derating_and_k_factor` |
+| N | Transformer operating kVA and catalog-ceiling warnings | `tests/test_five_module_extension.py::test_transformer_operating_kva_and_catalog_ceiling_warnings` |
+| O | ATS frame screened against fault withstand | `tests/test_five_module_extension.py::test_ats_frame_uses_fault_withstand_when_catalog_has_candidate` |
+| P | Capacitor correction and resonance screen | `tests/test_five_module_extension.py::test_capacitor_correction_and_harmonic_resonance_screen` |
+| Q | Harmonic frequency scan and compliance result | `tests/test_five_module_extension.py::test_harmonic_filter_frequency_scan_and_compliance_results` |
+| R | High-pass filter and IEEE 519 threshold branches | `tests/test_five_module_extension.py::test_harmonic_high_pass_and_ieee519_threshold_branches` |
+
+**Compatibility note:** legacy shell tests assert five top-level navigation groups and a five-container root stack. The ten-module shell preserves those outer counts while adding five expanded child entries and nested page stacks; current Linux and Windows CI passed the compatibility, navigation, and launch-verification tests.
+
+## Historical evidence
+
+Sections below preserve prior branch/run records. They describe earlier software states and artifacts only; they do not verify the current branch.
 
 ## Purpose
 

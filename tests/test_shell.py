@@ -1,13 +1,13 @@
-"""GUI tests for the four-module navigation shell (scenario H)."""
+"""GUI tests for the five-module navigation shell (scenario H)."""
 from phylax.core.workspace import load_workspace, save_workspace
 from phylax.gui.shell import MODULES, ShellWindow, settings_bool
 
 
-def test_tree_has_exactly_four_modules_and_title_follows(qtbot):
+def test_tree_has_exactly_five_modules_and_title_follows(qtbot):
     shell = ShellWindow(); qtbot.addWidget(shell)
-    assert shell.tree.topLevelItemCount() == 4
-    assert [shell.tree.topLevelItem(i).text(0) for i in range(4)] == [title for _, title, _ in MODULES]
-    assert shell.stack.count() == 4
+    assert shell.tree.topLevelItemCount() == 5
+    assert [shell.tree.topLevelItem(i).text(0) for i in range(5)] == [title for _, title, _ in MODULES]
+    assert shell.stack.count() == 5
     for index, (key, title, _) in enumerate(MODULES):
         shell.tree.setCurrentItem(shell.tree.topLevelItem(index))
         assert shell.current_module() == key

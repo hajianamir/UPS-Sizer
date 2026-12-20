@@ -1,0 +1,50 @@
+{
+  "catalog_metadata": {
+    "source_type": "standard-rating screening list",
+    "normative_data": false,
+    "basis": "Common IEC/NEMA distribution rating series; vendor impedance and thermal limits govern."
+  },
+  "ratings_kva": [
+    15,
+    25,
+    37.5,
+    50,
+    75,
+    100,
+    150,
+    225,
+    300,
+    500,
+    750,
+    1000,
+    1500,
+    2000,
+    2500,
+    3150,
+    4000
+  ],
+  "typical_impedance_pct": {
+    "min": 4.0,
+    "max": 7.0
+  },
+  "vector_groups": [
+    "Dyn11",
+    "Dyn1",
+    "Yyn0",
+    "Yd1",
+    "YNd11"
+  ],
+  "cooling_types": [
+    "ONAN",
+    "ONAF",
+    "AN",
+    "AF"
+  ],
+  "k_ratings": [
+    1,
+    4,
+    9,
+    13,
+    20
+  ]
+}

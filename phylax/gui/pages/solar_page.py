@@ -74,6 +74,8 @@ class SolarPage(ModulePage):
                      [(f"{b['brand']} — {b['model']} ({b['voltage_v']:g} V, {b['capacity_ah']:g} Ah)", b["model"])
                       for b in self.catalogs["pv_batteries"]["batteries"]])
         self._number(equipment, "peak_load_kw", "Peak AC load (0 = not checked)", 3, 0, 100000, " kW", 2)
+        self._number(equipment, "peak_load_power_factor", "Peak load PF", 1.0, 0.1, 1.0, "", 2,
+                      tip="Enter load power factor; inverter continuous apparent-power limit is checked in kVA.")
         losses = self._group("Loss budget (efficiency factors)")
         self._number(losses, "loss_soiling", "Soiling", 0.95, 0.5, 1.0, "", 3)
         self._number(losses, "loss_mismatch", "Mismatch", 0.98, 0.5, 1.0, "", 3)
@@ -113,6 +115,8 @@ class SolarPage(ModulePage):
         self._number(grid, "max_dc_ac_ratio", "DC/AC limit", 1.30, 0.5, 5.0, "", 2)
         self._number(grid, "min_ambient_c", "Minimum ambient (Voc cold)", -10, -60, 60, " °C", 0)
         self._number(grid, "max_cell_temp_c", "Maximum cell temp (Vmp hot)", 70, -20, 120, " °C", 0)
+        self._number(grid, "vmp_temp_coeff_pct_per_c", "Vmp temp coefficient", -0.35, -2, 1, " %/°C", 3,
+                      tip="Enter the panel datasheet Vmp temperature coefficient. Template default is only a screening proxy.")
         grid_inverters = [(f"Auto — smallest within DC/AC limit", None)] + [
             (f"{i['brand']} — {i['model']} ({i['ac_kw']:g} kW AC)", i["model"]) for i in self.catalogs["pv_grid_inverters"]["inverters"]]
         self._choice(grid, "grid_inverter_model", "Grid inverter", grid_inverters, None)
@@ -167,13 +171,13 @@ class SolarPage(ModulePage):
     def _refresh_system_enabled(self, *_: Any) -> None:
         on_grid = self.fields["system_type"].currentData() == "on-grid"
         for key in ("autonomy_days", "system_voltage_v", "depth_of_discharge", "inverter_model",
-                    "battery_model", "peak_load_kw", "loss_soiling", "loss_mismatch", "loss_wiring",
+                    "battery_model", "peak_load_kw", "peak_load_power_factor", "loss_soiling", "loss_mismatch", "loss_wiring",
                     "loss_controller", "loss_battery_roundtrip", "inverter_efficiency",
                     "wire_efficiency", "design_month_index"):
             self.fields[key].setEnabled(not on_grid)
         for key in ("annual_consumption_kwh", "offset_target_pct", "available_area_m2",
                     "performance_ratio", "max_dc_ac_ratio", "min_ambient_c", "max_cell_temp_c",
-                    "grid_inverter_model", "self_consumption_ratio", "import_price",
+                    "vmp_temp_coeff_pct_per_c", "grid_inverter_model", "self_consumption_ratio", "import_price",
                     "feed_in_tariff", "cost_per_kwp", "fixed_cost", "currency"):
             self.fields[key].setEnabled(on_grid)
         self._refresh_energy_enabled()
@@ -216,6 +220,7 @@ class SolarPage(ModulePage):
             grid_inverter_model=self.fields["grid_inverter_model"].currentData() if on_grid else None,
             battery_model=None if on_grid else self.fields["battery_model"].currentData(),
             peak_load_kw=peak if peak > 0 else None,
+            peak_load_power_factor=float(self.fields["peak_load_power_factor"].value()),
             loss_soiling=float(self.fields["loss_soiling"].value()),
             loss_mismatch=float(self.fields["loss_mismatch"].value()),
             loss_wiring=float(self.fields["loss_wiring"].value()),
@@ -234,6 +239,8 @@ class SolarPage(ModulePage):
             max_dc_ac_ratio=float(self.fields["max_dc_ac_ratio"].value()),
             min_ambient_c=float(self.fields["min_ambient_c"].value()),
             max_cell_temp_c=float(self.fields["max_cell_temp_c"].value()),
+            vmp_temp_coeff_pct_per_c=(float(self.fields["vmp_temp_coeff_pct_per_c"].value())
+                                      if on_grid else None),
             self_consumption_ratio=float(self.fields["self_consumption_ratio"].value()),
             import_price=import_price if import_price > 0 else None,
             feed_in_tariff=feed_tariff if feed_tariff > 0 else None,
@@ -291,7 +298,7 @@ class SolarPage(ModulePage):
             self._set_choice("system_type", dump["system_type"])
         for key in ("annual_consumption_kwh", "offset_target_pct", "performance_ratio",
                     "max_dc_ac_ratio", "min_ambient_c", "max_cell_temp_c",
-                    "self_consumption_ratio", "import_price", "feed_in_tariff",
+                    "vmp_temp_coeff_pct_per_c", "self_consumption_ratio", "import_price", "feed_in_tariff",
                     "cost_per_kwp", "fixed_cost"):
             if dump.get(key) is not None:
                 self.fields[key].setValue(float(dump[key]))
@@ -335,6 +342,7 @@ class SolarPage(ModulePage):
         else:
             inverter_combo.setCurrentIndex(0)
         self.fields["peak_load_kw"].setValue(float(dump["peak_load_kw"]) if dump.get("peak_load_kw") is not None else 0)
+        self.fields["peak_load_power_factor"].setValue(float(dump.get("peak_load_power_factor", 1.0)))
         for position, value in enumerate(dump.get("monthly_psh") or []):
             if position < 12:
                 self.fields[f"psh_{position}"].setValue(float(value))

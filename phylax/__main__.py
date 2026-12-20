@@ -14,16 +14,22 @@ from PySide6.QtCore import QSettings, Qt
 from PySide6.QtGui import QFont, QIcon
 from PySide6.QtWidgets import QApplication, QDialog
 
-from .gui.help_viewer import find_help_file
-from .gui.main_window import APP_VERSION, MainWindow
-from .gui.shell import MODULES as MODULE_ORDER, PlatformWelcomeDialog, ShellWindow, settings_bool
-from .gui.theme.manager import ThemeManager
 from .core.project import load_project, save_project
 from .core.workspace import load_workspace, save_workspace
 from .diagrams.block_diagram import diagram_to_png
 from .diagrams.sld import svg_to_png
-from .report.pdf_builder import build_bom_csv, build_excel_report, build_pdf_report
+from .gui.help_viewer import find_help_file
+from .gui.main_window import APP_VERSION, MainWindow
+from .gui.shell import ALL_MODULES as MODULE_ORDER
+from .gui.shell import PlatformWelcomeDialog, ShellWindow, settings_bool
+from .gui.theme.manager import ThemeManager
 from .report.module_reports import build_module_excel, build_module_pdf
+from .report.cable_report import export_cable_report
+from .report.transformer_report import export_transformer_report
+from .report.ats_report import export_ats_report
+from .report.capacitor_report import export_capacitor_report
+from .report.harmonic_report import export_harmonic_report
+from .report.pdf_builder import build_bom_csv, build_excel_report, build_pdf_report
 
 
 def _package_version(name: str) -> str:
@@ -129,7 +135,7 @@ def run_smoke_test(output_dir: Path) -> int:
 
 
 def _run_module_smoke_tests(output_dir: Path) -> dict:
-    """Drive the generator/charger/solar pages and the workspace round-trip."""
+    """Drive module pages and verify every workspace section round-trips."""
     shell = ShellWindow()
     generator = shell.pages["generator"]
     generator.fields["load_mode"].setCurrentIndex(generator.fields["load_mode"].findData("kw"))
@@ -153,19 +159,39 @@ def _run_module_smoke_tests(output_dir: Path) -> dict:
     solar.calculate()
     if solar.results is None or solar.results["panel_count"] != 6:
         raise RuntimeError("Solar smoke calculation failed: " + solar.output.toPlainText())
-    modules: dict[str, dict] = {}
-    for key in ("generator", "charger", "solar"):
+    new_pages = {
+        "cable": shell.pages["cable"],
+        "transformer": shell.pages["transformer"],
+        "ats": shell.pages["ats"],
+        "capacitor": shell.pages["capacitor"],
+        "harmonic": shell.pages["harmonic"],
+    }
+    for key, page in new_pages.items():
+        page.calculate()
+        if page.results is None:
+            raise RuntimeError(f"{key.title()} smoke calculation failed: " + page.output.toPlainText())
+    exporters = {
+        "cable": export_cable_report,
+        "transformer": export_transformer_report,
+        "ats": export_ats_report,
+        "capacitor": export_capacitor_report,
+        "harmonic": export_harmonic_report,
+    }
+    for key in ("generator", "charger", "solar", *new_pages):
         page = shell.pages[key]
         diagram_png = diagram_to_png(page.diagram_svg, output_dir / f"{key}_diagram.png")
-        build_module_pdf(output_dir / f"{key}_report.pdf", key,
-                         page.results["inputs"]["project_name"], page.results,
-                         diagram_png_path=diagram_png)
-        build_module_excel(output_dir / f"{key}_report.xlsx", key,
-                           page.results["inputs"]["project_name"], page.results)
+        if key in exporters:
+            exporters[key](output_dir / f"{key}_report.pdf", "pdf", page.results)
+            exporters[key](output_dir / f"{key}_report.xlsx", "xlsx", page.results)
+        else:
+            build_module_pdf(output_dir / f"{key}_report.pdf", key,
+                             page.results["inputs"]["project_name"], page.results,
+                             diagram_png_path=diagram_png)
+            build_module_excel(output_dir / f"{key}_report.xlsx", key,
+                               page.results["inputs"]["project_name"], page.results)
     workspace_path = output_dir / "smoke.phylax"
     sections = shell._collect_sections()
-    save_workspace(workspace_path, ups=sections["ups"], generator=sections["generator"],
-                   charger=sections["charger"], solar=sections["solar"], metadata={"smoke_test": True})
+    save_workspace(workspace_path, **sections, metadata={"smoke_test": True})
     reloaded = load_workspace(workspace_path)
     for key, model in sections.items():
         expected = model.model_dump(mode="json") if hasattr(model, "model_dump") else model
@@ -175,6 +201,11 @@ def _run_module_smoke_tests(output_dir: Path) -> dict:
         "generator_kva": generator.results["selected_rating_kva"],
         "charger_a": charger.results["selected_current_a"],
         "solar_panels": solar.results["panel_count"],
+        "cable_mm2": new_pages["cable"].results["selected_size_mm2"],
+        "transformer_kva": new_pages["transformer"].results["selected_kva"],
+        "ats_frame_a": new_pages["ats"].results["frame_a"],
+        "capacitor_kvar": new_pages["capacitor"].results["selected_rated_kvar"],
+        "harmonic_tdd_pct": new_pages["harmonic"].results["post_filter_tdd_pct"],
     }
     shell.load_workspace_file(workspace_path)
     modules = dict(selections, workspace_modules=sorted(reloaded["modules"].keys()))

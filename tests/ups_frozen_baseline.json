@@ -1,6 +1,6 @@
 {
   "generated_from_commit": "92a49acbfa659317d321dfed2f1ef5f77c13efad",
-  "note": "Phylax 2.0.0 freeze of the UPS engine/GUI/catalogs/tests/help sources. The compiled .chm is a CI build artifact (validated by test_help.py ITSF/size checks) and chm-build.log is transient; neither is hash-pinned. __main__.py entry/smoke is the only UPS-side file allowed to change (navigation shell). GUI skin (main_window.py icons/help delegation + light/dark QSS) deliberately modernized; engines, catalogs, help sources and accepted GUI behaviors unchanged. Full-GUI modernization rebaseline: deliberate skin touch set is main_window.py (Lucide icons, PS* editors, theme-manager delegation, plot/SLD theme hooks; all labels/suffixes/titles/messages unchanged), light/dark QSS (token-generated), app.ico (both copies), and pdf_builder.py (report palette hexes only). Engines, catalogs, validation, diagram generators, help sources, and all accepted behaviors unchanged; numeric parity pinned by tests/test_numeric_parity.py. Calculation-audit rebaseline (2026-12-10): deliberate engine touch set is ups_sizing.py (kVA+kW frame screen, site derating, overload envelope, leading-PF flag), sizing.py (demand pass-through), main_window.py (inputs/audit rows; labels for new fields only), pdf_builder.py (new report rows), rules.py (new validation keys), all module help topics, quick-help, standards, contents/index maps, and test_ups_sizing.py pins; solar off-grid engine, discharge/recharge/protection/transfer/ventilation/redundancy/performance cores and all catalogs bit-identical. Justification and before/after record: research/engineering_notes.md section 11.5; parity scenarios: tests/test_numeric_parity.py. Verification-audit rebaseline (2026-12-11, findings F-1..F-11): sizing.py (F-2 runtime single-efficiency, F-8 low-PF peak warning, F-9 charge curve, F-10 C/I floor label, F-5 heat warning hookup), standards.py (F-5 VRLA disclosure + heat warning, F-7 1-ph rectifier mean), redundancy.py (F-4 per-module pct), solar/sizing.py (F-1 array losses), charger_dc/sizing.py (F-11 snap margin + window note), panasonic.json + csb.json (F-3 bogus power-row removal), solar-parameters/standards help, and pin/test updates. Golden scenario A is now 38s x 11p, 1001 Ah, 62.821 min, 12 warnings. Disposition: research/engineering_notes.md section 11.6. GUI verification follow-up: main_window.py (scrollable/responsive tab/action-strip sizing and in-app UPS help entry), shell.py/pages/base.py (minimum-size and splitter policies), help_viewer.py (visible Contents/Index browser and theme-aware links), generated dark/light QSS (combo popup item states), test_gui.py and test_help_viewer.py updated. New tests/test_gui_layout_themes.py validates live light/dark menu/dropdown palettes and resizing at 1000x700/800x600/700x520; help tests validate 54 Contents entries, 38 searchable Index entries and module deep links. Only deliberate frozen hashes re-pinned: main_window.py and generated theme QSS plus the corresponding changed help-entry regression test; no engine/catalog changes.",
+  "note": "Phylax 2.0.0 freeze of the UPS engine/GUI/catalogs/tests/help sources. The compiled .chm is a CI build artifact (validated by test_help.py ITSF/size checks) and chm-build.log is transient; neither is hash-pinned. __main__.py entry/smoke is the only UPS-side file allowed to change (navigation shell). GUI skin (main_window.py icons/help delegation + light/dark QSS) deliberately modernized; engines, catalogs, help sources and accepted GUI behaviors unchanged. Full-GUI modernization rebaseline: deliberate skin touch set is main_window.py (Lucide icons, PS* editors, theme-manager delegation, plot/SLD theme hooks; all labels/suffixes/titles/messages unchanged), light/dark QSS (token-generated), app.ico (both copies), and pdf_builder.py (report palette hexes only). Engines, catalogs, validation, diagram generators, help sources, and all accepted behaviors unchanged; numeric parity pinned by tests/test_numeric_parity.py. Calculation-audit rebaseline (2026-12-10): deliberate engine touch set is ups_sizing.py (kVA+kW frame screen, site derating, overload envelope, leading-PF flag), sizing.py (demand pass-through), main_window.py (inputs/audit rows; labels for new fields only), pdf_builder.py (new report rows), rules.py (new validation keys), all module help topics, quick-help, standards, contents/index maps, and test_ups_sizing.py pins; solar off-grid engine, discharge/recharge/protection/transfer/ventilation/redundancy/performance cores and all catalogs bit-identical. Justification and before/after record: research/engineering_notes.md section 11.5; parity scenarios: tests/test_numeric_parity.py. Verification-audit rebaseline (2026-12-11, findings F-1..F-11): sizing.py (F-2 runtime single-efficiency, F-8 low-PF peak warning, F-9 charge curve, F-10 C/I floor label, F-5 heat warning hookup), standards.py (F-5 VRLA disclosure + heat warning, F-7 1-ph rectifier mean), redundancy.py (F-4 per-module pct), solar/sizing.py (F-1 array losses), charger_dc/sizing.py (F-11 snap margin + window note), panasonic.json + csb.json (F-3 bogus power-row removal), solar-parameters/standards help, and pin/test updates. Golden scenario A is now 38s x 11p, 1001 Ah, 62.821 min, 12 warnings. Disposition: research/engineering_notes.md section 11.6. GUI verification follow-up: main_window.py (scrollable/responsive tab/action-strip sizing and in-app UPS help entry), shell.py/pages/base.py (minimum-size and splitter policies), help_viewer.py (visible Contents/Index browser and theme-aware links), generated dark/light QSS (combo popup item states), test_gui.py and test_help_viewer.py updated. New tests/test_gui_layout_themes.py validates live light/dark menu/dropdown palettes and resizing at 1000x700/800x600/700x520; help tests validate 54 Contents entries, 38 searchable Index entries and module deep links. Only deliberate frozen hashes re-pinned: main_window.py and generated theme QSS plus the corresponding changed help-entry regression test; no engine/catalog changes. CHM topic-completeness follow-up: the six extension topics are intentionally registered in HHP/HHC/HHK; tests/test_help.py checks source manifests and links, and the help-build workflow decompiles the generated CHM and asserts all six topic paths. These re-pinned help/index/test files do not alter UPS calculations.",
   "files": {
     "phylax/catalogs/csb.json": "93de7de71241ad9663b7d712587e7530129611113e1d63010eb8e87684e61632",
     "phylax/catalogs/enersys.json": "e82e89bdf175841020450002bb5cb3e742bbc2d67a5d0ba8c9d9e67f8d4c0737",
@@ -31,9 +31,9 @@
     "phylax/gui/resources/dark.qss": "db4813d115858f83a0e07586740d68ae319df907d88ab0fc3d599463a1b00c42",
     "phylax/gui/resources/light.qss": "a7ccc10f0a7175e79dd39df79b6ac14a618331624f6e0673abeb288e297700f2",
     "phylax/gui/widgets/plot_canvas.py": "f486d730e92e4cd7fe11f769db758bad29d77018c802850cdf103131cc3491e8",
-    "phylax/help/Phylax_Help.hhc": "acc9adf5d5bbde991bcc3dcefd0eb56c193c0da80aea3af90f6b292fd38a502a",
-    "phylax/help/Phylax_Help.hhk": "0bdb55e65c7f471d1f9bb9a9ad30d4c2effe29374ed41679089822d990eec56e",
-    "phylax/help/Phylax_Help.hhp": "455f55a837118bbee5adeca807535b761fc0efd76207fd4ce9fa67eaf741f770",
+    "phylax/help/Phylax_Help.hhc": "726fd9c2abe5e1d807e4a752f966f8a194dc4bd85f6021e5473e6bfda9dbce1f",
+    "phylax/help/Phylax_Help.hhk": "c4d9ed08618b028c7537b9fef742a737544b839f0be6c34a468bdbf2d2b4ed2b",
+    "phylax/help/Phylax_Help.hhp": "bd8e345a7d19f50f138826245186b5c90420d306d3de1d7366f9a7852dca0842",
     "phylax/help/battery-parameters.html": "bda3cb798c6cf03b206638257418b9584875d2e032af83949a770b9ecab8a716",
     "phylax/help/charger-parameters.html": "3f37d8a01ef87f393322854a44771310acefe9b483594f40ff9b0b391e8dd1c6",
     "phylax/help/generator-parameters.html": "88d9de832a84d7041e7388363f8023e0006f5b46a1db367916eb3ca0451153fa",
@@ -52,7 +52,7 @@
     "tests/test_catalogs.py": "1372c7c91872effeef57d9635075bdf858c4b5bd478e0ee3f26f626f96c88540",
     "tests/test_core_edge_cases.py": "1b6a16830d0dfefe69908baef016351b5b4037d636c42d234a475fede83608ec",
     "tests/test_gui.py": "49fda7e71180dc919fbdb6a4ebf0076357601ad76f023ff4fed112c8a0a750ca",
-    "tests/test_help.py": "75a9835e943487d35a8bb2c998c035e5f94bee08330573b1b2a32b1450f1ae98",
+    "tests/test_help.py": "9cadcfe05d90c8adc9b4bfde2e46969915e3c8d46b0248611f447130bc88e49e",
     "tests/test_inrush.py": "99edd731399aa0c8b8af68458f1b6b3668f3473330b45b7faa5f18955cdbedfa",
     "tests/test_packaging.py": "0ed25401df65deb668d83ee9da1300a38cc89b24b92e47717847b96c572ebd0b",
     "tests/test_performance_curves.py": "96edcab23f9b0a28c0fcf1e3c378f4dad5770136242b1cfba43d16bb047c843d",
@@ -64,5 +64,132 @@
     "tests/test_sld.py": "1fe3145884c3244278718a6df5c6468b945426a044fc9c4d5a4029372e40ace1",
     "tests/test_ups_evidence.py": "8370df3b1f60949778c6cf2a59e73f27bd9d506cca01c42018b54f5ba294c1b2",
     "tests/test_ups_sizing.py": "1ed4b066f84fa54d8902d34009cbb11cad11ad80f86c5b9803861aaca6f003e6"
+  },
+  "approved_audit_remediations": {
+    "phylax/core/redundancy.py": {
+      "previous_sha256": "b358afcc4a5c912b89f4887d9a0ba65af7d07c8a8cbd8892c13641fc0591dc97",
+      "current_sha256": "9427cde67e487e3e6cb304a951660d29c8e3722a72b4687625b692e70e813ed0",
+      "reason": "Corrected N-scheme post-failure capacity to use remaining N-1 modules at every system size; regression test covers N=3."
+    },
+    "phylax/core/sizing.py": {
+      "previous_sha256": "cad4d321e8c00f5e17b7ebb7cbca8417e7009f58c8f89d603c7fc18b58c8d7f5",
+      "current_sha256": "656704e19bdd67ea1453e91e319f68cec27979fe1f8d43c7b38109566a2a9c98",
+      "reason": "P2 battery correction: warns that log-log discharge interpolation is an estimate, not a published test point; retains entered fraction and applied reciprocal in results/calculation audit."
+    },
+    "tests/test_core_edge_cases.py": {
+      "previous_sha256": "1b6a16830d0dfefe69908baef016351b5b4037d636c42d234a475fede83608ec",
+      "current_sha256": "d7b89033bf873e9996317996a53e7fae0d6065d694579f5b0f3a3cc2940cf0c4",
+      "reason": "Regressions cover sub-unity temperature and Kt semantics, nonfinite Peukert exponents, boolean capacities, and overflowed runtime/capacity results."
+    },
+    "tests/test_inrush.py": {
+      "previous_sha256": "99edd731399aa0c8b8af68458f1b6b3668f3473330b45b7faa5f18955cdbedfa",
+      "current_sha256": "67b9e0d04d158359184aacdf9ad1a955bdf102f56ba11569648d210d248c8d10",
+      "reason": "Updates the high-rate current evidence regression to use a 3,601 s event, intentionally just outside the new exact 60-minute CSB manufacturer current datum; verifies nearby durations are not treated as exact evidence."
+    },
+    "phylax/core/charger.py": {
+      "previous_sha256": "9422a25a1d1fb7080ae46f5e45d8278c1441ed180830cbe0280110b2d5b83b75",
+      "current_sha256": "d808f688d20b71a180fb49c53ff98751bb599e7127af51f21af303e511072e55",
+      "reason": "Allows the capacity-rate current reference to be unknown when the custom Ah rating duration is absent, while preserving the independent idealized recharge-time screen. Uses a strict boundary comparison so small positive excesses are not reported within the documented bank charge limit."
+    },
+    "phylax/gui/main_window.py": {
+      "previous_sha256": "557e13e483714f754f6a3f14b0aee00c6e4ce7152de4af37be60967645ae9566",
+      "current_sha256": "eabb2cce723447feb61b1ccebaba50023b88a0a692f21201aff8f32cc7aa0951",
+      "reason": "P2 temperature override UI explains remaining-capacity fractions below unity are inverted to required-Ah correction multipliers."
+    },
+    "phylax/report/pdf_builder.py": {
+      "previous_sha256": "2920f901fe1baa535c49eac0a25dc95719b14fd036dd2ba8787d4086c3006db9",
+      "current_sha256": "f43328cb733e4f542c45204a5e883f1e0974fc7db5cbc7e14aa79ffd8dc57f5c",
+      "reason": "Renders unknown custom-Ah rating-duration charger reference safely in PDF report output."
+    },
+    "phylax/core/standards.py": {
+      "previous_sha256": "cc1e0bef43bcada2272e4643c38386eb40bc62a035c8052e2bf0bc0df2076ab1",
+      "current_sha256": "ecb78f9bd25571f5c6866e9d9f06623eb2ac75cd1904b8aafbe5d9a10a853494",
+      "reason": "P2 battery temperature correction: sub-unity manufacturer remaining-capacity fractions are converted to reciprocal required-Ah multipliers; overflow rejected and no capacity credit granted."
+    },
+    "phylax/core/ups_sizing.py": {
+      "previous_sha256": "decdf1f697b323e6591e13007cc311bdda8943427b637bcbf3a402d10623b47d",
+      "current_sha256": "1d2eb21d069bfdc99dcf10862d90393cbcebfffb9912295df59bc1503ccc1e3f",
+      "reason": "A-1: transient warning gate now checks site-derated kVA and kW; A-9: exactly 1000 Isc/IL uses stricter lower band; A-11: disclose single-digit dynamic-class limitation."
+    },
+    "tests/test_ups_sizing.py": {
+      "previous_sha256": "1ed4b066f84fa54d8902d34009cbb11cad11ad80f86c5b9803861aaca6f003e6",
+      "current_sha256": "cc94a177f14cf395bc9f21e2e032742a0eda01c51f36196ed8ad8177d2e38cd4",
+      "reason": "A-1 site-derated transient warning boundary and A-11 single-digit dynamic-class disclosure regression. Adds an end-to-end exact site-conditions/product-rating/overload-evidence gate regression at 45 C and 3000 m."
+    },
+    "tests/test_sizing_engine.py": {
+      "previous_sha256": "d3e080beca59eaf84b2560f694b151f75a8be79739832937f0006ea1d4128143",
+      "current_sha256": "7983c2638fdb9d5119ee1cfc80d41916e898bd3db0b34ce01a1da4c7e5276455",
+      "reason": "Verifies exact manufacturer-power sizing uses the published 12HX400 60-minute datum."
+    },
+    "phylax/core/ventilation.py": {
+      "previous_sha256": "3f1cabfc0e056e8a80609eb52d461549d9595a92cf13e5d14051f173dff04c09",
+      "current_sha256": "892075604c23277420470081780c0de35430ca4128f46170d07e6730090bfc7d",
+      "reason": "A-13: disclose fixed 1.095 factor across modeled temperatures and unverified generic Flooded/Ni-Cd gassing-current defaults."
+    },
+    "phylax/core/discharge.py": {
+      "previous_sha256": "19cd76acb23ecceae60398a0948b838a7a0c174e10924deda7723e8ed21bcbde",
+      "current_sha256": "b7aa89230ea9e28de051e8150f8444e2b7e1122ad0f576faf1a19328dd9c52e5",
+      "reason": "Exact manufacturer constant-power selection now requires exact runtime and cutoff values; nearby non-covering points cannot be described as exact evidence."
+    },
+    "phylax/core/performance.py": {
+      "previous_sha256": "367abc6da45118ee40d397c55a88ca1a142bea15fca7abf3e7403e80bde0a65c",
+      "current_sha256": "4c1668fbf5370a568dcfa5b9eb285d7ded2625f7a43b5662fc2137ea2d4e8000",
+      "reason": "A-7: optional kW rating check and kW loading output; validate kW <= kVA while preserving legacy callers without kW evidence."
+    },
+    "phylax/core/battery.py": {
+      "previous_sha256": "a2822439f2ddf2438c152fe1f8c57184f5eb520745941f88acfafbee9f4e4fba",
+      "current_sha256": "672bc5cea8bcfccfb7055d7b787b30896fcc59aeb1769c301e29d1cd94034266",
+      "reason": "Priority-2 battery guards: required-Ah temperature factor normalization; discharge curves cannot rise with runtime at same cutoff; Kt factors cannot decline with duration; Peukert helpers reject bool/nonfinite/invalid exponents and nonfinite derived results."
+    },
+    "tests/test_power_engineering.py": {
+      "previous_sha256": "a1dcd14a28e17490f92c7fcb5183de96511d418fdb192dfd24304f8378091305",
+      "current_sha256": "2912533b97a84f6953d7e6bf77fa835eed8f52a78deb4e5c57e18dd2a53c48a8",
+      "reason": "Adds boundary coverage proving battery discharge tables, UPS overload/operating points, and IEEE 485 Kt factors cannot match lower runtime/load evidence as sufficient."
+    },
+    "tests/test_ups_evidence.py": {
+      "previous_sha256": "8370df3b1f60949778c6cf2a59e73f27bd9d506cca01c42018b54f5ba294c1b2",
+      "current_sha256": "8db05e00861fb812f9a0edc7dc0ca657d84a829c14c8e704b65dd6aa84bba016",
+      "reason": "A-9 exact 1000 IEEE 519 ratio conservative boundary regression."
+    },
+    "tests/test_performance_curves.py": {
+      "previous_sha256": "96edcab23f9b0a28c0fcf1e3c378f4dad5770136242b1cfba43d16bb047c843d",
+      "current_sha256": "c7debf2309f1b39052c83cd748e3764782ed77b004daa876e9e5cb97d252350d",
+      "reason": "A-7 optional UPS kW capability, load reporting, and invalid rating regression."
+    },
+    "phylax/help/generator-parameters.html": {
+      "previous_sha256": "88d9de832a84d7041e7388363f8023e0006f5b46a1db367916eb3ca0451153fa",
+      "current_sha256": "3565c81db98b999f9a82fb06677cdaddd59419fa620c0a23a8b9728cde8ec1c2",
+      "reason": "A-12 labels default 133% as legacy 2019 basis and requires adopted-edition/class verification."
+    },
+    "phylax/help/ups-parameters.html": {
+      "previous_sha256": "a652afaedeee33b3137b74ae22c59f3d6721fb33e0279df3ba46f202bff3d97a",
+      "current_sha256": "3454cad7aa9149ed8bc874e34fd112143a9ccaa863c79454b0f235b745fa250f",
+      "reason": "A-11 describes single-digit dynamic-class limitation and full-code manufacturer verification."
+    },
+    "phylax/help/battery-parameters.html": {
+      "previous_sha256": "bda3cb798c6cf03b206638257418b9584875d2e032af83949a770b9ecab8a716",
+      "current_sha256": "ed7c224e775b1639fc883e59c94f6e768aa393ae3960bdeeb35ca0e0a8467234",
+      "reason": "P2 corrects the temperature correction formula and documents reciprocal conversion from remaining-capacity fraction."
+    },
+    "tests/test_catalogs.py": {
+      "previous_sha256": "1372c7c91872effeef57d9635075bdf858c4b5bd478e0ee3f26f626f96c88540",
+      "current_sha256": "1bf473394bc7e115a79d9f5c3c1ca70f39a00a970e5863c32f6dbfc8d2e98281",
+      "reason": "Pins the verified EnerSys HX400 table values and source revision, retaining prior CSB exact-table and caveat regressions."
+    },
+    "tests/test_battery_engineering.py": {
+      "previous_sha256": "97418e35fc04aeb55fae7470396cc9ce8022cfcf4a85c29185af8731796e365b",
+      "current_sha256": "b67e300eaafa60e098e8880ad4068c0fc62bff3034cdffac870a41c80b3c6ff7",
+      "reason": "Regression rejects decreasing Kt factors across cumulative durations to prevent unsupported capacity reductions in IEEE 485 section sizing."
+    },
+    "phylax/catalogs/csb.json": {
+      "previous_sha256": "93de7de71241ad9663b7d712587e7530129611113e1d63010eb8e87684e61632",
+      "current_sha256": "9c7c7a72fc73524016ccddded5a1ca8d55395f1fde775496b720fabd810eac54",
+      "reason": "Adds CSB manufacturer discharge tables with documented model/rating caveats; GP catalog C20 discrepancies are explicitly surfaced."
+    },
+    "phylax/catalogs/enersys.json": {
+      "previous_sha256": "e82e89bdf175841020450002bb5cb3e742bbc2d67a5d0ba8c9d9e67f8d4c0737",
+      "current_sha256": "ec86e27f119e82da01c277ab546190aadd27b06329ffbccd2935e7108b3176c8",
+      "reason": "Adds only the verified 12HX400 1.67 V/cell constant-power table and its provenance; preserves existing summary data for other models and leaves unverified tables absent."
+    }
   }
 }

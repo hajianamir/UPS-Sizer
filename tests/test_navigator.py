@@ -21,7 +21,7 @@ def _theme_settings_restored():
         settings.remove(DARK_THEME_KEY)
     else:
         settings.setValue(DARK_THEME_KEY, dark)
-    ThemeManager.instance().apply()
+    ThemeManager.instance().apply_baseline()
 
 
 def test_tree_selection_drives_stack_and_title(qtbot):
@@ -53,12 +53,13 @@ def test_keyboard_navigation_moves_between_modules(qtbot):
     shell.tree.setCurrentItem(shell.tree.topLevelItem(0))
     assert shell.current_module() == "ups"
     QTest.keyClick(shell.tree, Qt.Key_Down)
+    assert shell.current_module() == "cable"
+    QTest.keyClick(shell.tree, Qt.Key_Down)
+    assert shell.current_module() == "transformer"
+    QTest.keyClick(shell.tree, Qt.Key_Down)
     assert shell.current_module() == "generator"
-    QTest.keyClick(shell.tree, Qt.Key_Down)
-    QTest.keyClick(shell.tree, Qt.Key_Down)
-    assert shell.current_module() == "solar"
     QTest.keyClick(shell.tree, Qt.Key_Up)
-    assert shell.current_module() == "charger"
+    assert shell.current_module() == "transformer"
 
 
 def test_navigation_toggle_flips_labels(qtbot):
@@ -80,14 +81,15 @@ def test_theme_round_trip_returns_to_start(qtbot, _theme_settings_restored):
     shell = ShellWindow()
     qtbot.addWidget(shell)
     assert shell.ups_window._dark is False
-    assert shell.styleSheet() == shell.ups_window.styleSheet()
+    assert shell.ups_window.styleSheet() == ""  # embedded UPS inherits shell QSS
     shell.toggle_theme()
+    qtbot.wait(10)  # queued styles are applied after ThemeManager emits
     assert shell.ups_window._dark is True
-    assert shell.styleSheet() == shell.ups_window.styleSheet()
-    assert "dark theme" in shell.styleSheet()
+    assert "dark theme" in shell.ups_window.centralWidget().styleSheet()
     shell.toggle_theme()
+    qtbot.wait(10)
     assert shell.ups_window._dark is False
-    assert "light theme" in shell.styleSheet()
+    assert "light theme" in shell.ups_window.centralWidget().styleSheet()
 
 
 def test_settings_dialog_changes_and_persists_theme(qtbot, _theme_settings_restored):

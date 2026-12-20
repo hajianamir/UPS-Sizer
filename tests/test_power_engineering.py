@@ -25,6 +25,8 @@ def test_manufacturer_constant_power_selects_parallel_strings():
     assert result['max_charge_string_voltage_v'] == pytest.approx(564)
 
 @pytest.mark.parametrize('changes, match', [({'runtime_minutes': 20}, 'manufacturer datum'),
+ ({'runtime_minutes': 60 + 5e-10}, 'manufacturer datum'),
+ ({'end_voltage_per_cell': 1.6700000005}, 'manufacturer datum'),
  ({'inverter_min_dc_voltage': 401}, 'below inverter'),
  ({'inverter_max_dc_voltage': 563}, 'exceeds inverter'),
  ({'temperature_factor': .9}, 'correction factors'),

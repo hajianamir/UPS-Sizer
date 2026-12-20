@@ -271,6 +271,7 @@ class MainWindow(QMainWindow):
         self._integer(battery_form, "series_blocks", "Series blocks (0 = auto)", 0, 0, 1000, " blocks")
         self._number(battery_form, "custom_block_voltage", "Custom block voltage (0 = catalog)", 0, 0, 2000, " V", 2, "Override only when importing or designing a custom pack; verify chemistry and BMS compatibility.")
         self._number(battery_form, "custom_block_ah", "Custom block Ah (0 = catalog)", 0, 0, 100000, " Ah", 2, "Override only with verified manufacturer data.")
+        self._number(battery_form, "custom_capacity_rating_hours", "Custom Ah rating duration (0 = unknown)", 0, 0, 1000, " h", 1, "Required to show a capacity-rate current reference for custom Ah; enter the manufacturer test duration, not desired autonomy.")
         self._number(battery_form, "inv_eff", "Inverter efficiency", 0.92, 0.01, 1, "", 3, "Battery DC power = output active power / inverter efficiency.")
         self._number(battery_form, "end_v", "End voltage per cell", 1.67, 0.1, 10, " V/cell", 3, "Manufacturer UPS cutoff; must keep string voltage above inverter DC minimum.")
         self._number(battery_form, "max_charge", "Maximum charge voltage/cell", 2.35, 0.1, 10, " V/cell", 3, "Must keep string voltage below inverter DC maximum. No equalize charge for GEL/Li-ion unless manufacturer permits.")
@@ -281,7 +282,7 @@ class MainWindow(QMainWindow):
         self._number(battery_form, "margin", "Battery design margin", 1.10, 1, 3, "", 3, "Additional battery capacity uncertainty multiplier; 1.10 = 10%. Separate from UPS growth margin.")
         self._number(battery_form, "temp", "Minimum battery ambient", 25, -50, 80, " °C", 1, "Lowest expected battery temperature; capacity falls in cold conditions.")
         self._check(battery_form, "temp_override", "Override temperature factor", False, "Use only a manufacturer-approved chemistry-specific factor.")
-        self._number(battery_form, "temp_factor", "Temperature factor", 1.0, 0.1, 10, "", 3, "Capacity multiplier; values above 1 increase required Ah.")
+        self._number(battery_form, "temp_factor", "Temperature factor", 1.0, 0.1, 10, "", 3, "Required-Ah multiplier: values ≥1 multiply required capacity; a manufacturer remaining-capacity fraction below 1 (for example 0.8) is converted to its reciprocal (1.25). Verify the factor definition in the datasheet.")
         self._check(battery_form, "peukert_override", "Override Peukert exponent", False, "Peukert is a constant-current approximation, not a UPS runtime guarantee.")
         self._number(battery_form, "peukert", "Peukert exponent", 1.15, 1, 2, "", 3, "Lead-acid commonly 1.1–1.3; LiFePO4 near 1.0–1.05. Verify selected product.")
 
@@ -619,8 +620,10 @@ class MainWindow(QMainWindow):
                 f"<b>{status}</b><br>{selected['total_modules']} × {selected['module_kva']:g} kVA "
                 f"({selected['installed_kva']:g} kVA installed) • {self.fields['redundancy'].currentText()}{preview_screen_note}<br>"
                 f"Design load {selection['demand']['design_load_kva']:.2f} kVA / {selection['demand']['design_load_kw']:.2f} kW • "
-                f"normal loading {selected['normal_load_pct']:.1f}% kVA / "
-                f"{preview_screen.get('normal_load_kw_pct', 0.0):.1f}% kW<br>"
+                f"nameplate loading {selected['normal_load_pct']:.1f}% kVA / "
+                f"{preview_screen.get('normal_load_kw_pct', 0.0):.1f}% kW • generic site-derated frame loading "
+                f"{preview_screen.get('normal_load_site_pct', 0.0):.1f}% kVA / "
+                f"{preview_screen.get('normal_load_site_kw_pct', 0.0):.1f}% kW<br>"
                 f"Governing transient {selection['demand']['governing_transient_kva']:.2f} kVA for "
                 f"{selection['demand']['governing_transient_duration_s']:g} s ({selection['demand']['governing_transient_name']})"
             )
@@ -861,6 +864,7 @@ class MainWindow(QMainWindow):
             "chemistry": self.fields["chemistry"].currentText(), "battery_model": model.model,
             "custom_block_voltage": self.fields["custom_block_voltage"].value() or None,
             "custom_block_ah": self.fields["custom_block_ah"].value() or None,
+            "custom_capacity_rating_hours": self.fields["custom_capacity_rating_hours"].value() or None,
             "series_blocks": self.fields["series_blocks"].value(), "sizing_method": self.fields["sizing_method"].currentData(),
             "inverter_efficiency": self.fields["inv_eff"].value(), "ac_efficiency": self.fields["ac_eff"].value(),
             "input_power_factor": self.fields["in_pf"].value(), "dc_min_voltage": self.fields["dc_min"].value(),
@@ -907,7 +911,8 @@ class MainWindow(QMainWindow):
             "pcc_voltage_v": "pcc_voltage", "pcc_short_circuit_current_a": "pcc_sc",
             "pcc_max_demand_current_a": "pcc_demand", "autonomy_hours": "hours",
             "autonomy_minutes": "minutes", "chemistry": "chemistry", "custom_block_voltage": "custom_block_voltage",
-            "custom_block_ah": "custom_block_ah", "series_blocks": "series_blocks", "sizing_method": "sizing_method",
+            "custom_block_ah": "custom_block_ah", "custom_capacity_rating_hours": "custom_capacity_rating_hours",
+            "series_blocks": "series_blocks", "sizing_method": "sizing_method",
             "inverter_efficiency": "inv_eff", "ac_efficiency": "ac_eff", "input_power_factor": "in_pf",
             "dc_min_voltage": "dc_min", "dc_max_voltage": "dc_max", "end_voltage_per_cell": "end_v",
             "max_charge_voltage_per_cell": "max_charge", "aging_factor": "aging", "design_margin": "margin",
@@ -1058,8 +1063,9 @@ class MainWindow(QMainWindow):
                 f"({selected['installed_kva']:g} kVA installed) • {ups['requirements']['redundancy']} • "
                 f"governed by {screen.get('governing_capacity', 'kVA')} • site derate {derate * 100:.1f}%<br>"
                 f"Design demand {ups['demand']['design_load_kva']:.2f} kVA / {ups['demand']['design_load_kw']:.2f} kW • "
-                f"normal loading {selected['normal_load_pct']:.1f}% kVA / {selected.get('normal_load_kw_pct', 0.0):.1f}% kW • "
-                f"post-failure {selected['post_failure_load_pct']:.1f}% kVA / {post_kw_text}% kW<br>"
+                f"nameplate loading {selected['normal_load_pct']:.1f}% kVA / {selected.get('normal_load_kw_pct', 0.0):.1f}% kW • "
+                f"generic site-derated frame normal/post-failure loading "
+                f"{screen.get('normal_load_site_pct', 0.0):.1f}% / {screen.get('post_failure_site_worst_pct', 0.0):.1f}%<br>"
                 f"Governing transient {ups['demand']['governing_transient_kva']:.2f} kVA for "
                 f"{ups['demand']['governing_transient_duration_s']:g} s • max battery inrush {results['inrush']['max_dc_current_a']:.1f} A"
             )
@@ -1079,7 +1085,8 @@ class MainWindow(QMainWindow):
                 f"  Status: {ups['status']} ({'manufacturer evidence' if ups['product_backed'] else 'mathematical frame screen only'})",
                 f"  Design load: {ups['demand']['design_load_kva']:.3f} kVA / {ups['demand']['design_load_kw']:.3f} kW",
                 f"  Selected: {selected['total_modules']} × {selected['module_kva']:g} kVA = {selected['installed_kva']:g} kVA installed",
-                f"  Normal loading: {selected['normal_load_pct']:.2f}%; post-failure: {selected['post_failure_load_pct']:.2f}%",
+                f"  Nameplate loading: {selected['normal_load_pct']:.2f}%; post-failure: {selected['post_failure_load_pct']:.2f}%",
+                f"  Generic site-derated frame loading: normal {screen.get('normal_load_site_pct', 0.0):.2f}%; post-failure {screen.get('post_failure_site_worst_pct', 0.0):.2f}%",
                 f"  Selection basis: {ups.get('selection_basis', selected.get('basis', 'See candidate table'))}",
                 f"  Governing transient: {ups['demand']['governing_transient_kva']:.3f} kVA / {ups['demand']['governing_transient_kw']:.3f} kW for {ups['demand']['governing_transient_duration_s']:g} s ({ups['demand']['governing_transient_name']})", "",
                 "Inrush / startup screen:",
@@ -1096,7 +1103,12 @@ class MainWindow(QMainWindow):
             ]
             for load, minutes in results["runtime"]["minutes_by_load_percent"].items():
                 lines.append(f"  {load}% load: {minutes:.1f} min")
-            lines.extend(["", "Charger:", f"  Minimum {results['charger']['min_charger_current_a']:.1f} A; 1.2C/I estimate {results['charger']['recharge_time_h']:.1f} h",
+            charger = results["charger"]
+            rate_reference = charger.get("capacity_rating_current_reference_a")
+            rate_reference_text = (f"{rate_reference:.1f} A at C{charger['capacity_rating_hours']:g}"
+                                   if rate_reference is not None else "unknown — custom Ah rating duration not supplied")
+            lines.extend(["", "Charger:", f"  Capacity-rate reference {rate_reference_text}; idealized 1.2C/I {charger['recharge_time_h']:.1f} h",
+                          f"  Battery charge-current limit: {results['charger']['battery_max_charge_current']['status']}",
                           f"  {results['charger']['estimate_warning']}", "", "Ventilation:",
                           f"  {results['ventilation']['airflow_m3h']:.2f} m³/h screening airflow; {results['ventilation']['basis']}", "", "Warnings:"])
             lines.extend(f"  • {warning}" for warning in results["warnings"])

@@ -94,9 +94,28 @@ def temperature_assessment(temp_c: float, chemistry: str, override: float | None
     if override is not None:
         if isinstance(override, bool) or not isinstance(override, (int, float)) or not math.isfinite(override) or override <= 0:
             raise ValueError("Temperature factor override must be finite and positive")
-        return {"factor": float(override), "basis": "User-supplied manufacturer factor", "override": True,
-                "warning": "User factor applicability must be verified against the selected battery datasheet.",
-                "heat_warning": None}
+        entered_factor = float(override)
+        # Values below unity are interpreted as remaining-capacity fractions;
+        # convert them to a required-Ah multiplier instead of applying a
+        # capacity credit. Values >= 1 are already correction multipliers.
+        try:
+            factor = 1.0 / entered_factor if entered_factor < 1.0 else entered_factor
+        except OverflowError as exc:
+            raise ValueError("Temperature factor correction exceeds the finite numeric range") from exc
+        if not math.isfinite(factor):
+            raise ValueError("Temperature factor correction exceeds the finite numeric range")
+        heat_warning = None
+        if temp_c >= 30 and chemistry in LEAD_ACID_CHEMISTRIES:
+            heat_warning = (f"Battery ambient {temp_c:g} C is at or above 30 C: lead-acid life roughly halves per +10 K; a "
+                            "capacity-factor override does not waive accelerated aging, cooling, ventilation or manufacturer high-temperature limits.")
+        warning = "User factor applicability and definition must be verified against the selected battery datasheet."
+        basis = "User-supplied manufacturer required-Ah multiplier"
+        if entered_factor < 1.0:
+            warning += (f" Entered {entered_factor:g} as a remaining-capacity fraction; applied reciprocal "
+                        f"{factor:g} to required Ah so the override cannot grant an unsupported capacity credit.")
+            basis = "User-supplied manufacturer remaining-capacity fraction; inverted for required-Ah correction"
+        return {"factor": factor, "entered_factor": entered_factor, "basis": basis, "override": True,
+                "warning": warning, "heat_warning": heat_warning}
     factor = temp_correction_factor(temp_c, chemistry)
     if chemistry in ("Li-ion (LiFePO4)", "Ni-Cd"):
         warning = "No generic temperature correction is bundled for this chemistry; obtain manufacturer low-temperature discharge and BMS data."

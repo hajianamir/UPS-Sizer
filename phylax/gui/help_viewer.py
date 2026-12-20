@@ -34,6 +34,12 @@ HELP_TOPICS = {
     "generator": "generator-parameters.html",
     "charger": "charger-parameters.html",
     "solar": "solar-parameters.html",
+    "motor": "extension/motor-parameters.html",
+    "cable": "extension/cable-parameters.html",
+    "transformer": "extension/transformer-parameters.html",
+    "ats": "extension/ats-parameters.html",
+    "capacitor": "extension/capacitor-parameters.html",
+    "harmonic": "extension/harmonic-parameters.html",
 }
 
 

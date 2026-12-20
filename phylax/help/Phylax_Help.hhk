@@ -43,6 +43,12 @@
 	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="peak sun hours"><PARAM NAME="Local" VALUE="solar-parameters.html#psh"></OBJECT>
 	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="energy balance"><PARAM NAME="Local" VALUE="solar-parameters.html#balance"></OBJECT>
 	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="phylax workspace"><PARAM NAME="Local" VALUE="suite-overview.html#workspace"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="ATS fault withstand"><PARAM NAME="Local" VALUE="extension/ats-parameters.html"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="cable ampacity and voltage drop"><PARAM NAME="Local" VALUE="extension/cable-parameters.html"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="capacitor correction and resonance"><PARAM NAME="Local" VALUE="extension/capacitor-parameters.html"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="harmonic filter and IEEE 519"><PARAM NAME="Local" VALUE="extension/harmonic-parameters.html"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="motor starting and torque"><PARAM NAME="Local" VALUE="extension/motor-parameters.html"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="transformer demand and K-factor"><PARAM NAME="Local" VALUE="extension/transformer-parameters.html"></OBJECT>
 </UL>
 </BODY>
 </HTML>

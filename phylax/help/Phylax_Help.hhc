@@ -75,6 +75,15 @@
 			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="NEC 690 / IEC 62548 screens"><PARAM NAME="Local" VALUE="solar-parameters.html#code"></OBJECT>
 			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Self-consumption and payback"><PARAM NAME="Local" VALUE="solar-parameters.html#economics"></OBJECT>
 		</UL>
+		<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Additional screening modules"><PARAM NAME="Local" VALUE="suite-overview.html#modules"></OBJECT>
+		<UL>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Motor sizing"><PARAM NAME="Local" VALUE="extension/motor-parameters.html"></OBJECT>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Cable sizing"><PARAM NAME="Local" VALUE="extension/cable-parameters.html"></OBJECT>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Transformer sizing"><PARAM NAME="Local" VALUE="extension/transformer-parameters.html"></OBJECT>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="ATS sizing"><PARAM NAME="Local" VALUE="extension/ats-parameters.html"></OBJECT>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Capacitor bank sizing"><PARAM NAME="Local" VALUE="extension/capacitor-parameters.html"></OBJECT>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Harmonic filter sizing"><PARAM NAME="Local" VALUE="extension/harmonic-parameters.html"></OBJECT>
+		</UL>
 	</UL>
 </UL>
 </BODY>

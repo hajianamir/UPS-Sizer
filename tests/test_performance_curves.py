@@ -25,6 +25,20 @@ def test_performance_exact_datum_and_energy():
         assess_performance(product, load_kva=50, output_power_factor=.9, annual_hours=1000, conditions_match=False)
 
 
+def test_performance_screen_checks_optional_active_power_rating():
+    with pytest.raises(ValidationError, match="rated kW cannot exceed rated kVA"):
+        UPSPerformance(**(DATA | {"rating_kw": 101.0}))
+    product = UPSPerformance(**(DATA | {"rating_kw": 40.0}))
+    with pytest.raises(ValueError, match="nominal kW rating"):
+        assess_performance(product, load_kva=50, output_power_factor=.9,
+                           annual_hours=1000, conditions_match=True)
+    under_kw = UPSPerformance(**(DATA | {"rating_kw": 50.0}))
+    result = assess_performance(under_kw, load_kva=50, output_power_factor=.9,
+                                annual_hours=1000, conditions_match=True)
+    assert result["load_kw_percent"] == pytest.approx(90)
+    assert result["output_kw_rating"] == 50
+
+
 def test_overload_requires_matching_point_and_conditions():
     product = UPSPerformance(**DATA)
     assert check_overload(product, load_percent=150, duration_seconds=60, conditions_match=True)['status'] == 'within_published_duration'

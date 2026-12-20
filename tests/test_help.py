@@ -1,5 +1,6 @@
+import posixpath
 import re
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -26,14 +27,32 @@ def test_html_help_project_lists_all_topics_and_packaging_bundles_help():
     for filename in ("index.html", "quick-help.html", "ups-parameters.html", "battery-parameters.html", "standards.html", "product-evidence.html", "styles.css"):
         assert filename in project
         assert (HELP / filename).is_file()
+    extension_topics = (
+        "extension/motor-parameters.html",
+        "extension/cable-parameters.html",
+        "extension/transformer-parameters.html",
+        "extension/ats-parameters.html",
+        "extension/capacitor-parameters.html",
+        "extension/harmonic-parameters.html",
+    )
+    contents = (HELP / "Phylax_Help.hhc").read_text(encoding="utf-8")
+    index = (HELP / "Phylax_Help.hhk").read_text(encoding="utf-8")
+    for topic in extension_topics:
+        assert topic in project, f"CHM project does not compile {topic}"
+        assert (HELP / topic).is_file(), topic
+        assert f'VALUE="{topic}"' in contents, f"CHM contents omit {topic}"
+        assert f'VALUE="{topic}"' in index, f"CHM index omits {topic}"
     for relative in ("build/phylax.spec", "packaging/phylax.spec"):
         assert '"phylax/help"' in (ROOT / relative).read_text(encoding="utf-8")
     assert "help/*.chm" in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
 
 
 def test_html_help_links_anchors_and_chm_maps_resolve():
-    pages = {path.name: path.read_text(encoding="utf-8") for path in HELP.glob("*.html")}
-    assets = {path.name for path in HELP.glob("*.css")}
+    pages = {
+        path.relative_to(HELP).as_posix(): path.read_text(encoding="utf-8")
+        for path in HELP.rglob("*.html")
+    }
+    assets = {path.relative_to(HELP).as_posix() for path in HELP.rglob("*.css")}
     for filename, text in pages.items():
         targets = re.findall(r'(?:href|src)="([^"]+)"', text)
         for target in targets:
@@ -43,10 +62,11 @@ def test_html_help_links_anchors_and_chm_maps_resolve():
             if not path_part:
                 assert anchor in re.findall(r'\bid="([^"]+)"', text), (filename, target)
                 continue
-            assert path_part in pages or path_part in assets, (filename, target)
+            resolved = posixpath.normpath(str(PurePosixPath(filename).parent / path_part))
+            assert resolved in pages or resolved in assets, (filename, target)
             if anchor:
-                assert path_part in pages, (filename, target)
-                assert anchor in re.findall(r'\bid="([^"]+)"', pages[path_part]), (filename, target)
+                assert resolved in pages, (filename, target)
+                assert anchor in re.findall(r'\bid="([^"]+)"', pages[resolved]), (filename, target)
     project = (HELP / "Phylax_Help.hhp").read_text(encoding="utf-8")
     for filename in pages:
         assert filename in project

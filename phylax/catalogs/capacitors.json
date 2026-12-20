@@ -1,0 +1,48 @@
+{
+  "catalog_metadata": {
+    "source_type": "standard-rating screening series",
+    "normative_data": false
+  },
+  "ratings_kvar": [
+    5,
+    10,
+    15,
+    20,
+    25,
+    30,
+    50,
+    75,
+    100,
+    150,
+    200,
+    300,
+    400,
+    500,
+    600,
+    800,
+    1000
+  ],
+  "voltage_ratings_v": [
+    240,
+    400,
+    415,
+    440,
+    480,
+    525,
+    600,
+    690,
+    1000,
+    1200
+  ],
+  "detuning_percent": [
+    5.67,
+    7.0,
+    14.0
+  ],
+  "ieee18_screening_limits_pct": {
+    "rms_voltage": 110,
+    "peak_voltage": 120,
+    "rms_current": 135,
+    "kvar": 135
+  }
+}

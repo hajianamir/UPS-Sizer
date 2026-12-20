@@ -2,9 +2,11 @@
 import json
 
 import pytest
+from pydantic import ValidationError
 
 from phylax.core.charger_dc import ChargerInput
 from phylax.core.generator import GeneratorInput
+from phylax.core.motor import MotorInput
 from phylax.core.solar import SolarInput
 from phylax.core.workspace import WORKSPACE_VERSION, load_workspace, save_workspace
 
@@ -75,3 +77,15 @@ def test_legacy_powersizer_format_still_loads(tmp_path):
 def test_save_validates_sections(tmp_path):
     with pytest.raises(Exception, match="load"):
         save_workspace(tmp_path / "x.phylax", generator={"load_kw": -1})
+
+
+def test_motor_workspace_section_round_trips_and_validates(tmp_path):
+    path = tmp_path / "motor.phylax"
+    motor = MotorInput(project_name="Workspace motor", application="belt-conveyor")
+    save_workspace(path, motor=motor)
+    restored = load_workspace(path)
+    assert restored["modules"]["motor"] == motor
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["modules"]["motor"]["project_name"] == "Workspace motor"
+    with pytest.raises(ValidationError):
+        save_workspace(tmp_path / "invalid.phylax", motor={"voltage_v": -1})

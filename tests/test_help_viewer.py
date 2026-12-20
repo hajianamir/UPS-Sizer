@@ -1,5 +1,7 @@
 """Help resolution/opening, shell/page entry points, launch verification."""
 import json
+import os
+import subprocess
 import sys
 import types
 from pathlib import Path
@@ -213,6 +215,12 @@ def test_shell_help_menu_lists_topics_and_about(qtbot, monkeypatch):
         "Generator parameters",
         "Charger parameters",
         "Solar parameters",
+        "Motor parameters",
+        "Cable parameters",
+        "Transformer parameters",
+        "ATS parameters",
+        "Capacitor bank parameters",
+        "Harmonic and filter parameters",
         "About Phylax",
     ]
     calls = []
@@ -220,7 +228,8 @@ def test_shell_help_menu_lists_topics_and_about(qtbot, monkeypatch):
     by_text = {action.text(): action for action in help_menu.actions()}
     by_text["Engineering help"].trigger()
     by_text["Solar parameters"].trigger()
-    assert calls == ["suite", "solar"]
+    by_text["Motor parameters"].trigger()
+    assert calls == ["suite", "solar", "motor"]
     abouts = []
     monkeypatch.setattr(shell_module, "QMessageBox", types.SimpleNamespace(about=lambda *args: abouts.append(args)))
     by_text["About Phylax"].trigger()
@@ -240,13 +249,24 @@ def test_module_pages_have_help_buttons(qtbot, monkeypatch):
 
 
 def test_gui_launch_test_navigates_all_modules_and_resolves_help(tmp_path):
-    from phylax.__main__ import run_gui_launch_test
-
     output = tmp_path / "gui_launch_result.json"
-    assert run_gui_launch_test(output) == 0
+    env = os.environ.copy()
+    env.setdefault("QT_QPA_PLATFORM", "offscreen")
+    env["PYTHONFAULTHANDLER"] = "1"
+    completed = subprocess.run(
+        [sys.executable, "-m", "phylax", "--gui-launch-test", "--output-dir", str(tmp_path)],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=90,
+    )
+    assert completed.returncode == 0, completed.stdout + "\\n" + completed.stderr
     data = json.loads(output.read_text(encoding="utf-8"))
     assert data["status"] == "PASS"
-    assert data["modules_navigated"] == ["ups", "generator", "charger", "solar"]
+    assert data["modules_navigated"] == [
+        "ups", "generator", "charger", "solar", "motor",
+        "cable", "transformer", "ats", "capacitor", "harmonic",
+    ]
     assert data["theme_toggle_restored"] is True
     assert data["ups_embedded"] is True
     assert data["help_resolved_exists"] is True

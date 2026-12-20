@@ -109,8 +109,8 @@
 <article class="parameter" id="temperature">
 <h3>Minimum battery ambient and temperature factor</h3>
 <p><span class="meta">Physical meaning</span><br>The lowest expected battery temperature and the corresponding capacity correction.</p>
-<div class="formula">C<sub>hot-rated</sub> ≈ C<sub>required at temperature</sub> / k<sub>temp</sub> &nbsp;&nbsp; (when k<sub>temp</sub> &lt; 1)</div>
-<p><span class="meta">Effect on sizing</span><br>Cold reduces available lead-acid capacity and increases required Ah; high temperature may shorten life. The engine uses transparent chemistry tables and can accept an explicit manufacturer override.</p>
+<div class="formula">C<sub>design</sub> = C<sub>base</sub> × k<sub>age</sub> × k<sub>temp,required-Ah</sub> × k<sub>margin</sub></div>
+<p><span class="meta">Effect on sizing</span><br>Cold reduces available lead-acid capacity and increases required Ah; high temperature may shorten life. The override is applied as a required-Ah multiplier (≥1). If the manufacturer gives a remaining-capacity fraction below 1, the engine converts it to its reciprocal before sizing (for example, 0.8 → 1.25), so it cannot be applied as a capacity credit. Confirm the source factor's definition and the selected product curve.</p>
 <p><span class="meta">Evidence</span><br>Use the battery manufacturer's temperature curves. Room air temperature may differ from battery temperature.</p>
 </article>
 

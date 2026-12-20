@@ -41,9 +41,14 @@ def modules_needed(load_kva: float, module_kva: float, scheme: str) -> dict:
             {"state": "One module failed, no bus transfer", "available_modules": total - 1, "load_pct": single_pct},
             {"state": "One complete bus lost, all load transferred", "available_modules": per_bus, "load_pct": post_pct},
         ]
-    # N has no redundant path: a module failure is an outage even though the
-    # surviving-capacity arithmetic would divide by the original N capacity.
-    overload = (post_pct is not None and post_pct > 100) or (buses == 1 and lost == 0 and single_pct is None)
+    # N sizing consumes all required modules by definition; a single failed
+    # module must be assessed against the remaining N-1 units (including when
+    # N > 1), not against the unchanged normal nameplate capacity.
+    if normalized == "N":
+        post_pct = single_pct
+        overload = single_pct is None or single_pct > 100
+    else:
+        overload = post_pct is None or post_pct > 100
     return {
         "warning": "Capacity estimate assumes equal sharing and full transfer; it does not verify transfer capability or uninterrupted service.",
         "scheme": normalized, "base_modules": base, "total_modules": total, "buses": buses,

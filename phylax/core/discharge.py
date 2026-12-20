@@ -58,7 +58,7 @@ def size_constant_power(*, output_power_w: float, inverter_efficiency: float,
         t = _positive(row['runtime_minutes'], 'table runtime_minutes')
         v = _positive(row['end_voltage_per_cell'], 'table end_voltage_per_cell')
         w = _positive(row['watts_per_block'], 'table watts_per_block')
-        if math.isclose(t, runtime, rel_tol=1e-9, abs_tol=1e-9) and math.isclose(v, end_v, rel_tol=1e-9, abs_tol=1e-9):
+        if t == runtime and v == end_v:
             matches.append(w)
     if len(matches) != 1:
         raise ValueError('exactly one manufacturer datum is required for runtime and end voltage')

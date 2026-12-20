@@ -126,7 +126,7 @@ def test_snapshot_metric_calibration(qtbot, tmp_path):
             settings.remove(DARK_THEME_KEY)
         else:
             settings.setValue(DARK_THEME_KEY, saved_dark)
-        ThemeManager.instance().apply()
+        ThemeManager.instance().apply_baseline()
 
     font_swap = _distance(_signature(base), _signature(swapped))
     theme_flip = _distance(_signature(base), _signature(dark))

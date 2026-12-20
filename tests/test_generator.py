@@ -29,21 +29,39 @@ def test_starting_kva_uses_six_times_flc_default():
     assert "6x" in result["starting_steps"][0]["basis"]
 
 
-def test_acceptance_b_motor_starting_selects_400kva_frame():
-    # Max-of-checks method: 172.5 kVA continuous nameplate, then dip-driven
-    # upsizing from 200 kVA to 400 kVA for the 357.9 kVA worst starting step.
+def test_diversity_factor_does_not_remove_motor_share_of_other_running_load():
+    motor_run = math.sqrt(3) * 400 * 100 / 1000
+    result = size_generator(GeneratorInput(
+        load_kva=100 + motor_run, power_factor=.8, diversity_factor=.8,
+        motor_mode="flc", motor_flc_a=100,
+    ))
+    expected = (100 * .8) + 6 * motor_run
+    assert result["starting_steps"][0]["step_kva"] == pytest.approx(expected)
+    assert result["starting_steps"][0]["step_kva"] > .8 * (100 + motor_run) - motor_run + 6 * motor_run
+
+
+def test_acceptance_b_motor_starting_uses_incremental_step_for_voltage_dip():
+    # The motor contributes 207.8 kVA above its running load. Existing base
+    # load is not part of the incremental transient step. Continuous sizing
+    # governs at 200 kVA; the simplified 15% dip screen is under its limit.
     result = size_generator(GeneratorInput(
         load_kw=120, power_factor=0.8, motor_mode="flc", motor_flc_a=60,
         application_class="NEC700", fuel_type="diesel"))
     assert result["running_kva"] == pytest.approx(150.0)
     assert result["continuous_nameplate_kva"] == pytest.approx(150.0 * 1.15)
     assert result["governing_capacity"] == "kVA (alternator)"
-    assert result["worst_step_kva"] == pytest.approx(150.0 - math.sqrt(3) * 400 * 60 / 1000 + 6 * math.sqrt(3) * 400 * 60 / 1000)
-    assert result["dip_driven_upsizing"] is True
-    assert result["selected_rating_kva"] == 400
-    assert result["voltage_dip"]["estimated_dip_pct"] == pytest.approx(11.83, rel=1e-2)
+    motor_run_kva = math.sqrt(3) * 400 * 60 / 1000
+    assert result["worst_step_kva"] == pytest.approx(150.0 - motor_run_kva + 6 * motor_run_kva)
+    assert result["worst_step_increment_kva"] == pytest.approx(5 * motor_run_kva)
+    assert result["dip_driven_upsizing"] is False
+    assert result["selected_rating_kva"] == 200
+    expected_dip = 100 * (5 * motor_run_kva) / (5 * motor_run_kva + 200 / .15)
+    assert result["voltage_dip"]["estimated_dip_pct"] == pytest.approx(expected_dip)
     assert result["voltage_dip"]["within_limit"] is True
-    assert result["fuel"]["rate_per_hour"] == pytest.approx(320 * 0.025 + 120 * 0.26)
+    assert result["step_load_pct"] == pytest.approx(100 * 5 * motor_run_kva / 200)
+    assert result["step_load_within_limit"] is False
+    assert result["transient_screen_status"] == "review_required"
+    assert result["fuel"]["rate_per_hour"] == pytest.approx(160 * 0.025 + 120 * 0.26)
 
 
 def test_acceptance_c_light_running_load_warns_wet_stacking():
@@ -99,7 +117,7 @@ def test_step_load_violation_warns():
     result = size_generator(GeneratorInput(
         load_kw=10, motor_mode="kva", motor_starting_kva=300, step_load_limit_pct=50))
     assert result["step_load_pct"] > 50
-    assert any("Single step" in warning for warning in result["warnings"])
+    assert any("Incremental starting step" in warning for warning in result["warnings"])
 
 
 def test_nonlinear_load_warns():
@@ -142,6 +160,45 @@ def test_no_standard_rating_raises():
         size_generator(GeneratorInput(load_kva=5000, standard_ratings_kva=[100]))
 
 
+def test_generator_rating_dip_and_step_checks_do_not_hide_small_excesses():
+    rating = size_generator(GeneratorInput(
+        load_kva=100 + 5e-10, power_factor=.8, future_margin_pct=0,
+        standard_ratings_kva=[100, 150],
+    ))
+    assert rating["selected_rating_kva"] == 150
+
+    step = size_generator(GeneratorInput(
+        load_kw=10, motor_mode="kva", motor_starting_kva=50 + 5e-10,
+        future_margin_pct=0, standard_ratings_kva=[100],
+        step_load_limit_pct=50, dip_limit_pct=100,
+    ))
+    assert step["step_load_pct"] > 50
+    assert step["step_load_within_limit"] is False
+    assert step["transient_screen_status"] == "review_required"
+
+    exact_limit = 15 + 5e-10
+    start_kva = exact_limit * (100 / .15) / (100 - exact_limit)
+    dip = estimate_voltage_dip(starting_kva=start_kva, rated_kva=100,
+                               subtransient_reactance_pu=.15, dip_limit_pct=15)
+    assert dip["estimated_dip_pct"] > 15
+    assert dip["within_limit"] is False
+
+    duty = size_generator(GeneratorInput(
+        load_kva=70 + 5e-10, power_factor=.8, genset_power_factor=.8,
+        future_margin_pct=0, standard_ratings_kva=[100], rating_class="ESP",
+    ))
+    assert duty["engine_loading_pct"] > 70
+    assert any("average-load screening guideline" in warning for warning in duty["warnings"])
+
+    hours = size_generator(GeneratorInput(
+        load_kva=10, future_margin_pct=0, standard_ratings_kva=[100],
+        rating_class="ESP", operating_hours_per_day=200 / 365 + 5e-13,
+        operating_days_per_year=365,
+    ))
+    assert hours["annual_operating_hours"] > 200
+    assert any("exceeds the ESP screening cap" in warning for warning in hours["warnings"])
+
+
 def test_engine_kw_governs_at_high_power_factor():
     result = size_generator(GeneratorInput(load_kw=100, power_factor=1.0))
     assert result["governing_capacity"] == "kW (engine)"
@@ -161,6 +218,40 @@ def test_star_delta_preset_halves_dol_starting():
 def test_custom_starting_method_requires_multiple():
     with pytest.raises(ValueError, match="custom starting multiple"):
         GeneratorInput(load_kw=100, motor_mode="flc", motor_flc_a=60, starting_method="custom")
+    with pytest.raises(ValueError):
+        GeneratorInput(load_kw=100, motor_mode="flc", motor_flc_a=60,
+                       starting_method="custom", starting_multiple=.9)
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"starting_kva": math.nan, "rated_kva": 100, "subtransient_reactance_pu": .15, "dip_limit_pct": 15},
+    {"starting_kva": 10, "rated_kva": math.inf, "subtransient_reactance_pu": .15, "dip_limit_pct": 15},
+    {"starting_kva": 10, "rated_kva": 100, "subtransient_reactance_pu": 0, "dip_limit_pct": 15},
+    {"starting_kva": 10, "rated_kva": 100, "subtransient_reactance_pu": .15, "dip_limit_pct": 101},
+])
+def test_voltage_dip_rejects_nonphysical_or_nonfinite_inputs(kwargs):
+    with pytest.raises(ValueError):
+        estimate_voltage_dip(**kwargs)
+
+
+def test_generator_engine_and_alternator_loading_use_correct_power_bases():
+    light_engine_load = size_generator(GeneratorInput(
+        load_kva=50, power_factor=.4, genset_power_factor=.8,
+        future_margin_pct=0, standard_ratings_kva=[100], fuel_type="natural-gas"))
+    assert light_engine_load["alternator_loading_pct"] == pytest.approx(50)
+    assert light_engine_load["engine_loading_pct"] == pytest.approx(25)
+    assert light_engine_load["loading_pct"] == pytest.approx(50)  # legacy kVA basis retained
+    assert any("Engine loading 25.0%" in warning and "wet stacking" in warning
+               for warning in light_engine_load["warnings"])
+    assert any("part-load gas efficiency" in warning for warning in light_engine_load["warnings"])
+
+    high_engine_load = size_generator(GeneratorInput(
+        load_kva=65, power_factor=1.0, genset_power_factor=.8,
+        future_margin_pct=0, standard_ratings_kva=[100], rating_class="PRP"))
+    assert high_engine_load["alternator_loading_pct"] == pytest.approx(65)
+    assert high_engine_load["engine_loading_pct"] == pytest.approx(81.25)
+    assert any("Engine kW loading 81.2%" in warning and "PRP average-load" in warning
+               for warning in high_engine_load["warnings"])
 
 
 def test_multi_motor_sequential_steps_largest_first():
@@ -174,7 +265,10 @@ def test_multi_motor_sequential_steps_largest_first():
     base_other = 200 - m1_run - m2_run
     assert steps[0]["step_kva"] == pytest.approx(base_other + 6 * m1_run)
     assert steps[1]["step_kva"] == pytest.approx(base_other + m1_run + 2 * m2_run)
+    assert steps[0]["increment_kva"] == pytest.approx(5 * m1_run)
+    assert steps[1]["increment_kva"] == pytest.approx(m2_run)
     assert result["worst_step_kva"] == pytest.approx(steps[0]["step_kva"])
+    assert result["worst_step_increment_kva"] == pytest.approx(steps[0]["increment_kva"])
 
 
 def test_esp_rating_class_enforces_hours_and_average_load():
@@ -201,7 +295,16 @@ def test_tank_sizing_uses_rated_load_and_margin():
     full_rate = 120 * 0.025 + 120 * 0.26  # 150 kVA frame at 0.8 PF, full rated kW
     assert result["tank"]["full_load_rate"] == pytest.approx(full_rate)
     assert result["tank"]["required_tank"] == pytest.approx(full_rate * 48 * 1.33)
-    assert any("NFPA 110" in warning for warning in result["warnings"])
+    assert any("legacy NFPA 110-2019 screening basis" in warning
+               and "not a determination under the 2025 edition" in warning
+               for warning in result["warnings"])
+
+
+def test_generic_generator_temperature_slope_is_explicitly_not_oem_data():
+    result = size_generator(GeneratorInput(load_kva=100, ambient_c=45))
+    assert any("editable generic slope (default 2%/C above 40 C)" in warning
+               and "may materially overstate derating" in warning
+               for warning in result["warnings"])
 
 
 def test_part_load_fuel_curve_adds_no_load_term():

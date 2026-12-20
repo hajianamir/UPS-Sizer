@@ -1,28 +1,36 @@
 """Modern interface contract: Fusion baseline, icons, headers, themes."""
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QToolBar
+from PySide6.QtWidgets import QLabel, QPushButton, QToolBar
 
 from phylax.gui.main_window import MainWindow
 from phylax.gui.pages import ChargerPage, GeneratorPage, SolarPage
-from phylax.gui.shell import ShellWindow
+from phylax.gui.shell import MODULES, ShellWindow
 
 RESOURCES = Path(__file__).resolve().parent.parent / "phylax" / "gui" / "resources"
 
 
-def test_configure_application_sets_modern_baseline(qtbot):
-    from phylax.__main__ import configure_application
-
-    app = QApplication.instance()
-    assert app is not None
-    previous = app.style().objectName()
-    try:
-        configure_application(app)
-        assert app.style().objectName() == "fusion"
-        assert app.font().family() == "Segoe UI"
-    finally:
-        app.setStyle(previous)
+def test_configure_application_sets_modern_baseline():
+    # Changing QApplication's base style after pytest has created and styled
+    # many widgets can invalidate Qt's per-widget stylesheet proxies. Verify
+    # the real initialization path in a clean process instead.
+    code = (
+        "from PySide6.QtWidgets import QApplication; "
+        "from phylax.__main__ import configure_application; "
+        "app=QApplication([]); configure_application(app); "
+        "print(app.style().objectName() + '|' + app.font().family())"
+    )
+    env = os.environ.copy()
+    env.setdefault("QT_QPA_PLATFORM", "offscreen")
+    result = subprocess.run(
+        [sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=30
+    )
+    assert result.returncode == 0, result.stdout + "\\n" + result.stderr
+    assert result.stdout.strip().endswith("fusion|Segoe UI")
 
 
 def test_shell_toolbar_has_icons_and_single_status_bar(qtbot):
@@ -45,8 +53,8 @@ def test_shell_toolbar_has_icons_and_single_status_bar(qtbot):
 def test_navigation_items_have_module_markers(qtbot):
     shell = ShellWindow()
     qtbot.addWidget(shell)
-    assert shell.tree.topLevelItemCount() == 4
-    for index in range(4):
+    assert shell.tree.topLevelItemCount() == 5
+    for index in range(len(MODULES)):
         assert not shell.tree.topLevelItem(index).icon(0).isNull()
 
 

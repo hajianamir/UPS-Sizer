@@ -156,7 +156,7 @@ def test_no_product_catalog_needed_when_evidence_not_required():
     assert not any("No UPS product catalog" in warning for warning in result["warnings"])
 
 
-@pytest.mark.parametrize("ratio,expected", [(10, 4), (20, 7), (50, 10), (100, 12), (1000, 15)])
+@pytest.mark.parametrize("ratio,expected", [(10, 4), (20, 7), (50, 10), (100, 12), (1000, 12)])
 def test_ieee_519_ratio_boundaries(ratio, expected):
     limits = ieee519_current_limits(pcc_voltage_v=400, short_circuit_current_a=ratio * 100, max_demand_current_a=100)
     assert limits["individual_limits_pct"]["2<=h<11"] == expected
@@ -172,3 +172,10 @@ def test_ieee_519_above_highest_ratio_boundary_uses_last_published_row():
     limits = ieee519_current_limits(pcc_voltage_v=400, short_circuit_current_a=200000, max_demand_current_a=100)
     assert limits["individual_limits_pct"]["2<=h<11"] == 15
     assert limits["tdd_limit_pct"] == 20
+
+
+def test_ieee_519_exactly_1000_ratio_uses_stricter_lower_band():
+    limits = ieee519_current_limits(pcc_voltage_v=400, short_circuit_current_a=100000, max_demand_current_a=100)
+    assert limits["isc_il_ratio"] == 1000
+    assert limits["individual_limits_pct"]["2<=h<11"] == 12
+    assert limits["tdd_limit_pct"] == 15

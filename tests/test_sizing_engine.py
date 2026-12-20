@@ -36,6 +36,14 @@ def test_acceptance_a_single_phase_commercial():
     assert result["battery"]["total_blocks"] == result["battery"]["series_blocks"] * result["battery"]["parallel_strings"]
 
 
+def test_heuristic_battery_voltage_outside_manual_window_is_disclosed():
+    result = calculate_sizing(config(), battery("CSB HR1234W"))
+    assert any("heuristic" in warning and "clamped to a feasible series count" in warning
+               for warning in result["warnings"])
+    assert 180 <= result["battery"]["end_string_voltage_v"] <= 480
+    assert result["battery"]["max_charge_string_voltage_v"] <= 480
+
+
 def test_acceptance_b_three_phase_industrial():
     cfg = config("EnerSys DataSafe 12HX540", load_kva=200, input_phases=3, output_phases=3,
                  input_voltage=400, output_voltage=400, industrial=True, topology="transformer-based",
@@ -77,12 +85,23 @@ def test_acceptance_d_autonomy_hours_and_linear_energy_scaling():
 
 
 def test_acceptance_e_undersized_charger_warns_and_actual_time_is_unknown():
-    result = calculate_sizing(config(charger_current_a=10, custom_block_ah=200), battery("CSB HR1234W"))
+    result = calculate_sizing(config(charger_current_a=10, custom_block_ah=200,
+                                     custom_capacity_rating_hours=20), battery("CSB HR1234W"))
     assert result["charger"]["ok"] is False
+    assert result["charger"]["capacity_rating_hours"] == 20
+    assert result["charger"]["min_charger_current_a"] == pytest.approx(200 * result["battery_sizing"]["parallel_strings"] / 20)
     assert result["charger"]["min_charger_current_a"] > 10
     assert result["charger"]["recharge_time_h"] >= 24
     assert "Unknown" in result["charger"]["actual_recharge_time"]
     assert any("charger" in warning.lower() for warning in result["warnings"])
+
+
+def test_custom_capacity_without_rating_duration_does_not_claim_rate_reference():
+    result = calculate_sizing(config(charger_current_a=10, custom_block_ah=200), battery("CSB HR1234W"))
+    assert result["charger"]["capacity_rating_hours"] is None
+    assert result["charger"]["capacity_rating_current_reference_a"] is None
+    assert result["charger"]["ok"] is None
+    assert any("rating duration was not supplied" in warning for warning in result["warnings"])
 
 
 def test_acceptance_f_temperature_derating_increases_ah():
@@ -105,10 +124,69 @@ def test_runtime_decreases_monotonically_with_load():
     assert all(left > right for left, right in zip(values, values[1:]))
 
 
+def test_enersys_hx400_uses_exact_published_sixty_minute_datum():
+    model = battery("EnerSys DataSafe 12HX400")
+    result = calculate_sizing(
+        config(model.model, autonomy_hours=1, autonomy_minutes=0, sizing_method="manufacturer-power"), model,
+    )
+    evidence = result["battery"]["manufacturer_power"]
+    assert evidence["runtime_minutes"] == 60
+    assert evidence["watts_per_block"] == pytest.approx(136.1 * 6)
+    assert evidence["basis"] == "Exact manufacturer power datum"
+    assert "EMEA-EN-PD-DS-HX-HX-0223" in evidence["source_revision"]
+
+
+def test_csb_gp_catalog_rows_drive_exact_manufacturer_power_sizing():
+    models = ["CSB GP1272", "CSB GP12120", "CSB GP12170", "CSB GP12260",
+              "CSB GP12340", "CSB GP12400", "CSB GP121000"]
+    for model in models:
+        result = calculate_sizing(
+            config(model, autonomy_minutes=15, sizing_method="manufacturer-power"),
+            battery(model),
+        )
+        evidence = result["battery"]["manufacturer_power"]
+        assert evidence["runtime_minutes"] == 15
+        assert evidence["basis"] == "Exact manufacturer power datum"
+        assert evidence["source_revision"] == "RA240531 GP Extended Discharge Tables"
+        assert result["battery"]["sizing_method"] == "manufacturer-power"
+        assert any("manufacturer transcribed with rating caveat" in warning
+                   for warning in result["warnings"])
+        assert "20-hour table endpoint differs" in result["battery"]["selected"]["notes"]
+
+
 def test_manufacturer_runtime_outside_table_falls_back_in_auto():
     result = calculate_sizing(config(autonomy_hours=4, autonomy_minutes=0), battery("CSB HR1234W"))
     assert result["battery"]["sizing_method"] == "energy-peukert"
     assert any("falling back" in warning for warning in result["warnings"])
+
+
+def test_manufacturer_power_datum_does_not_round_runtime_or_cutoff_to_exact():
+    from phylax.core.sizing import _interpolate_power
+
+    rows = [
+        {"runtime_minutes": 15.0, "end_voltage_per_cell": 1.67, "watts_per_block": 206.0},
+        {"runtime_minutes": 30.0, "end_voltage_per_cell": 1.67, "watts_per_block": 119.0},
+        {"runtime_minutes": 60.0, "end_voltage_per_cell": 1.67, "watts_per_block": 68.9},
+    ]
+    watts, basis = _interpolate_power(rows, 60 + 5e-7, 1.67)
+    assert watts is None and "outside published" in basis
+    watts, basis = _interpolate_power(rows, 30 + 5e-7, 1.67)
+    assert basis == "Log-log interpolation between manufacturer power rows"
+    assert watts < 119
+    assert _interpolate_power(rows, 30, 1.671)[0] is None
+
+
+def test_interpolated_manufacturer_runtime_is_disclosed_as_estimate():
+    result = calculate_sizing(
+        # 22 minutes is intentionally between the newly transcribed 20- and
+        # 30-minute manufacturer test points.
+        config(autonomy_minutes=22, sizing_method="manufacturer-power"),
+        battery("CSB HR1234W"),
+    )
+    assert result["battery"]["manufacturer_power"]["basis"] == "Log-log interpolation between manufacturer power rows"
+    assert any("not an exact manufacturer test point" in warning
+               and "Confirm the interpolated capacity" in warning
+               for warning in result["warnings"])
 
 
 def test_manufacturer_method_blocks_unpublished_runtime():
@@ -136,14 +214,37 @@ def test_ieee485_duty_cycle_with_user_kt_factors():
     assert result["battery"]["duty_cycle"]["required_ah"] > 0
 
 
+def test_duty_cycle_cannot_be_shorter_than_autonomy_within_float_tolerance():
+    with pytest.raises(ValueError, match="durations must add up"):
+        config(autonomy_hours=1, autonomy_minutes=0, sizing_method="ieee485-duty-cycle",
+               duty_cycle=[{"load_kva": 10, "duration_min": 60 - 5e-7}],
+               kt_factors={"60": 2.2})
+
+
 def test_temperature_override_and_basis():
     assessment = temperature_assessment(0, "VRLA/AGM")
     assert assessment["factor"] == pytest.approx(1.176)
     override = temperature_assessment(0, "VRLA/AGM", 1.4)
     assert override["factor"] == 1.4 and override["override"] is True
+    remaining = temperature_assessment(0, "VRLA/AGM", .8)
+    assert remaining["factor"] == pytest.approx(1.25)
+    assert remaining["entered_factor"] == pytest.approx(.8)
     lithium = temperature_assessment(0, "Li-ion (LiFePO4)")
     assert lithium["factor"] == 1.0
     assert "manufacturer" in lithium["warning"].lower()
+
+
+def test_remaining_capacity_temperature_override_increases_required_ah():
+    model = "CSB HR1234W"
+    baseline = calculate_sizing(config(model, sizing_method="energy-linear"), battery(model))
+    corrected = calculate_sizing(config(model, sizing_method="energy-linear",
+                                        temperature_factor_override=.8), battery(model))
+    assert corrected["battery_sizing"]["temperature_factor"] == pytest.approx(1.25)
+    assert corrected["battery_sizing"]["temperature_factor_input"] == pytest.approx(.8)
+    temperature_calc = next(row for row in corrected["calculations"] if row["item"] == "Temperature factor")
+    assert "entered 0.8, applied required-Ah multiplier 1.25" in temperature_calc["formula"]
+    assert corrected["battery_sizing"]["required_ah"] == pytest.approx(
+        baseline["battery_sizing"]["required_ah"] / .8)
 
 
 def test_autonomy_label_hours_and_minutes():

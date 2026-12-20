@@ -72,7 +72,7 @@ def product(**updates):
         input_phases=3, output_phases=3, input_voltage=400, output_voltage=400,
         frequency_hz=50, max_ambient_c=40, max_altitude_m=1000,
         operating_points=[UPSOperatingPoint(load_percent=50, efficiency=.96, input_power_factor=.99, input_thdi_percent=4)],
-        overload_points=[UPSOverloadPoint(load_percent=103.923048, duration_seconds=1, load_kw_percent=100)],
+        overload_points=[UPSOverloadPoint(load_percent=103.923049, duration_seconds=1, load_kw_percent=100)],
     )
     values.update(updates)
     return UPSProduct(**values)
@@ -91,7 +91,7 @@ def test_inrush_requires_exact_overload_evidence_and_checks_kw_too():
     # Startup PF can make kW govern before kVA; a kVA-only overload record is
     # then insufficient evidence for product eligibility.
     kw_limited = size_ups(requirements(available_frames=[200], inrush_events=[event(pf=1)]), [
-        product(overload_points=[UPSOverloadPoint(load_percent=103.923048, duration_seconds=1)]),
+        product(overload_points=[UPSOverloadPoint(load_percent=103.923049, duration_seconds=1)]),
     ])
     assert kw_limited["status"] == "no-eligible-product"
     assert any("No published overload kW point" in reason for reason in kw_limited["ranked_products"][0]["rejection_reasons"])
@@ -99,13 +99,17 @@ def test_inrush_requires_exact_overload_evidence_and_checks_kw_too():
 
 def test_battery_startup_energy_can_govern_and_produces_dc_current_screen():
     short = calculate_sizing(config([event(current=2, duration=.1, pf=.5)]), battery_model())
-    long = calculate_sizing(config([event(current=300, duration=3600, pf=.9)]), battery_model())
+    # 3,601 s is just outside the datasheet's exact 60-minute current point.
+    long = calculate_sizing(config([event(current=300, duration=3601, pf=.9)]), battery_model())
     assert short["inrush"]["capacity_governs"] is False
     assert long["inrush"]["capacity_governs"] is True
     assert long["battery_sizing"]["required_ah"] == pytest.approx(long["inrush"]["max_energy_required_ah"])
     assert long["inrush"]["max_dc_current_a"] > 0
     assert long["inrush"]["max_c_rate_per_string_h1"] > 0
-    assert long["inrush"]["events"][0]["voltage_drop_v"] >= 0
+    inrush_event = long["inrush"]["events"][0]
+    assert inrush_event["c_rate_per_string_h1"] == pytest.approx(
+        inrush_event["dc_current_per_string_a"] / long["battery"]["block_ah"])
+    assert inrush_event["voltage_drop_v"] >= 0
     assert long["inrush"]["all_exact_current_evidence_available"] is False
     assert any("lack exact manufacturer high-rate" in warning for warning in long["warnings"])
     assert any(row["unit"] == "h^-1" for row in long["calculations"])
@@ -116,6 +120,20 @@ def test_battery_without_inrush_has_zero_inrush_results_and_unchanged_autonomy()
     assert plain["inrush"]["events"] == []
     assert plain["inrush"]["max_dc_current_a"] == 0
     assert plain["inrush"]["max_energy_required_ah"] == 0
+    charger = plain["charger"]
+    assert charger["capacity_rating_hours"] == battery_model().rated_hours
+    assert charger["capacity_rating_current_reference_a"] == pytest.approx(
+        plain["battery_sizing"]["installed_ah"] / battery_model().rated_hours)
+    assert charger["battery_max_charge_current"]["status"] in {"within_limit", "exceeds_limit"}
+
+
+def test_charger_overcurrent_against_battery_unit_limit_is_flagged():
+    result = calculate_sizing(config([], charger_current_a=1000), battery_model())
+    screen = result["charger"]["battery_max_charge_current"]
+    assert screen["status"] == "exceeds_limit"
+    assert screen["bank_limit_a"] == pytest.approx(
+        battery_model().max_charge_current_a * result["battery_sizing"]["parallel_strings"])
+    assert any("exceeds the catalog-derived bank limit" in warning for warning in result["warnings"])
 
 
 def test_validation_rejects_bad_inrush_and_warns_on_overload():
@@ -172,6 +190,34 @@ def test_exact_battery_current_evidence_can_add_parallel_strings():
     assert event_result["high_rate_current_status"] == "within_exact_published_current_point"
     assert results["battery"]["parallel_strings"] >= results["inrush"]["minimum_parallel_strings_from_current_evidence"]
     assert results["inrush"]["all_exact_current_evidence_available"] is True
+
+
+def test_exact_battery_current_screen_rejects_a_tiny_current_excess():
+    from phylax.core.battery import CurrentRow
+    from phylax.core.sizing import _inrush_operating_screen
+
+    battery = battery_model().model_copy(deep=True)
+    battery.internal_resistance_mohm = None
+    battery.discharge_current_rows = [CurrentRow(
+        runtime_minutes=1, end_voltage_per_cell=1.67, current_a=100 - 5e-10,
+    )]
+    energy = {"events": [{"dc_power_w": 10_000, "duration_s": 60}],
+              "max_energy_required_ah": 0}
+    screened = _inrush_operating_screen(
+        config([event(duration=60)]), battery, n_series=1, n_parallel=1,
+        string_voltage=100, end_string_v=100, installed_ah=100, block_ah=100,
+        energy_screen=energy,
+    )
+    assert screened["events"][0]["dc_current_per_string_a"] == 100
+    assert screened["events"][0]["high_rate_current_status"] == "below_exact_published_current_point"
+
+    near_but_not_exact = _inrush_operating_screen(
+        config([event(duration=60 + 5e-8)]), battery, n_series=1, n_parallel=1,
+        string_voltage=100, end_string_v=100, installed_ah=100, block_ah=100,
+        energy_screen={"events": [{"dc_power_w": 10_000, "duration_s": 60 + 5e-8}],
+                       "max_energy_required_ah": 0},
+    )
+    assert near_but_not_exact["events"][0]["high_rate_current_status"] == "unknown"
 
 
 def test_excel_and_curve_include_inrush(tmp_path):

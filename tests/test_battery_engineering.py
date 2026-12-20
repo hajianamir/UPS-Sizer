@@ -42,6 +42,12 @@ def test_missing_factor_is_error_not_interpolated():
                                {1: 1}, temperature_factor=1)
 
 
+def test_manufacturer_kt_factors_must_not_decrease_with_duration():
+    with pytest.raises(ValueError, match="Kt factors must be nondecreasing"):
+        ieee485_section_sizing([{"current_a": 10, "duration_h": 1}],
+                               {1: 2.0, 2: 1.9}, temperature_factor=1)
+
+
 @pytest.mark.parametrize('sections,factors,temp', [([], {1: 1}, 1), ([{'current_a': -1, 'duration_h': 1}], {1: 1}, 1), ([{'current_a': 1, 'duration_h': 0}], {1: 1}, 1), ([{'current_a': 1, 'duration_h': 1}], {1: 0}, 1), ([{'current_a': 1, 'duration_h': 1}], {1: 1}, 0)])
 def test_invalid_duty_cycle_rejected(sections, factors, temp):
     with pytest.raises(ValueError):

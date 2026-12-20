@@ -16,7 +16,7 @@ from .battery import (
     BatteryModel, ieee485_required_ah, ieee485_section_sizing,
     peukert_effective_capacity, string_configuration,
 )
-from .charger import charger_check
+from .charger import battery_charge_limit_screen, charger_check
 from .redundancy import modules_needed
 from .standards import (
     DOD_LIMITS, END_VOLTAGE_PER_CELL, PULSE_CHARACTERISTICS,
@@ -61,6 +61,7 @@ class SizingInput(BaseModel):
     battery_model: str
     custom_block_voltage: float | None = Field(default=None, gt=0)
     custom_block_ah: float | None = Field(default=None, gt=0)
+    custom_capacity_rating_hours: float | None = Field(default=None, gt=0)
     series_blocks: int = Field(default=0, ge=0, le=1000)
     sizing_method: Literal["auto", "manufacturer-power", "energy-peukert", "energy-linear", "ieee485-duty-cycle"] = "auto"
     inverter_efficiency: float = Field(gt=0, le=1)
@@ -91,11 +92,15 @@ class SizingInput(BaseModel):
             raise ValueError("Inverter maximum DC voltage must exceed minimum DC voltage")
         if self.max_charge_voltage_per_cell <= self.end_voltage_per_cell:
             raise ValueError("Maximum charge voltage must exceed end-of-discharge voltage")
-        if self.duty_cycle and math.isclose(sum(s.duration_min for s in self.duty_cycle),
-                                           self.autonomy_hours * 60 + self.autonomy_minutes, abs_tol=1e-6):
-            pass
-        elif self.duty_cycle:
-            raise ValueError("Duty-cycle durations must add up to the requested autonomy")
+        if self.custom_capacity_rating_hours is not None and self.custom_block_ah is None:
+            raise ValueError("Custom capacity rating duration requires a custom block Ah value")
+        if self.duty_cycle:
+            duty_minutes = math.fsum(section.duration_min for section in self.duty_cycle)
+            autonomy_minutes = self.autonomy_hours * 60 + self.autonomy_minutes
+            if (duty_minutes < autonomy_minutes
+                    or (duty_minutes > autonomy_minutes
+                        and not math.isclose(duty_minutes, autonomy_minutes, abs_tol=1e-6))):
+                raise ValueError("Duty-cycle durations must add up to the requested autonomy")
         return self
 
     @property
@@ -116,12 +121,14 @@ class SizingError(ValueError):
 
 
 def _interpolate_power(rows: list[dict[str, float]], runtime_min: float, cutoff: float) -> tuple[float | None, str]:
-    matching = [r for r in rows if math.isclose(r["end_voltage_per_cell"], cutoff, abs_tol=0.011)]
+    # Cutoff is a condition of the manufacturer datum, not an interpolated
+    # variable. Near-but-higher cutoff data could overstate available power.
+    matching = [r for r in rows if r["end_voltage_per_cell"] == cutoff]
     if not matching:
         return None, "No manufacturer power row at the requested end voltage"
     matching = sorted(matching, key=lambda r: r["runtime_minutes"])
     for row in matching:
-        if math.isclose(row["runtime_minutes"], runtime_min, rel_tol=1e-9, abs_tol=1e-6):
+        if row["runtime_minutes"] == runtime_min:
             return row["watts_per_block"], "Exact manufacturer power datum"
     if runtime_min < matching[0]["runtime_minutes"] or runtime_min > matching[-1]["runtime_minutes"]:
         return None, f"Runtime {runtime_min:g} min is outside published power range {matching[0]['runtime_minutes']:g}–{matching[-1]['runtime_minutes']:g} min"
@@ -244,7 +251,7 @@ def _inrush_energy_screen(config: SizingInput, *, string_voltage: float,
 
 def _inrush_operating_screen(config: SizingInput, battery: BatteryModel, *,
                              n_series: int, n_parallel: int, string_voltage: float,
-                             end_string_v: float, installed_ah: float,
+                             end_string_v: float, installed_ah: float, block_ah: float,
                              energy_screen: dict[str, Any]) -> dict[str, Any]:
     """Add DC current, rate, voltage-sag and exact-current-evidence screens."""
     result = dict(energy_screen)
@@ -255,7 +262,10 @@ def _inrush_operating_screen(config: SizingInput, battery: BatteryModel, *,
         event = dict(energy_event)
         dc_current_total_a = event["dc_power_w"] / end_string_v
         dc_current_per_string_a = dc_current_total_a / n_parallel
-        c_rate = dc_current_per_string_a / installed_ah
+        # Series blocks do not multiply Ah: one string has the Ah capacity of
+        # a single block. Dividing by whole-bank Ah would understate C-rate by
+        # the number of parallel strings.
+        c_rate = dc_current_per_string_a / block_ah
         resistance_mohm = battery.internal_resistance_mohm
         if resistance_mohm is None:
             voltage_drop_v = None
@@ -268,16 +278,16 @@ def _inrush_operating_screen(config: SizingInput, battery: BatteryModel, *,
             resistance_basis = "Catalog per-block internal resistance; approximate ohmic screen only"
         duration_min = event["duration_s"] / 60.0
         current_matches = [row for row in battery.discharge_current_rows
-                           if math.isclose(row.runtime_minutes, duration_min, rel_tol=1e-9, abs_tol=1e-8)
-                           and math.isclose(row.end_voltage_per_cell, config.end_voltage_per_cell, rel_tol=1e-9, abs_tol=1e-8)]
+                           if row.runtime_minutes == duration_min
+                           and row.end_voltage_per_cell == config.end_voltage_per_cell]
         if len(current_matches) == 1:
             published_current_a = current_matches[0].current_a
             current_status = ("within_exact_published_current_point"
-                              if published_current_a + 1e-9 >= dc_current_per_string_a
+                              if published_current_a >= dc_current_per_string_a
                               else "below_exact_published_current_point")
             minimum_parallel_from_evidence = max(
                 minimum_parallel_from_evidence,
-                math.ceil(dc_current_total_a / published_current_a - 1e-12),
+                math.ceil(dc_current_total_a / published_current_a),
             )
             current_evidence = current_matches[0].model_dump()
         else:
@@ -345,8 +355,8 @@ def calculate_sizing(config: SizingInput, battery: BatteryModel,
     end_vpc = config.end_voltage_per_cell
     max_vpc = config.max_charge_voltage_per_cell
     dc_min, dc_max = config.dc_min_voltage, config.dc_max_voltage
-    n_min = max(1, math.ceil(dc_min / (cells_per_block * end_vpc) - 1e-12))
-    n_max = math.floor(dc_max / (cells_per_block * max_vpc) + 1e-12)
+    n_min = max(1, math.ceil(dc_min / (cells_per_block * end_vpc)))
+    n_max = math.floor(dc_max / (cells_per_block * max_vpc))
     if n_max < n_min:
         raise SizingError(
             f"No integer series count satisfies the DC window {dc_min:g}–{dc_max:g} V with "
@@ -354,6 +364,12 @@ def calculate_sizing(config: SizingInput, battery: BatteryModel,
         )
     suggested_v = recommended_string_voltage(dc_bus_voltage(config.input_voltage, config.input_phases), block_voltage)
     suggested_n = round(suggested_v / block_voltage)
+    if not n_min <= suggested_n <= n_max:
+        warnings.append(
+            f"The heuristic {suggested_v:g} V battery-string suggestion ({suggested_n} blocks) is outside "
+            f"the entered inverter DC window's feasible {n_min}–{n_max} block range; the automatic choice "
+            "is clamped to a feasible series count. Confirm the UPS manufacturer's actual battery window."
+        )
     n_series = config.series_blocks or min(n_max, max(n_min, suggested_n))
     if not n_min <= n_series <= n_max:
         raise SizingError(f"Series blocks must be between {n_min} and {n_max} to satisfy end-discharge and maximum charge voltages")
@@ -448,6 +464,11 @@ def calculate_sizing(config: SizingInput, battery: BatteryModel,
                 "source_url": battery.source_url, "source_revision": battery.source_revision,
             }
             method_used = "manufacturer-power"
+            if basis == "Log-log interpolation between manufacturer power rows":
+                warnings.append(
+                    "Selected runtime is between published manufacturer power rows; log-log interpolation is an estimate, "
+                    "not an exact manufacturer test point. Confirm the interpolated capacity with the battery manufacturer."
+                )
             if not math.isclose(battery.reference_temperature_c, 25.0):
                 warnings.append(f"Manufacturer power table is referenced to {battery.reference_temperature_c:g} C; verify temperature correction before use.")
     elif config.sizing_method == "energy-linear":
@@ -463,7 +484,7 @@ def calculate_sizing(config: SizingInput, battery: BatteryModel,
     inrush_energy = _inrush_energy_screen(
         config, string_voltage=string_voltage, correction=correction, dod=dod,
     )
-    inrush_capacity_governs = inrush_energy["max_energy_required_ah"] > required_ah + 1e-9
+    inrush_capacity_governs = inrush_energy["max_energy_required_ah"] > required_ah
     if inrush_capacity_governs:
         warnings.append(
             f"Standalone startup-energy screen ({inrush_energy['max_energy_required_ah']:.2f} Ah) governs "
@@ -484,7 +505,7 @@ def calculate_sizing(config: SizingInput, battery: BatteryModel,
     inrush = _inrush_operating_screen(
         config, battery, n_series=n_series, n_parallel=n_parallel,
         string_voltage=string_voltage, end_string_v=end_string_v,
-        installed_ah=installed_ah, energy_screen=inrush_energy,
+        installed_ah=installed_ah, block_ah=block_ah, energy_screen=inrush_energy,
     )
     inrush["capacity_governs"] = inrush_capacity_governs
     inrush["autonomy_method_required_ah"] = autonomy_required_ah
@@ -509,11 +530,11 @@ def calculate_sizing(config: SizingInput, battery: BatteryModel,
         ) * 60
         for load in (25, 50, 75, 100)
     }
-    if runtimes_min["100"] + 1e-6 < config.autonomy_total_minutes:
+    if runtimes_min["100"] < config.autonomy_total_minutes:
         # Manufacturer power data and the Peukert cross-check are different
         # models.  Round up conservatively rather than silently failing autonomy.
         original_parallel = n_parallel
-        while runtimes_min["100"] + 1e-6 < config.autonomy_total_minutes and n_parallel < 10000:
+        while runtimes_min["100"] < config.autonomy_total_minutes and n_parallel < 10000:
             n_parallel += 1
             total_blocks = n_series * n_parallel
             installed_ah = n_parallel * block_ah
@@ -533,12 +554,12 @@ def calculate_sizing(config: SizingInput, battery: BatteryModel,
             ) * 60
             for load in (25, 50, 75, 100)
         }
-    if runtimes_min["100"] + 1e-6 < config.autonomy_total_minutes:
+    if runtimes_min["100"] < config.autonomy_total_minutes:
         raise SizingError("Selected installation does not meet the requested autonomy under the screening model")
     inrush = _inrush_operating_screen(
         config, battery, n_series=n_series, n_parallel=n_parallel,
         string_voltage=string_voltage, end_string_v=end_string_v,
-        installed_ah=installed_ah, energy_screen=inrush_energy,
+        installed_ah=installed_ah, block_ah=block_ah, energy_screen=inrush_energy,
     )
     inrush["capacity_governs"] = inrush_capacity_governs
     inrush["autonomy_method_required_ah"] = autonomy_required_ah
@@ -570,10 +591,21 @@ def calculate_sizing(config: SizingInput, battery: BatteryModel,
         cells=total_cells, chemistry=config.chemistry, end_voltage_per_cell=end_vpc,
     )
 
-    charger = charger_check(installed_ah, config.charger_current_a, config.recharge_downtime_h)
-    # Ideal C/I floor only (F-10): no charging efficiency, no taper, no
-    # simultaneous DC load.  The report shows the 1.2C/I screening estimate
-    # and treats the actual time as unknown for exactly these reasons.
+    capacity_rating_hours = (
+        config.custom_capacity_rating_hours if config.custom_block_ah is not None else battery.rated_hours
+    )
+    charger = charger_check(
+        installed_ah, config.charger_current_a, config.recharge_downtime_h,
+        capacity_rating_hours=capacity_rating_hours,
+    )
+    charger["battery_max_charge_current"] = battery_charge_limit_screen(
+        config.charger_current_a, battery.max_charge_current_a, n_parallel,
+    )
+    if charger["battery_max_charge_current"]["warning"]:
+        warnings.append(charger["battery_max_charge_current"]["warning"])
+    # Ideal C/I floor only (F-10): no charging efficiency, no taper. The UI
+    # records available current after simultaneous DC loads; battery temperature
+    # and the product charge profile remain manufacturer-specific.
     charger["theoretical_minimum_recharge_h"] = installed_ah / max(config.charger_current_a, 1e-9)
     charger["actual_recharge_time"] = "Unknown — manufacturer charge profile and taper required"
     if charger["warning"]:
@@ -673,11 +705,17 @@ def calculate_sizing(config: SizingInput, battery: BatteryModel,
         {"item": "Ventilation provision", "qty": 1, "spec": f"Screening airflow {ventilation['airflow_m3h']:.2f} m³/h; final design by engineer", "unit_price": "", "total": ""},
     ]
 
+    temperature_factor_basis = temp["basis"]
+    if "entered_factor" in temp:
+        temperature_factor_basis += (
+            f"; entered {temp['entered_factor']:g}, applied required-Ah multiplier {temp['factor']:g}"
+        )
     calculations = calculations_prefix + [
         {"item": "Output active power", "formula": "P_out = kVA × 1000 × output PF", "value": output_power_w, "unit": "W"},
         {"item": "Battery DC power", "formula": "P_dc = P_out / inverter efficiency", "value": battery_power_w, "unit": "W"},
         {"item": "Autonomy", "formula": "t = hours × 60 + minutes", "value": config.autonomy_total_minutes, "unit": "min"},
-        {"item": "Temperature factor", "formula": temp["basis"], "value": temp["factor"], "unit": "multiplier"},
+        {"item": "Temperature factor", "formula": temperature_factor_basis, "value": temp["factor"],
+         "entered_value": temp.get("entered_factor"), "unit": "required-Ah multiplier"},
         {"item": "Combined correction", "formula": "k_age × k_temp × design margin", "value": correction, "unit": "multiplier"},
         {"item": "Linear energy capacity", "formula": "C = P_dc × t × k_age × k_temp × margin / (V_string × DOD)", "value": energy_required_ah, "unit": "Ah"},
         {"item": "Peukert capacity fraction", "formula": "(t / H)^((k−1)/k)", "value": peukert_fraction, "unit": "ratio"},
@@ -736,6 +774,7 @@ def calculate_sizing(config: SizingInput, battery: BatteryModel,
             "installed_ah": installed_ah, "parallel_strings": n_parallel, "series_blocks": n_series,
             "total_blocks": total_blocks, "string_voltage": string_voltage,
             "method": method_used, "temperature_factor": temp["factor"],
+            "temperature_factor_input": temp.get("entered_factor", temp["factor"]),
             "temperature_basis": temp["basis"], "aging_factor": config.aging_factor,
             "design_margin": config.design_margin, "dod": dod,
             "inrush_energy_required_ah": inrush["max_energy_required_ah"],

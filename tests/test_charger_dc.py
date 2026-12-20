@@ -11,8 +11,14 @@ def test_frame_snap_points():
     assert snap_to_standard(200.0) == 200.0
     assert snap_to_standard(201.0) == 250.0
     assert snap_to_standard(1001.0) == 1100.0
-    with pytest.raises(ValueError, match="positive"):
+    assert snap_to_standard(12.0 + 5e-10) == 16.0
+    assert snap_to_standard(1000.0 + 5e-10) == 1100.0
+    with pytest.raises(ValueError, match="finite and positive"):
         snap_to_standard(0)
+    with pytest.raises(ValueError, match="finite and positive"):
+        snap_to_standard(float("nan"))
+    with pytest.raises(ValueError, match="finite and positive"):
+        snap_to_standard(True)
 
 
 def test_acceptance_d_38_75_snaps_to_40a():
@@ -83,7 +89,8 @@ def test_recharge_window_and_ratio_guidelines_warn():
     assert any("8–24 h" in warning for warning in slow["warnings"])
     oversized = size_charger(ChargerInput(dc_voltage_v=48, load_current_a=40, battery_ah=100,
                                          recharge_hours=10))
-    assert any("4:1" in warning for warning in oversized["warnings"])
+    assert any("4:1 industry screening guideline" in warning and "not actual charging current" in warning
+               and "not a battery charge-acceptance limit" in warning for warning in oversized["warnings"])
 
 
 def test_blank_battery_model_rejected():
@@ -106,3 +113,22 @@ def test_window_shorter_than_h_is_noted():
     result = size_charger(ChargerInput(dc_voltage_v=48, battery_ah=200, recharge_hours=10,
                                        downtime_window_h=6))
     assert any("shorter than the recharge target H" in warning for warning in result["warnings"])
+
+
+def test_tiny_genuine_excesses_do_not_pass_charger_screens():
+    # Fixed absolute epsilons must not hide a real excess of the battery ratio
+    # or downtime requirement.
+    ah = 159.999999998  # 4:1 threshold is 39.9999999995 A
+    ratio = size_charger(ChargerInput(dc_voltage_v=48, battery_ah=ah,
+                                      load_current_a=40 - 1.15 * ah / 10,
+                                      recharge_hours=10))
+    assert ratio["selected_current_a"] == 40
+    assert any("not actual charging current" in warning and "manufacturer's maximum charge current" in warning
+               for warning in ratio["warnings"])
+
+    time = size_charger(ChargerInput(dc_voltage_v=48, battery_ah=100,
+                                     load_current_a=28.5, recharge_hours=10,
+                                     downtime_window_h=10 - 5e-10))
+    assert time["theoretical_recharge_hours"] == pytest.approx(10)
+    assert any("cannot restore" in warning for warning in time["warnings"])
+    assert any("shorter than the recharge target" in warning for warning in time["warnings"])

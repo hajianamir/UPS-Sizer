@@ -26,8 +26,10 @@ def generator_summary_rows(results: dict) -> list[tuple[str, str]]:
     rows = [
         ("Application", f"{app['label']}, ISO 8528 {results.get('rating_class', '')}"),
         ("Selected standard rating", f"{results['selected_rating_kva']:g} kVA / {results.get('selected_engine_kw', 0):g} kW engine"),
-        ("Running load", f"{results['diversified_kva']:.1f} kVA / {results['diversified_kw']:.1f} kW ({results['loading_pct']:.1f}% loaded, governed by {results.get('governing_capacity', '')})"),
-        ("Worst starting step", f"{results.get('worst_step_kva', results['starting_kva']):.1f} kVA ({results['starting_basis']})"),
+        ("Running load", f"{results['diversified_kva']:.1f} kVA / {results['diversified_kw']:.1f} kW (alternator {results['alternator_loading_pct']:.1f}% kVA / engine {results['engine_loading_pct']:.1f}% kW, governed by {results.get('governing_capacity', '')})"),
+        ("Peak total bus load during start", f"{results.get('worst_step_kva', results['starting_kva']):.1f} kVA ({results['starting_basis']})"),
+        ("Incremental transient step used for dip", f"{results.get('worst_step_increment_kva', results.get('worst_step_kva', 0)):.1f} kVA"),
+        ("Incremental step-load screen", f"{results.get('step_load_pct', 0):.1f}% — {results.get('transient_screen_status', 'review required')}"),
         ("Site-derated output", f"{results['selected_rating_kva'] * results['combined_derate_factor']:.1f} kVA"),
         ("Voltage dip screen", f"{dip['estimated_dip_pct']:.1f}% vs {dip['dip_limit_pct']:g}% limit — {'PASS' if dip['within_limit'] else 'FAIL'}"),
         ("Fuel", f"{fuel['fuel_label']}: {fuel['rate_per_hour']:.2f} {fuel['unit']}/h, {fuel['per_year']:.0f} {fuel['unit']}/year"),

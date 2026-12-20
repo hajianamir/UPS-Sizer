@@ -88,6 +88,21 @@ class BatteryModel(BaseModel):
         current_keys = [(r.runtime_minutes, r.end_voltage_per_cell) for r in self.discharge_current_rows]
         if len(power_keys) != len(set(power_keys)) or len(current_keys) != len(set(current_keys)):
             raise ValueError("Duplicate discharge-table runtime/cutoff rows")
+        for rows, value_name, table_name in (
+            (self.constant_power_rows, "watts_per_block", "constant-power"),
+            (self.discharge_current_rows, "current_a", "constant-current"),
+        ):
+            by_cutoff: dict[float, list[Any]] = {}
+            for row in rows:
+                by_cutoff.setdefault(row.end_voltage_per_cell, []).append(row)
+            for cutoff, points in by_cutoff.items():
+                points.sort(key=lambda row: row.runtime_minutes)
+                if any(getattr(later, value_name) > getattr(earlier, value_name)
+                       for earlier, later in zip(points, points[1:])):
+                    raise ValueError(
+                        f"{table_name} discharge capability must not increase with runtime "
+                        f"at the same {cutoff:g} V/cell cutoff"
+                    )
         return self
 
     @property
@@ -129,26 +144,49 @@ class BatteryModel(BaseModel):
 
 def peukert_effective_capacity(rated_ah: float, rated_hours: float, discharge_hours: float, exponent: float) -> float:
     """Delivered Ah at a constant-current duration (approximation only)."""
-    if not all(isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) for x in (rated_ah, rated_hours, discharge_hours, exponent)):
-        raise ValueError("Peukert inputs must be finite")
+    values = (rated_ah, rated_hours, discharge_hours, exponent)
+    if any(not isinstance(x, (int, float)) or isinstance(x, bool) or not math.isfinite(x) for x in values):
+        raise ValueError("Peukert inputs must be finite numbers")
     if rated_ah <= 0 or rated_hours <= 0 or discharge_hours <= 0 or exponent < 1:
         raise ValueError("Capacity and times must be positive and Peukert exponent >= 1")
-    return rated_ah * (discharge_hours / rated_hours) ** ((exponent - 1) / exponent)
+    try:
+        capacity = rated_ah * (discharge_hours / rated_hours) ** ((exponent - 1) / exponent)
+    except (OverflowError, ZeroDivisionError) as exc:
+        raise ValueError("Peukert capacity result exceeds the finite numeric range") from exc
+    if not math.isfinite(capacity) or capacity <= 0:
+        raise ValueError("Peukert capacity result exceeds the finite numeric range")
+    return capacity
 
 
 def peukert_runtime_hours(rated_ah: float, rated_hours: float, current_a: float, exponent: float) -> float:
-    if not all(math.isfinite(x) and x > 0 for x in (rated_ah, rated_hours, current_a)) or exponent < 1:
-        raise ValueError("Invalid Peukert runtime inputs")
-    return rated_hours * (rated_ah / (current_a * rated_hours)) ** exponent
+    values = (rated_ah, rated_hours, current_a, exponent)
+    if any(not isinstance(x, (int, float)) or isinstance(x, bool) or not math.isfinite(x) for x in values):
+        raise ValueError("Peukert runtime inputs must be finite numbers")
+    if rated_ah <= 0 or rated_hours <= 0 or current_a <= 0 or exponent < 1:
+        raise ValueError("Peukert runtime capacities and current must be positive; exponent must be >= 1")
+    try:
+        runtime = rated_hours * (rated_ah / (current_a * rated_hours)) ** exponent
+    except (OverflowError, ZeroDivisionError) as exc:
+        raise ValueError("Peukert runtime result exceeds the finite numeric range") from exc
+    if not math.isfinite(runtime) or runtime <= 0:
+        raise ValueError("Peukert runtime result exceeds the finite numeric range")
+    return runtime
 
 
 def estimate_peukert_exponent(capacity_1: float, hours_1: float, capacity_2: float, hours_2: float) -> float:
-    if not all(math.isfinite(x) and x > 0 for x in (capacity_1, hours_1, capacity_2, hours_2)) or math.isclose(hours_1, hours_2):
-        raise ValueError("Two distinct positive capacity/time points are required")
+    values = (capacity_1, hours_1, capacity_2, hours_2)
+    if any(not isinstance(x, (int, float)) or isinstance(x, bool) or not math.isfinite(x) or x <= 0
+           for x in values) or math.isclose(hours_1, hours_2):
+        raise ValueError("Two distinct finite positive capacity/time points are required")
     current_1, current_2 = capacity_1 / hours_1, capacity_2 / hours_2
+    if not math.isfinite(current_1) or not math.isfinite(current_2) or current_1 <= 0 or current_2 <= 0:
+        raise ValueError("Discharge currents must be finite and positive")
     if math.isclose(current_1, current_2):
         raise ValueError("Discharge currents must differ")
-    return math.log(hours_1 / hours_2) / math.log(current_2 / current_1)
+    exponent = math.log(hours_1 / hours_2) / math.log(current_2 / current_1)
+    if not math.isfinite(exponent) or exponent < 1:
+        raise ValueError("Capacity/time points imply an invalid Peukert exponent below 1")
+    return exponent
 
 
 def ieee485_required_ah(
@@ -157,7 +195,11 @@ def ieee485_required_ah(
     inverter_efficiency: float = 0.92, aging_factor: float = AGING_FACTOR,
     *, temperature_factor: float | None = None,
 ) -> dict:
-    """Linear energy cross-check; rate capability is checked separately."""
+    """Linear energy cross-check; temperature_factor is a required-Ah multiplier >=1.
+
+    Convert a manufacturer remaining-capacity fraction below one to its
+    reciprocal before calling; discharge-rate capability is checked separately.
+    """
     if chemistry not in DOD_LIMITS:
         raise ValueError("Unknown chemistry; provide a supported, reviewed chemistry")
     if temperature_factor is None:
@@ -167,6 +209,8 @@ def ieee485_required_ah(
         raise ValueError("Sizing inputs and factors must be finite and positive")
     if inverter_efficiency > 1:
         raise ValueError("Inverter efficiency must not exceed 1")
+    if temperature_factor < 1:
+        raise ValueError("temperature_factor must be a required-Ah multiplier >= 1; invert any remaining-capacity fraction first")
     if not math.isfinite(temp_c):
         raise ValueError("Temperature must be finite")
     dod = DOD_LIMITS[chemistry]
@@ -185,18 +229,29 @@ def ieee485_section_sizing(
     sections: list[dict], capacity_factors: dict[float, float], *,
     temperature_factor: float, design_margin: float = 1.10, aging_factor: float = 1.25,
 ) -> dict:
-    """IEEE 485 section-by-section method using explicit manufacturer Kt factors."""
+    """IEEE 485 section method with explicit manufacturer Kt factors.
+
+    ``temperature_factor`` is a required-Ah multiplier >=1; convert any
+    manufacturer remaining-capacity fraction below one to its reciprocal.
+    """
     def positive(value: Any, name: str) -> float:
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
             raise ValueError(f"{name} must be finite and positive")
         return float(value)
 
     positive(temperature_factor, "temperature_factor")
+    if temperature_factor < 1:
+        raise ValueError("temperature_factor must be a required-Ah multiplier >= 1; invert any remaining-capacity fraction first")
     positive(design_margin, "design_margin")
     positive(aging_factor, "aging_factor")
     if not sections or not capacity_factors:
         raise ValueError("Duty cycle and manufacturer capacity factors are required")
-    points = [(positive(t, "factor duration"), positive(k, "capacity factor")) for t, k in capacity_factors.items()]
+    points = sorted(
+        (positive(t, "factor duration"), positive(k, "capacity factor"))
+        for t, k in capacity_factors.items()
+    )
+    if any(later_k < earlier_k for (_, earlier_k), (_, later_k) in zip(points, points[1:])):
+        raise ValueError("manufacturer Kt factors must be nondecreasing with duration")
     currents, durations = [], []
     for section in sections:
         current = section["current_a"]
@@ -209,7 +264,9 @@ def ieee485_section_sizing(
         contributions = []
         for start in range(end + 1):
             duration = math.fsum(durations[start:end + 1])
-            matches = [k for t, k in points if math.isclose(t, duration, rel_tol=1e-9, abs_tol=1e-9)]
+            matches = [k for t, k in points
+                       if math.isclose(t, duration, rel_tol=1e-9, abs_tol=1e-9)
+                       and t >= duration]
             if len(matches) != 1:
                 raise ValueError(f"Exactly one manufacturer Kt factor is required for {duration:g} h")
             change = currents[start] - (currents[start - 1] if start else 0.0)

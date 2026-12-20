@@ -271,7 +271,7 @@ class UPSProduct(BaseModel):
     def validate_product(self) -> "UPSProduct":
         if any(not text.strip() for text in (self.manufacturer, self.model, self.evidence, self.conditions)):
             raise ValueError("Manufacturer, model, evidence and conditions must not be blank")
-        if self.rating_kw > self.rating_kva * 1.000001:
+        if self.rating_kw > self.rating_kva:
             raise ValueError("UPS kW rating cannot exceed its kVA rating")
         if len({point.load_percent for point in self.operating_points}) != len(self.operating_points):
             raise ValueError("Duplicate operating load percentage")
@@ -309,6 +309,49 @@ def _module_counts(base: int, scheme: str) -> tuple[int, int, int]:
     raise ValueError(f"Unknown redundancy scheme: {scheme}")
 
 
+def _configuration_states(req: UPSRequirements, *, total_modules: int,
+                          buses: int, module_kva: float, module_kw: float,
+                          site_derating_factor: float) -> list[dict[str, Any]]:
+    """Build failure-state loads from the selected kVA-and-kW module count."""
+    scheme = req.redundancy.upper().replace(" ", "")
+
+    def state(name: str, available: int, kva_load: float, kw_load: float,
+              kva_capacity: int) -> dict[str, Any]:
+        if kva_capacity <= 0:
+            kva_pct = kw_pct = kva_nameplate_pct = kw_nameplate_pct = None
+            governing_pct = None
+        else:
+            kva_nameplate_pct = kva_load / (kva_capacity * module_kva) * 100.0
+            kw_nameplate_pct = kw_load / (kva_capacity * module_kw) * 100.0
+            kva_pct = kva_load / (kva_capacity * module_kva * site_derating_factor) * 100.0
+            kw_pct = kw_load / (kva_capacity * module_kw * site_derating_factor) * 100.0
+            governing_pct = max(kva_pct, kw_pct)
+        return {"state": name, "available_modules": available, "load_pct": governing_pct,
+                "load_kva_pct": kva_pct, "load_kw_pct": kw_pct,
+                "load_kva_nameplate_pct": kva_nameplate_pct,
+                "load_kw_nameplate_pct": kw_nameplate_pct,
+                "capacity_basis": "site-derated module rating",
+                "state_load_kva": kva_load, "state_load_kw": kw_load}
+
+    states = [state("Normal" if buses == 1 else "Normal (balanced A/B)", total_modules,
+                    req.design_kva, req.design_kw, total_modules)]
+    normalized = scheme
+    if buses == 1:
+        remaining = total_modules - 1
+        states.append(state("One module failed", remaining, req.design_kva, req.design_kw, remaining))
+        if normalized == "N+2":
+            remaining = total_modules - 2
+            states.append(state("Two modules failed", remaining, req.design_kva, req.design_kw, remaining))
+    else:
+        per_bus = total_modules // 2
+        surviving_on_failed_bus = per_bus - 1
+        states.append(state("One module failed, no bus transfer", total_modules - 1,
+                            req.design_kva / 2, req.design_kw / 2, surviving_on_failed_bus))
+        states.append(state("One complete bus lost, all load transferred", per_bus,
+                            req.design_kva, req.design_kw, per_bus))
+    return states
+
+
 def ups_site_derating(req: UPSRequirements) -> dict[str, Any]:
     """Return generic UPS site-derating factors with an auditable basis.
 
@@ -343,12 +386,12 @@ def generic_overload_screen(load_pct: float, duration_s: float) -> dict[str, Any
     operating point establishes capability, and duties above 150% rely on
     static-bypass transfer and fault clearing, which this screen never proves.
     """
-    if load_pct <= 100.000001:
+    if load_pct <= 100.0:
         return {"status": "not_required", "envelope_pct": None, "envelope_seconds": None,
                 "detail": "Within continuous rating; no overload evidence needed."}
     for envelope_pct, envelope_s in GENERIC_INVERTER_OVERLOAD:
-        if load_pct <= envelope_pct + 1e-9:
-            fits = duration_s <= envelope_s + 1e-9
+        if load_pct <= envelope_pct:
+            fits = duration_s <= envelope_s
             return {"status": "within_generic_envelope" if fits else "exceeds_generic_envelope",
                     "envelope_pct": envelope_pct, "envelope_seconds": envelope_s,
                     "detail": (f"{load_pct:.1f}% for {duration_s:g} s vs generic {envelope_pct:g}% / {envelope_s:g} s envelope")}
@@ -371,8 +414,8 @@ def _screen_configuration(req: UPSRequirements) -> dict[str, Any]:
         if req.preferred_module_kva is not None and not math.isclose(frame, req.preferred_module_kva):
             continue
         frame_kw = frame * req.frame_output_pf
-        base_kva = max(1, math.ceil(demand_kva / frame - 1e-12))
-        base_kw = max(1, math.ceil(demand_kw / frame_kw - 1e-12))
+        base_kva = max(1, math.ceil(demand_kva / frame))
+        base_kw = max(1, math.ceil(demand_kw / frame_kw))
         base = max(base_kva, base_kw)
         governing = "kW" if base_kw > base_kva else ("kW" if math.isclose(base_kw, base_kva) and demand_kw / frame_kw >= demand_kva / frame else "kVA")
         if req.architecture_preference == "monolithic" and base != 1:
@@ -382,7 +425,9 @@ def _screen_configuration(req: UPSRequirements) -> dict[str, Any]:
         installed_kw = total * frame_kw
         post_kva_pct = req.design_kva / (surviving * frame) * 100.0
         post_kw_pct = req.design_kw / (surviving * frame_kw) * 100.0
-        if post_kva_pct > 100.000001 or post_kw_pct > 100.000001:
+        post_site_kva_pct = req.design_kva / (surviving * frame * derating["combined_factor"]) * 100.0
+        post_site_kw_pct = req.design_kw / (surviving * frame_kw * derating["combined_factor"]) * 100.0
+        if post_site_kva_pct > 100.0 or post_site_kw_pct > 100.0:
             continue
         architecture_rank = 0 if req.architecture_preference == "monolithic" or (req.architecture_preference == "auto" and base == 1) else 1
         candidates.append({
@@ -400,11 +445,17 @@ def _screen_configuration(req: UPSRequirements) -> dict[str, Any]:
             "installed_kw": installed_kw,
             "normal_load_pct": req.design_kva / installed_kva * 100.0,
             "normal_load_kw_pct": req.design_kw / installed_kw * 100.0,
+            "normal_load_site_pct": req.design_kva / (installed_kva * derating["combined_factor"]) * 100.0,
+            "normal_load_site_kw_pct": req.design_kw / (installed_kw * derating["combined_factor"]) * 100.0,
             "post_failure_load_pct": post_kva_pct,
             "post_failure_load_kw_pct": post_kw_pct,
+            "post_failure_load_site_pct": post_site_kva_pct,
+            "post_failure_load_site_kw_pct": post_site_kw_pct,
             "required_module_kw": req.design_kw / surviving,
             "surviving_kva": surviving * frame,
             "surviving_kw": surviving * frame_kw,
+            "surviving_kva_site": surviving * frame * derating["combined_factor"],
+            "surviving_kw_site": surviving * frame_kw * derating["combined_factor"],
             "governing_transient_kva": governing_transient["kva"],
             "governing_transient_kw": governing_transient["kw"],
             "governing_transient_duration_s": governing_transient["duration_s"],
@@ -412,6 +463,8 @@ def _screen_configuration(req: UPSRequirements) -> dict[str, Any]:
             "governing_transient_name": governing_transient["name"],
             "governing_transient_pct_installed": governing_transient["kva"] / installed_kva * 100.0,
             "governing_transient_pct_surviving": governing_transient["kva"] / (surviving * frame) * 100.0,
+            "governing_transient_pct_surviving_site": governing_transient["kva"] / (surviving * frame * derating["combined_factor"]) * 100.0,
+            "governing_transient_pct_surviving_site_kw": governing_transient["kw"] / (surviving * frame_kw * derating["combined_factor"]) * 100.0,
             "selection_score": [architecture_rank, installed_kva, total, float(frame)],
         })
     if not candidates:
@@ -419,10 +472,15 @@ def _screen_configuration(req: UPSRequirements) -> dict[str, Any]:
     selected = min(candidates, key=lambda row: tuple(row["selection_score"]))
     selected.pop("selection_score")
     selected["post_failure_worst_pct"] = max(selected["post_failure_load_pct"], selected["post_failure_load_kw_pct"])
+    selected["post_failure_site_worst_pct"] = max(selected["post_failure_load_site_pct"], selected["post_failure_load_site_kw_pct"])
     selected["site_derating"] = derating
     selected["derated_demand_kva"] = demand_kva
     selected["derated_demand_kw"] = demand_kw
-    selected["states"] = modules_needed(req.design_kva, selected["module_kva"], req.redundancy)["states"]
+    selected["states"] = _configuration_states(
+        req, total_modules=selected["total_modules"],
+        buses=selected["buses"], module_kva=selected["module_kva"], module_kw=selected["module_kw"],
+        site_derating_factor=selected["site_derating"]["combined_factor"],
+    )
     if req.architecture_preference == "auto" and selected["base_modules"] == 1:
         selected["basis"] = ("Single-base-module frame preferred when available, then smallest total installed kVA "
                              "that satisfies both kVA and kW nameplate ratings after site derating; mathematical screen only")
@@ -450,7 +508,9 @@ def ieee519_current_limits(*, pcc_voltage_v: float, short_circuit_current_a: flo
         row = (7.0, 3.5, 2.5, 1.0, 0.5, 8.0)
     elif ratio < 100:
         row = (10.0, 4.5, 4.0, 1.5, 0.7, 12.0)
-    elif ratio < 1000:
+    elif ratio <= 1000:
+        # IEEE 519's printed bands leave exactly 1000 ambiguous (the adjacent
+        # intervals are <1000 and >1000); use the stricter lower-ratio row.
         row = (12.0, 5.5, 5.0, 2.0, 1.0, 15.0)
     else:
         row = (15.0, 7.0, 6.0, 2.5, 1.4, 20.0)
@@ -490,32 +550,35 @@ def _suggest_topology(req: UPSRequirements) -> tuple[str, list[str]]:
 
 
 def _operating_point(product: UPSProduct, load_percent: float) -> UPSOperatingPoint | None:
-    matches = [point for point in product.operating_points if math.isclose(point.load_percent, load_percent, rel_tol=1e-9, abs_tol=1e-8)]
+    matches = [point for point in product.operating_points
+               if math.isclose(point.load_percent, load_percent, rel_tol=1e-9, abs_tol=1e-8)
+               and point.load_percent >= load_percent]
     return matches[0] if len(matches) == 1 else None
 
 
 def _overload_evidence(product: UPSProduct, *, kva_pct: float, kw_pct: float,
                        duration_s: float) -> tuple[str, dict[str, Any] | None, str | None]:
     """Return exact overload status without interpolation or extrapolation."""
-    if kva_pct <= 100.000001 and kw_pct <= 100.000001:
+    if kva_pct <= 100.0 and kw_pct <= 100.0:
         return "not_required", None, None
     # Catalog percentages are normally published to finite precision (for
     # example 125 or 150%).  This tolerance only absorbs arithmetic rounding of
     # that recorded percentage; it is not interpolation between curve points.
     matches = [row for row in product.overload_points
                if math.isclose(row.load_percent, kva_pct, rel_tol=1e-6, abs_tol=1e-4)
-               and row.duration_seconds + 1e-9 >= duration_s]
+               and row.load_percent >= kva_pct
+               and row.duration_seconds >= duration_s]
     if len(matches) != 1:
         return "unknown", None, (
             f"No exact manufacturer overload point at {kva_pct:.3f}% kVA for {duration_s:g} s"
         )
     evidence = matches[0]
-    if kw_pct > 100.000001:
+    if kw_pct > 100.0:
         if evidence.load_kw_percent is None:
             return "unknown", None, (
                 f"No published overload kW point for the required {kw_pct:.3f}% kW at {duration_s:g} s"
             )
-        if evidence.load_kw_percent + 1e-6 < kw_pct:
+        if evidence.load_kw_percent < kw_pct:
             return "unknown", None, (
                 f"Exact manufacturer overload kW point ({evidence.load_kw_percent:g}%) is below "
                 f"required {kw_pct:.3f}% for {duration_s:g} s"
@@ -525,8 +588,8 @@ def _overload_evidence(product: UPSProduct, *, kva_pct: float, kw_pct: float,
 
 def _evaluate_product(product: UPSProduct, req: UPSRequirements) -> dict[str, Any]:
     reasons: list[str] = []
-    base = max(1, math.ceil(req.design_kva / product.rating_kva - 1e-12),
-               math.ceil(req.design_kw / product.rating_kw - 1e-12))
+    base = max(1, math.ceil(req.design_kva / product.rating_kva),
+               math.ceil(req.design_kw / product.rating_kw))
     if req.architecture_preference == "monolithic" and base != 1:
         reasons.append("Monolithic architecture requested but multiple base modules are required")
     if req.preferred_module_kva is not None and not math.isclose(product.rating_kva, req.preferred_module_kva):
@@ -535,7 +598,7 @@ def _evaluate_product(product: UPSProduct, req: UPSRequirements) -> dict[str, An
     normal_pct = req.design_kva / (total * product.rating_kva) * 100.0
     post_kva_pct = req.design_kva / (surviving * product.rating_kva) * 100.0
     post_kw_pct = req.design_kw / (surviving * product.rating_kw) * 100.0
-    if post_kva_pct > 100.000001 or post_kw_pct > 100.000001:
+    if post_kva_pct > 100.0 or post_kw_pct > 100.0:
         reasons.append("Post-failure load exceeds continuous kVA or kW rating")
 
     if IEC_CLASS_RANK[product.iec_class] < IEC_CLASS_RANK[req.required_iec_class]:
@@ -671,6 +734,12 @@ def size_ups(requirements: UPSRequirements, products: list[UPSProduct] | None = 
     req = requirements
     screen = _screen_configuration(req)
     topology, warnings = _suggest_topology(req)
+    if req.required_dynamic_class is not None:
+        warnings.append(
+            "Dynamic-class screening compares only the entered single digit; IEC 62040-3 performance "
+            "classification also uses the mode-change/linear-load performance code. Confirm the complete "
+            "manufacturer declaration and required load classes."
+        )
     if req.pulses_preference == "auto":
         pulses = 6
         warnings.append("Rectifier pulse count is a 6-pulse placeholder for battery/report compatibility; select it from manufacturer THDi data, not from load alone.")
@@ -688,7 +757,7 @@ def size_ups(requirements: UPSRequirements, products: list[UPSProduct] | None = 
         )
     governing_transient = req.governing_transient
     derate_factor = screen["site_derating"]["combined_factor"]
-    if derate_factor < 1 - 1e-9:
+    if derate_factor < 1.0:
         warnings.append(
             f"Site screen derates frame capacity to {derate_factor * 100:.1f}% of nameplate "
             f"({screen['site_derating']['basis']}); design demand is grossed up to "
@@ -708,15 +777,47 @@ def size_ups(requirements: UPSRequirements, products: list[UPSProduct] | None = 
             f"{screen['base_modules_kva']} for {req.design_kva:.2f} kVA. Neither the kVA nor the kW "
             "nameplate rating may be exceeded."
         )
-    gov_kva_pct = governing_transient["kva"] / screen["surviving_kva"] * 100.0
-    gov_kw_pct = governing_transient["kw"] / screen["surviving_kw"] * 100.0
-    screen["governing_transient_pct_surviving_kw"] = gov_kw_pct
-    gov_screen = generic_overload_screen(max(gov_kva_pct, gov_kw_pct), governing_transient["duration_s"])
+    gov_kva_nameplate_pct = governing_transient["kva"] / screen["surviving_kva"] * 100.0
+    gov_kw_nameplate_pct = governing_transient["kw"] / screen["surviving_kw"] * 100.0
+    gov_kva_pct = governing_transient["kva"] / screen["surviving_kva_site"] * 100.0
+    gov_kw_pct = governing_transient["kw"] / screen["surviving_kw_site"] * 100.0
+    screen["governing_transient_pct_surviving_kw"] = gov_kw_nameplate_pct
+    screen["governing_transient_pct_surviving_nameplate"] = max(gov_kva_nameplate_pct, gov_kw_nameplate_pct)
+    screen["governing_transient_pct_surviving_site"] = gov_kva_pct
+    screen["governing_transient_pct_surviving_site_kw"] = gov_kw_pct
+    transient_duties = req.transient_duties or [governing_transient]
+    duty_screens = []
+    for duty in transient_duties:
+        kva_pct_site = duty["kva"] / screen["surviving_kva_site"] * 100.0
+        kw_pct_site = duty["kw"] / screen["surviving_kw_site"] * 100.0
+        kva_pct_nameplate = duty["kva"] / screen["surviving_kva"] * 100.0
+        kw_pct_nameplate = duty["kw"] / screen["surviving_kw"] * 100.0
+        duty_screens.append({
+            "name": duty["name"], "source": duty["source"],
+            "duration_s": duty["duration_s"], "kva": duty["kva"], "kw": duty["kw"],
+            "kva_load_pct_site": kva_pct_site, "kw_load_pct_site": kw_pct_site,
+            "kva_load_pct_nameplate": kva_pct_nameplate,
+            "kw_load_pct_nameplate": kw_pct_nameplate,
+            "worst_site_loading_pct": max(kva_pct_site, kw_pct_site),
+        })
+    for duty_screen in duty_screens:
+        duty_screen["generic_overload_screen"] = generic_overload_screen(
+            duty_screen["worst_site_loading_pct"], duty_screen["duration_s"],
+        )
+    screen["transient_duty_screens"] = duty_screens
+    overload_duty = max(duty_screens, key=lambda row: (row["worst_site_loading_pct"], row["duration_s"]))
+    gov_screen = generic_overload_screen(
+        overload_duty["worst_site_loading_pct"], overload_duty["duration_s"],
+    )
+    screen["generic_overload_governing_duty"] = overload_duty
     screen["generic_overload_screen"] = gov_screen
-    if governing_transient["kva"] > screen["surviving_kva"] * 1.000001 or governing_transient["kw"] > screen["surviving_kw"] * 1.000001:
+    exceeded_duties = [row for row in duty_screens
+                       if row["kva_load_pct_site"] > 100.0 or row["kw_load_pct_site"] > 100.0]
+    if exceeded_duties:
         warnings.append(
-            f"Governing transient '{governing_transient['name']}' reaches "
-            f"{gov_kva_pct:.1f}% of surviving continuous kVA and {gov_kw_pct:.1f}% of surviving continuous kW. "
+            f"Transient '{overload_duty['name']}' reaches "
+            f"{overload_duty['kva_load_pct_site']:.1f}% of surviving site-derated kVA and "
+            f"{overload_duty['kw_load_pct_site']:.1f}% of surviving site-derated kW. "
             f"Generic overload screen: {gov_screen['detail']}. The mathematical frame screen never proves "
             "overload or inrush capability; exact manufacturer overload evidence is required."
         )
