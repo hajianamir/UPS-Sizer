@@ -506,6 +506,7 @@ def size_motor(
         synchronous_speed_rpm=sync,
         rated_speed_rpm=rated_speed,
         rated_torque_nm=rated_torque,
+        rated_current_a=fl_current,
         locked_current_multiplier=current_multiplier,
         method_torque_multiplier=start_spec["torque_ratio"],
         load_model=load_model,
@@ -517,7 +518,6 @@ def size_motor(
         speed_time=start["speed_time"],
         torque_transition_speed_pu=transition_speed,
     )
-    curves["current_a"] = [i * fl_current for i in curves["current_pu"]]
     curves["current_locked_a"] = [locked_current]
     curves["current_fla_a"] = [fl_current]
     if cfg.duty_type == "continuous":

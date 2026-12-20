@@ -28,11 +28,14 @@ class UPSPerformance(BaseModel):
     evidence: str = Field(min_length=1)
     conditions: str = Field(min_length=1)
     rating_kva: float = Field(gt=0)
+    rating_kw: float | None = Field(default=None, gt=0)
     points: list[OperatingPoint] = Field(min_length=1)
     overload_points: list[OverloadPoint] = Field(default_factory=list)
 
     @model_validator(mode='after')
     def unique_points(self):
+        if self.rating_kw is not None and self.rating_kw > self.rating_kva:
+            raise ValueError('rated kW cannot exceed rated kVA')
         if any(not text.strip() for text in (self.manufacturer, self.model, self.evidence, self.conditions)):
             raise ValueError('product and evidence fields must not be blank')
         if len({p.load_percent for p in self.points}) != len(self.points):
@@ -43,7 +46,11 @@ class UPSPerformance(BaseModel):
 
 
 def _exact(values, requested):
-    matches = [p for p in values if math.isclose(p.load_percent, requested, rel_tol=1e-9, abs_tol=1e-9)]
+    # Tolerance only identifies a numerically near point; a published point
+    # below the required load must never be used as if it covered the demand.
+    matches = [p for p in values
+               if math.isclose(p.load_percent, requested, rel_tol=1e-9, abs_tol=1e-9)
+               and p.load_percent >= requested]
     if len(matches) != 1:
         raise ValueError('exactly one matching manufacturer load point is required; no interpolation or extrapolation')
     return matches[0]
@@ -63,12 +70,16 @@ def assess_performance(product: UPSPerformance, *, load_kva: float, output_power
     if conditions_match is not True:
         raise ValueError('manufacturer operating conditions must be explicitly confirmed')
     load_pct = 100 * load_kva / product.rating_kva
-    if load_pct > 100:
-        raise ValueError('continuous load exceeds nominal rating; separate overload study required')
-    point = _exact(product.points, load_pct)
     output_kw = load_kva * output_power_factor
+    if load_pct > 100:
+        raise ValueError('continuous load exceeds nominal kVA rating; separate overload study required')
+    if product.rating_kw is not None and output_kw > product.rating_kw:
+        raise ValueError('continuous active load exceeds nominal kW rating; separate overload study required')
+    point = _exact(product.points, load_pct)
     input_kw = output_kw / point.efficiency
-    return {'load_percent': load_pct, 'output_kw': output_kw, 'input_kw': input_kw,
+    return {'load_percent': load_pct, 'output_kw': output_kw,
+            'load_kw_percent': 100 * output_kw / product.rating_kw if product.rating_kw is not None else None,
+            'output_kw_rating': product.rating_kw, 'input_kw': input_kw,
             'loss_kw': input_kw - output_kw, 'annual_loss_kwh': (input_kw - output_kw) * annual_hours,
             'input_thdi_percent': point.input_thdi_percent, 'input_power_factor': point.input_power_factor,
             'source': product.evidence, 'conditions': product.conditions,

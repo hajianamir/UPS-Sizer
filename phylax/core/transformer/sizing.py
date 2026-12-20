@@ -18,6 +18,7 @@ class TransformerLoad(BaseModel):
 class TransformerInput(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     project_name: str = "Transformer sizing"
+    phases: Literal[1, 3] = 3
     method: Literal["connected", "operating"] = "connected"
     loads: list[TransformerLoad] = Field(default_factory=lambda:[TransformerLoad(name="Load 1", kw=100, power_factor=.9)])
     operating_kw: float | None = Field(default=None, gt=0, le=1e8)
@@ -71,15 +72,25 @@ def size_transformer(cfg: TransformerInput, catalog: dict|None=None) -> dict:
     growth=1+cfg.growth_pct/100
     required=kva*growth/(f_temp*f_alt)
     selected=next((x for x in data["ratings_kva"] if x>=required),None)
-    selected=selected or data["ratings_kva"][-1]
+    selected_meets_requirement = selected is not None
+    if selected is None:
+        selected = data["ratings_kva"][-1]
     k=calculate_k_factor(cfg.harmonics)
     standard_k=next((x for x in data["k_ratings"] if x>=k),None)
     special=standard_k is None
-    rated_secondary_a=selected*1000/(math.sqrt(3)*cfg.secondary_voltage_v)
+    phase_factor = math.sqrt(3.0) if cfg.phases == 3 else 1.0
+    rated_secondary_a=selected*1000/(phase_factor*cfg.secondary_voltage_v)
     z_transformer=cfg.impedance_pct/100*cfg.secondary_voltage_v**2/(selected*1000)
     source_z_pu=selected/(cfg.source_short_circuit_mva*1000) if cfg.source_short_circuit_mva else 0.0
     fault_kA=(rated_secondary_a/(cfg.impedance_pct/100 + source_z_pu))/1000
     warnings=["Simplified 1%/°C and 3%/1000 m derating are screening assumptions, not IEC/IEEE thermal guarantees.","K-rating is a selection screen; IEEE C57.110 capability requires transformer loss/test data."]
+    source_impedance_basis = (f"User-entered {cfg.phases}-phase-basis source short-circuit MVA referred to transformer base"
+                              if cfg.source_short_circuit_mva else
+                              "Source impedance assumed zero (infinite bus); transformer-terminal upper-bound estimate")
+    if cfg.source_short_circuit_mva is None:
+        warnings.append("Source short-circuit MVA was not provided; source impedance is assumed zero, so the secondary fault estimate is an ideal-source upper bound at the transformer terminals, not a downstream fault study.")
+    elif cfg.phases == 1:
+        warnings.append("For the single-phase fault screen, source short-circuit MVA is assumed to use the corresponding single-phase fault basis at the primary; verify the utility/source datum and return path.")
     if special: warnings.append("Calculated K-factor exceeds the catalog's highest standard K-rating; special transformer or thermal study required.")
     if required>data["ratings_kva"][-1]: warnings.append("No standard rating in the catalog meets the calculated requirement.")
     calcs=[{"item":"Demand kVA","formula":"Σ(kW × demand factor / load PF), or operating demand","value":kva,"unit":"kVA"},
@@ -88,9 +99,15 @@ def size_transformer(cfg: TransformerInput, catalog: dict|None=None) -> dict:
       {"item":"Required nameplate rating","formula":"Sdesign × (1 + growth) / (f_temp × f_alt)","value":required,"unit":"kVA"},
       {"item":"Harmonic K-factor","formula":"Σ(Ih²h²)/Σ(Ih²), with fundamental I1=1 pu","value":k,"unit":"K"},
       {"item":"Secondary fault estimate","formula":"In / (Ztransformer + source impedance pu)","value":fault_kA,"unit":"kA"}]
-    return {"module":"transformer","inputs":cfg.model_dump(mode="json"),"load_basis":load_basis,"demand_kw":kw,"demand_kva":kva,"average_power_factor":pf,
+    return {"module":"transformer","inputs":cfg.model_dump(mode="json"),"phases":cfg.phases,"load_basis":load_basis,"demand_kw":kw,"demand_kva":kva,"average_power_factor":pf,
       "temperature_factor":f_temp,"altitude_factor":f_alt,"growth_factor":growth,"required_kva":required,"selected_kva":selected,
+      "selected_rating_meets_requirement":selected_meets_requirement,
+      "capacity_screen_status":"within_catalog_range" if selected_meets_requirement else "exceeds_catalog_range",
       "utilization_pct":100*required/selected,"impedance_pct":cfg.impedance_pct,"vector_group":cfg.vector_group,"cooling":cfg.cooling,
       "k_factor":k,"recommended_k_rating":None if special else f"K-{standard_k}","special_transformer_required":special,
-      "secondary_rated_current_a":rated_secondary_a,"secondary_fault_ka":fault_kA,"source_impedance_ohm_equivalent":z_transformer,
-      "schedule":[{"project":cfg.project_name,"rating_kva":selected,"voltage":f"{cfg.primary_voltage_v:g}/{cfg.secondary_voltage_v:g} V","vector_group":cfg.vector_group,"cooling":cfg.cooling}],"calculations":calcs,"warnings":warnings}
+      "secondary_rated_current_a":rated_secondary_a,"secondary_fault_ka":fault_kA,
+      "transformer_impedance_ohm_equivalent":z_transformer,
+      "source_impedance_ohm_equivalent":z_transformer,  # legacy alias; this is transformer impedance, not upstream source impedance
+      "source_impedance_pu_on_transformer_base":source_z_pu,
+      "source_impedance_basis":source_impedance_basis,
+      "schedule":[{"project":cfg.project_name,"rating_kva":selected,"phases":cfg.phases,"voltage":f"{cfg.primary_voltage_v:g}/{cfg.secondary_voltage_v:g} V","vector_group":cfg.vector_group,"cooling":cfg.cooling}],"calculations":calcs,"warnings":warnings}

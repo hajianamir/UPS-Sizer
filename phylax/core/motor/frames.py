@@ -113,7 +113,7 @@ def frame_for_rating(
         (
             i
             for i, rating in enumerate(STANDARD_RATINGS_KW)
-            if rating + 1e-9 >= rated_kw
+            if rating >= rated_kw
         ),
         None,
     )
@@ -135,5 +135,5 @@ def frame_for_rating(
 def standard_rating(required_kw: float) -> float:
     """Snap required rating upward to the next listed standard motor output."""
     return next(
-        (rating for rating in STANDARD_RATINGS_KW if rating + 1e-12 >= required_kw), 0.0
+        (rating for rating in STANDARD_RATINGS_KW if rating >= required_kw), 0.0
     )

@@ -55,12 +55,66 @@ def test_vi_and_vfd_requirements_suggest_compatible_topology_screens():
     assert size_ups(requirements(required_iec_class="VFD"))["suggested_topology"] == "offline"
 
 
+def test_dynamic_class_screen_discloses_single_digit_simplification():
+    result = size_ups(requirements(required_dynamic_class="1"))
+    assert any("compares only the entered single digit" in warning
+               and "mode-change/linear-load performance code" in warning
+               for warning in result["warnings"])
+
+
+def test_ups_module_count_rounds_up_at_just_above_rating_boundary():
+    result = size_ups(requirements(
+        load_kva=15.0 + 5e-13, output_power_factor=1.0, frame_output_pf=1.0,
+        available_frames=[15], architecture_preference="modular", redundancy="N",
+        growth_margin_pct=0,
+    ))
+    assert result["selected"]["base_modules_kva"] == 2
+    assert result["selected"]["total_modules"] == 2
+
+
 def test_frame_screen_can_select_multiple_modules_when_no_single_frame_is_large_enough():
     result = size_ups(requirements(load_kva=155, available_frames=[100, 200], architecture_preference="modular"))
     assert result["selected"]["module_kva"] == 100
     assert result["selected"]["base_modules"] == 2
     assert result["selected"]["total_modules"] == 3
     assert result["selected"]["post_failure_load_pct"] == pytest.approx(77.5)
+
+
+def test_failure_states_use_kilowatt_governing_module_count():
+    result = size_ups(requirements(
+        load_kva=100, output_power_factor=1.0, frame_output_pf=.8,
+        available_frames=[100], architecture_preference="modular", redundancy="N+1",
+    ))
+    selected = result["selected"]
+    assert selected["base_modules_kva"] == 1
+    assert selected["base_modules_kw"] == 2
+    assert selected["total_modules"] == 3
+    normal, failed = selected["states"]
+    assert normal["available_modules"] == 3
+    assert normal["load_kva_pct"] == pytest.approx(100 / 300 * 100)
+    assert normal["load_kw_pct"] == pytest.approx(100 / (3 * 80) * 100)
+    assert normal["load_pct"] == pytest.approx(normal["load_kw_pct"])
+    assert failed["available_modules"] == 2
+    assert failed["load_pct"] == pytest.approx(100 / (2 * 80) * 100)
+
+
+def test_two_bus_failure_states_use_selected_module_counts():
+    result = size_ups(requirements(
+        load_kva=150, output_power_factor=.8, frame_output_pf=.8,
+        available_frames=[100], architecture_preference="modular", redundancy="2N",
+    ))
+    selected = result["selected"]
+    assert selected["base_modules"] == 2
+    assert selected["total_modules"] == 4
+    normal, one_module_failed, one_bus_failed = selected["states"]
+    assert normal["available_modules"] == 4
+    assert normal["load_pct"] == pytest.approx(37.5)
+    assert one_module_failed["available_modules"] == 3
+    assert one_module_failed["load_kva_pct"] == pytest.approx(75)
+    assert one_module_failed["load_kw_pct"] == pytest.approx(75)
+    assert one_module_failed["load_pct"] == pytest.approx(75)
+    assert one_bus_failed["available_modules"] == 2
+    assert one_bus_failed["load_pct"] == pytest.approx(75)
 
 
 def test_product_backed_selection_uses_exact_evidence_and_auditable_ranking():
@@ -101,6 +155,36 @@ def test_peak_requires_exact_overload_evidence():
     missing = size_ups(requirements(peak_kva=18, peak_duration_s=61), [candidate])
     assert missing["status"] == "no-eligible-product"
     assert missing["ranked_products"][0]["overload_status"] == "unknown"
+
+
+def test_site_condition_product_rating_and_exact_transient_evidence_gate_selection():
+    req = requirements(
+        load_kva=200, output_power_factor=.9, peak_kva=360, peak_duration_s=60,
+        redundancy="N", architecture_preference="monolithic", available_frames=[300],
+        altitude_m=3000, max_ambient_c=45,
+    )
+    site_rated = product(
+        model="Site-rated 300 kVA", rating_kva=300, rating_kw=270,
+        max_ambient_c=45, max_altitude_m=3000,
+        conditions="Manufacturer ratings at 45 C and 3000 m; stated voltage, frequency and load PF",
+        operating_points=[UPSOperatingPoint(
+            load_percent=200 / 300 * 100, efficiency=.96, input_power_factor=.99,
+            input_thdi_percent=4)],
+        overload_points=[UPSOverloadPoint(
+            load_percent=120, load_kw_percent=120, duration_seconds=60)],
+    )
+    result = size_ups(req, [site_rated])
+    assert result["status"] == "product-backed"
+    selected = result["selected"]
+    assert selected["conditions"] == site_rated.conditions
+    assert selected["transient_duties"][0]["kva_load_pct"] == pytest.approx(120)
+    assert selected["transient_duties"][0]["kw_load_pct"] == pytest.approx(120)
+    assert selected["transient_duties"][0]["status"] == "within_exact_published_point"
+
+    wrong_site = size_ups(req.model_copy(update={"altitude_m": 3000.1}), [site_rated])
+    assert wrong_site["status"] == "no-eligible-product"
+    assert any("maximum altitude rating" in reason
+               for reason in wrong_site["ranked_products"][0]["rejection_reasons"])
 
 
 def test_ieee_519_pcc_screen_is_not_ups_thdi_compliance():
@@ -269,9 +353,52 @@ def test_site_derating_grosses_up_demand():
     assert any("derates frame capacity to 90.0%" in warning for warning in result["warnings"])
 
 
+def test_site_derating_applies_to_failure_states_and_transient_loading():
+    result = size_ups(requirements(
+        load_kva=100, output_power_factor=.9, peak_kva=120, peak_duration_s=60,
+        redundancy="N+1", available_frames=[100], architecture_preference="modular",
+        altitude_m=2000, max_ambient_c=40,
+    ))
+    selected = result["selected"]
+    assert selected["site_derating"]["combined_factor"] == pytest.approx(.9)
+    assert selected["surviving_kva"] == pytest.approx(200)
+    assert selected["surviving_kva_site"] == pytest.approx(180)
+    assert selected["governing_transient_pct_surviving_nameplate"] == pytest.approx(60)
+    assert selected["governing_transient_pct_surviving_site"] == pytest.approx(120 / 180 * 100)
+    assert selected["governing_transient_pct_surviving_site_kw"] == pytest.approx(108 / 162 * 100)
+    failed_state = selected["states"][1]
+    assert failed_state["load_kva_nameplate_pct"] == pytest.approx(50)
+    assert failed_state["load_kva_pct"] == pytest.approx(100 / 180 * 100)
+    assert failed_state["load_pct"] == pytest.approx(100 / 180 * 100)
+
+
+def test_site_derating_transient_overload_is_reported_even_below_nameplate():
+    result = size_ups(requirements(
+        load_kva=200, output_power_factor=.9, peak_kva=249.4,
+        peak_duration_s=60, redundancy="N", available_frames=[300],
+        architecture_preference="monolithic", altitude_m=3000, max_ambient_c=45,
+    ))
+    selected = result["selected"]
+    assert selected["governing_transient_pct_surviving_nameplate"] == pytest.approx(249.4 / 300 * 100)
+    assert selected["governing_transient_pct_surviving_nameplate"] == pytest.approx(83.1333333)
+    assert selected["governing_transient_pct_surviving_site"] == pytest.approx(112.3423423)
+    assert selected["governing_transient_pct_surviving_site"] > 100
+    assert selected["generic_overload_screen"]["status"] == "within_generic_envelope"
+    assert any("surviving site-derated kVA" in warning for warning in result["warnings"])
+
+
 def test_site_temperature_derating_applies_above_reference():
     result = size_ups(requirements(load_kva=10, redundancy="N", max_ambient_c=46))
     assert result["selected"]["site_derating"]["combined_factor"] == pytest.approx(1 - 6 * 0.015)
+
+
+def test_site_derating_warning_is_not_hidden_by_small_epsilon():
+    result = size_ups(requirements(
+        load_kva=10, redundancy="N", altitude_m=1000.000005,
+    ))
+    factor = result["selected"]["site_derating"]["combined_factor"]
+    assert factor < 1.0
+    assert any("Site screen derates frame capacity" in warning for warning in result["warnings"])
 
 
 def test_leading_power_factor_load_is_flagged():
@@ -289,13 +416,66 @@ def test_generic_overload_envelope_screens_duties():
     assert generic_overload_screen(160, 1)["status"] == "beyond_generic_envelope"
 
 
+def test_ups_overload_limits_do_not_accept_small_positive_excesses():
+    from phylax.core.ups_sizing import _overload_evidence, generic_overload_screen
+
+    # No positive overload or duration excess may be concealed by an absolute epsilon.
+    assert generic_overload_screen(100 + 5e-7, 1)["status"] != "not_required"
+    assert generic_overload_screen(150 + 5e-10, 60)["status"] == "beyond_generic_envelope"
+    assert generic_overload_screen(150, 60 + 5e-10)["status"] == "exceeds_generic_envelope"
+
+    row = product()
+    status, evidence, rejection = _overload_evidence(
+        row, kva_pct=120 + 5e-5, kw_pct=120, duration_s=60,
+    )
+    assert status == "unknown" and evidence is None and rejection
+    status, evidence, rejection = _overload_evidence(
+        row, kva_pct=120, kw_pct=120, duration_s=60 + 5e-10,
+    )
+    assert status == "unknown" and evidence is None and rejection
+    status, evidence, rejection = _overload_evidence(
+        row, kva_pct=120, kw_pct=120 + 5e-7, duration_s=60,
+    )
+    assert status == "unknown" and evidence is None and rejection
+
+
+def test_product_kw_rating_must_not_exceed_kva_even_with_small_margin():
+    with pytest.raises(ValidationError, match="kW rating cannot exceed"):
+        product(rating_kva=10, rating_kw=10 + 5e-6)
+
+
+def test_operating_point_below_required_load_is_not_used_as_exact_evidence():
+    from phylax.core.ups_sizing import _operating_point
+    assert _operating_point(product(), 100 / 3) is not None
+    assert _operating_point(product(), 100 / 3 + 5e-9) is None
+
+
 def test_governing_transient_records_kw_loading_and_overload_screen():
     result = size_ups(requirements(load_kva=10, output_power_factor=1.0, redundancy="N",
                                    peak_kva=20, peak_duration_s=30, available_frames=[15]))
     selected = result["selected"]
     assert selected["governing_transient_pct_surviving_kw"] == pytest.approx(20 / 13.5 * 100)
     assert selected["generic_overload_screen"]["status"] == "within_generic_envelope"
-    assert any("surviving continuous kW" in warning for warning in result["warnings"])
+    assert any("surviving site-derated kW" in warning for warning in result["warnings"])
+
+
+def test_generic_overload_summary_uses_kw_governing_transient_not_largest_kva():
+    phase_current_a = 100_000 / (math.sqrt(3) * 400)
+    result = size_ups(requirements(
+        load_kva=50, output_power_factor=1, frame_output_pf=.5,
+        available_frames=[100], architecture_preference="modular", redundancy="N",
+        inrush_events=[
+            {"name": "Larger kVA, low PF", "aggregate_current_a": phase_current_a * 1.24,
+             "duration_s": 30, "power_factor": .1},
+            {"name": "Smaller kVA, high PF", "aggregate_current_a": phase_current_a,
+             "duration_s": 30, "power_factor": 1.0},
+        ],
+    ))
+    selected = result["selected"]
+    assert result["demand"]["governing_transient_name"] == "Larger kVA, low PF"
+    assert selected["generic_overload_governing_duty"]["name"] == "Smaller kVA, high PF"
+    assert selected["generic_overload_screen"]["status"] == "beyond_generic_envelope"
+    assert any("Transient 'Smaller kVA, high PF'" in warning for warning in result["warnings"])
 
 
 def test_ieee_519_above_69kv_is_reported_unevaluated():

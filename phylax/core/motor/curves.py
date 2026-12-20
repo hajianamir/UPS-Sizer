@@ -66,7 +66,7 @@ def integrate_start(
     stall_speed = None
     speed = 0.0
     rated_pu = min(0.999, rated_speed_rpm / synchronous_speed_rpm)
-    while speed < rated_pu - 1e-10:
+    while speed < rated_pu:
         next_speed = min(rated_pu, speed + step)
         mid = (speed + next_speed) / 2
         active_multiplier = (
@@ -125,13 +125,13 @@ def integrate_start(
         )
         if len(points) > 1000:
             raise RuntimeError("Starting integration exceeded the numerical step limit")
-    margins = [p["margin_pct"] for p in points[1:]]
+    reported_min_margin = min_margin if math.isfinite(min_margin) else -100.0
     return {
         "starts": stall_speed is None,
         "starting_time_s": time_s if stall_speed is None else None,
         "stall_speed_rpm": stall_speed,
-        "min_acceleration_margin_pct": min(margins, default=-100.0),
-        "margin_warning": min(margins, default=-100.0) < min_margin_pct,
+        "min_acceleration_margin_pct": reported_min_margin,
+        "margin_warning": reported_min_margin < min_margin_pct,
         "speed_time": points,
         "speed_step_pu": step,
     }
@@ -142,6 +142,7 @@ def curve_data(
     synchronous_speed_rpm: float,
     rated_speed_rpm: float,
     rated_torque_nm: float,
+    rated_current_a: float,
     locked_current_multiplier: float,
     method_torque_multiplier: float,
     load_model: str,
@@ -153,6 +154,15 @@ def curve_data(
     speed_time: list[dict[str, float]],
     torque_transition_speed_pu: float | None = None,
 ) -> dict[str, list[float]]:
+    values = (synchronous_speed_rpm, rated_speed_rpm, rated_torque_nm, rated_current_a,
+              locked_current_multiplier, method_torque_multiplier)
+    if any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value)
+           for value in values):
+        raise ValueError("Motor curve inputs must be finite numbers")
+    if synchronous_speed_rpm <= 0 or not 0 < rated_speed_rpm < synchronous_speed_rpm:
+        raise ValueError("Rated speed must be positive and below synchronous speed")
+    if rated_torque_nm <= 0 or rated_current_a <= 0 or locked_current_multiplier < 1 or method_torque_multiplier < 0:
+        raise ValueError("Rated torque/current must be positive, locked current multiplier >= 1, and torque multiplier nonnegative")
     speeds = [i / 100 for i in range(101)]
     motor = [
         kloss_torque_pu(
@@ -173,7 +183,12 @@ def curve_data(
         load_torque_pu(v, load_model, running_load_pct, breakaway_pct) for v in speeds
     ]
     slip = [1 - v for v in speeds]
-    current = [1 + (locked_current_multiplier - 1) * (1 - v) ** 1.15 for v in speeds]
+    rated_slip_from_speed = 1.0 - rated_speed_rpm / synchronous_speed_rpm
+    current = [
+        1.0 + (locked_current_multiplier - 1.0)
+        * (max(0.0, (1.0 - v - rated_slip_from_speed) / (1.0 - rated_slip_from_speed)) ** 1.15)
+        for v in speeds
+    ]
     return {
         "speed_pu": speeds,
         "speed_rpm": [v * synchronous_speed_rpm for v in speeds],
@@ -181,7 +196,7 @@ def curve_data(
         "motor_torque_nm": [v * rated_torque_nm for v in motor],
         "load_torque_pu": load,
         "current_pu": current,
-        "current_a": [v * (rated_torque_nm * 0 + 1) for v in current],
+        "current_a": [v * rated_current_a for v in current],
         "slip": slip,
         "speed_time": speed_time,
     }

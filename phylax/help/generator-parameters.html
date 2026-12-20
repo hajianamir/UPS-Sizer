@@ -34,7 +34,7 @@
 <p>X″d defaults to 0.15 pu. A dip-limit violation blocks report export: increase the rating, add soft-start/VFD, split the motor, or obtain manufacturer transient analysis. Recovery time, frequency dip and repeated-start capability are not modeled.</p>
 <h2 id="fuel">Fuel estimates and tank autonomy</h2>
 <p>Fuel estimates use a part-load screening curve for diesel/dual-fuel (a fixed no-load term plus an incremental term, both editable), or rated thermal efficiency for natural gas/LPG with an explicit part-load warning. Hourly, daily and annual use follows from the running load and the operating profile.</p>
-<p>When a tank autonomy is entered, storage is screened from the <b>full-rated-load</b> burn rate times the autonomy hours times the tank factor (default 133% per the NFPA 110 5.5.3 main-tank rule; NFPA 110 classes 48/72/96 are defined at rated load). Tank sizing, runtime claims and emissions need the manufacturer fuel curves at the actual load profile; day tanks and pipe volume do not count toward the main-tank rule.</p>
+<p>When a tank autonomy is entered, storage is screened from the <b>full-rated-load</b> burn rate times the autonomy hours times the tank factor (default 133%, a legacy NFPA 110-2019 screening basis). This is not a determination under the 2025 edition or the locally adopted code; verify class-specific requirements and applicable tank rules. Tank sizing, runtime claims and emissions need the manufacturer fuel curves at the actual load profile; day tanks and pipe volume do not count toward the main-tank rule.</p>
 </section>
 </main>
 </body>

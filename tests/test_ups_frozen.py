@@ -1,13 +1,9 @@
-"""Regression proof that the UPS module matches its pinned, reviewed state.
+"""Regression proof for the pinned UPS state and explicitly reviewed fixes.
 
-The frozen baseline in ``ups_frozen_baseline.json`` pins the UPS calculation
-engine, GUI, help, catalogs and tests byte-for-byte. The calculation audit
-of 2026-12-10 intentionally changed the pinned state (kVA+kW frame screen,
-site derating, overload envelope, battery-screen disclosures, report rows);
-the re-pinned hashes below record that reviewed state, and
-``research/engineering_notes.md`` carries the before/after justification for
-every numeric change. Any further modification must re-pin with the same
-documented justification.
+The frozen baseline in ``ups_frozen_baseline.json`` records the historical
+UPS engine/GUI/help/catalog/test hashes. Deliberate calculation-audit fixes
+must keep those original hashes and add an exact current hash plus rationale
+under ``approved_audit_remediations``; unapproved drift still fails this test.
 """
 import hashlib
 import json
@@ -22,15 +18,22 @@ def test_frozen_ups_files_are_byte_identical():
     baseline = json.loads((ROOT / "tests" / "ups_frozen_baseline.json").read_text(encoding="utf-8"))
     assert baseline["generated_from_commit"] == "92a49acbfa659317d321dfed2f1ef5f77c13efad"
     mismatched = []
-    for relative, expected in baseline["files"].items():
+    approved = baseline.get("approved_audit_remediations", {})
+    for relative, original_hash in baseline["files"].items():
         content = (ROOT / relative).read_bytes()
         if not relative.endswith((".ico", ".chm")):
             # Line-ending insensitive: Windows checkouts may use CRLF.
             content = content.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
         actual = hashlib.sha256(content).hexdigest()
+        entry = approved.get(relative)
+        expected = entry["current_sha256"] if entry else original_hash
         if actual != expected:
             mismatched.append(relative)
-    assert not mismatched, f"Frozen UPS files were modified: {mismatched}"
+    for relative, entry in approved.items():
+        assert relative in baseline["files"]
+        assert entry.get("previous_sha256") == baseline["files"][relative]
+        assert len(entry.get("current_sha256", "")) == 64 and entry.get("reason")
+    assert not mismatched, f"Frozen UPS files were modified without an exact approved audit hash: {mismatched}"
 
 
 def test_acceptance_scenario_a_golden_results(qtbot):

@@ -21,12 +21,374 @@
     "reference_temperature_c": 25,
     "max_charge_current_a": null,
     "short_circuit_current_a": null,
-    "source_url": "https://csb-battery.com/product/gp-series/",
-    "source_revision": "Manufacturer product data / distributor dimensions",
-    "data_status": "manufacturer-transcribed",
-    "notes": "C20 capacity to 1.75 V/cell at 25 C. Confirm current datasheet and availability.",
-    "constant_power_rows": [],
-    "discharge_current_rows": []
+    "source_url": "https://csb-battery.com/wp-content/uploads/2024/10/GP.pdf",
+    "source_revision": "RA240531 GP Extended Discharge Tables",
+    "data_status": "manufacturer-transcribed-with-rating-caveat",
+    "notes": "Constant-power/current data from the CSB GP Extended Discharge Tables RA240531, model GP1272 (12V25W), per battery at 25 C; do not interchange these rows with the distinct 12V28W GP1272F2 data. The catalog C20 rating is retained; the 20-hour table endpoint differs, so verify exact model/rating basis before project design.",
+    "constant_power_rows": [
+      {
+        "runtime_minutes": 2,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 454
+      },
+      {
+        "runtime_minutes": 4,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 332
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 293
+      },
+      {
+        "runtime_minutes": 6,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 264
+      },
+      {
+        "runtime_minutes": 8,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 221
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 189
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 141
+      },
+      {
+        "runtime_minutes": 20,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 114
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 84.6
+      },
+      {
+        "runtime_minutes": 45,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 61.9
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 49.6
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 36.3
+      },
+      {
+        "runtime_minutes": 2,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 401
+      },
+      {
+        "runtime_minutes": 4,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 306
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 272
+      },
+      {
+        "runtime_minutes": 6,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 248
+      },
+      {
+        "runtime_minutes": 8,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 210
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 181
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 138
+      },
+      {
+        "runtime_minutes": 20,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 112
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 83.3
+      },
+      {
+        "runtime_minutes": 45,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 61.1
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 49.1
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 36.0
+      },
+      {
+        "runtime_minutes": 2,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 368
+      },
+      {
+        "runtime_minutes": 4,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 284
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 254
+      },
+      {
+        "runtime_minutes": 6,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 232
+      },
+      {
+        "runtime_minutes": 8,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 197
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 172
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 133
+      },
+      {
+        "runtime_minutes": 20,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 108
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 81.3
+      },
+      {
+        "runtime_minutes": 45,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 59.9
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 48.2
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 35.5
+      }
+    ],
+    "discharge_current_rows": [
+      {
+        "runtime_minutes": 2,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 44.1
+      },
+      {
+        "runtime_minutes": 4,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 31.5
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 27.4
+      },
+      {
+        "runtime_minutes": 6,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 24.4
+      },
+      {
+        "runtime_minutes": 8,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 20.1
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 17.2
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 12.7
+      },
+      {
+        "runtime_minutes": 20,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 10.2
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 7.4
+      },
+      {
+        "runtime_minutes": 45,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 5.34
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 4.24
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 3.06
+      },
+      {
+        "runtime_minutes": 2,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 38.0
+      },
+      {
+        "runtime_minutes": 4,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 28.2
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 24.9
+      },
+      {
+        "runtime_minutes": 6,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 22.5
+      },
+      {
+        "runtime_minutes": 8,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 19.0
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 16.3
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 12.3
+      },
+      {
+        "runtime_minutes": 20,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 9.88
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 7.25
+      },
+      {
+        "runtime_minutes": 45,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 5.25
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 4.18
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 3.02
+      },
+      {
+        "runtime_minutes": 2,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 33.6
+      },
+      {
+        "runtime_minutes": 4,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 25.5
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 22.8
+      },
+      {
+        "runtime_minutes": 6,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 20.8
+      },
+      {
+        "runtime_minutes": 8,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 17.7
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 15.3
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 11.7
+      },
+      {
+        "runtime_minutes": 20,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 9.49
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 7.04
+      },
+      {
+        "runtime_minutes": 45,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 5.12
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 4.08
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 2.97
+      }
+    ]
   },
   {
     "model": "CSB GP12120",
@@ -50,12 +412,374 @@
     "reference_temperature_c": 25,
     "max_charge_current_a": null,
     "short_circuit_current_a": null,
-    "source_url": "https://csb-battery.com/product/gp-series/",
-    "source_revision": "Manufacturer product data / distributor dimensions",
-    "data_status": "manufacturer-transcribed",
-    "notes": "C20 capacity to 1.75 V/cell at 25 C. Confirm current datasheet and availability.",
-    "constant_power_rows": [],
-    "discharge_current_rows": []
+    "source_url": "https://csb-battery.com/wp-content/uploads/2024/10/GP.pdf",
+    "source_revision": "RA240531 GP Extended Discharge Tables",
+    "data_status": "manufacturer-transcribed-with-rating-caveat",
+    "notes": "Constant-power/current data from CSB GP Extended Discharge Tables RA240531 for GP12120, per battery at 25 C. The catalog C20 rating is retained; the 20-hour table endpoint differs for some models, so verify exact model/rating basis against the current manufacturer product datasheet before project design.",
+    "constant_power_rows": [
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 515
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 342
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 265
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 159
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 97.7
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 70.2
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 55.6
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 39.3
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 25.2
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 16.6
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 13.7
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 7.63
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 462
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 326
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 256
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 156
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 96.1
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 69.3
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 54.9
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 38.5
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 24.4
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 16.2
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 13.4
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 7.54
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 418
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 307
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 243
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 153
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 94.8
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 68.0
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 53.7
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 37.7
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 24.1
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 15.8
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 13.1
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 7.42
+      }
+    ],
+    "discharge_current_rows": [
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 48.2
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 32.0
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 23.6
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 13.7
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 8.12
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 5.84
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 4.62
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 3.35
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 2.21
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 1.44
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 1.18
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 0.623
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 43.3
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 30.0
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 22.6
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 13.4
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 8.03
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 5.77
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 4.57
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 3.26
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 2.13
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 1.4
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 1.15
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 0.6
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 38.8
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 28.0
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 21.5
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 13.0
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 7.81
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 5.64
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 4.48
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 3.17
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 2.06
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 1.37
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 1.14
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 0.584
+      }
+    ]
   },
   {
     "model": "CSB GP12170",
@@ -79,12 +803,374 @@
     "reference_temperature_c": 25,
     "max_charge_current_a": null,
     "short_circuit_current_a": null,
-    "source_url": "https://csb-battery.com/product/gp-series/",
-    "source_revision": "Manufacturer product data / distributor dimensions",
-    "data_status": "manufacturer-transcribed",
-    "notes": "C20 capacity to 1.75 V/cell at 25 C. Confirm current datasheet and availability.",
-    "constant_power_rows": [],
-    "discharge_current_rows": []
+    "source_url": "https://csb-battery.com/wp-content/uploads/2024/10/GP.pdf",
+    "source_revision": "RA240531 GP Extended Discharge Tables",
+    "data_status": "manufacturer-transcribed-with-rating-caveat",
+    "notes": "Constant-power/current data from CSB GP Extended Discharge Tables RA240531 for GP12170, per battery at 25 C. The catalog C20 rating is retained; the 20-hour table endpoint differs for some models, so verify exact model/rating basis against the current manufacturer product datasheet before project design.",
+    "constant_power_rows": [
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 790
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 544
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 423
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 275
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 164
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 120
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 96.0
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 68.5
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 43.4
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 28.3
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 22.8
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 11.5
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 677
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 493
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 395
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 267
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 161
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 119
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 95.3
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 67.9
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 43.2
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 27.9
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 22.4
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 10.9
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 605
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 460
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 377
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 261
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 160
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 118
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 94.6
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 67.3
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 43.0
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 27.6
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 22.0
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 10.5
+      }
+    ],
+    "discharge_current_rows": [
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 71.2
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 47.5
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 36.5
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 22.9
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 13.7
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 10.0
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 7.99
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 5.69
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 3.61
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 2.35
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 1.9
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 0.95
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 61.0
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 43.1
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 34.1
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 22.3
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 13.4
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 9.86
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 7.92
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 5.64
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 3.59
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 2.32
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 1.86
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 0.91
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 54.5
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 40.2
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 32.7
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 21.8
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 13.3
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 9.79
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 7.87
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 5.61
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 3.58
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 2.3
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 1.83
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 0.88
+      }
+    ]
   },
   {
     "model": "CSB GP12260",
@@ -108,12 +1194,374 @@
     "reference_temperature_c": 25,
     "max_charge_current_a": null,
     "short_circuit_current_a": null,
-    "source_url": "https://csb-battery.com/product/gp-series/",
-    "source_revision": "Manufacturer product data / distributor dimensions",
-    "data_status": "manufacturer-transcribed",
-    "notes": "C20 capacity to 1.75 V/cell at 25 C. Confirm current datasheet and availability.",
-    "constant_power_rows": [],
-    "discharge_current_rows": []
+    "source_url": "https://csb-battery.com/wp-content/uploads/2024/10/GP.pdf",
+    "source_revision": "RA240531 GP Extended Discharge Tables",
+    "data_status": "manufacturer-transcribed-with-rating-caveat",
+    "notes": "Constant-power/current data from CSB GP Extended Discharge Tables RA240531 for GP12260, per battery at 25 C. The catalog C20 rating is retained; the 20-hour table endpoint differs for some models, so verify exact model/rating basis against the current manufacturer product datasheet before project design.",
+    "constant_power_rows": [
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 1181
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 790
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 610
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 385
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 234
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 171
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 137
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 97.6
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 62.8
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 41.2
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 33.5
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 17.1
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 1071
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 744
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 586
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 378
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 232
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 169
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 135
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 97.4
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 62.6
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 40.6
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 32.9
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 16.5
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 999
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 713
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 570
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 373
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 231
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 168
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 134
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 97.3
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 62.3
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 40.2
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 32.4
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 16.0
+      }
+    ],
+    "discharge_current_rows": [
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 99.0
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 65.9
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 51.1
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 32.3
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 19.5
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 14.2
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 11.4
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 8.13
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 5.23
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 3.43
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 2.79
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 1.42
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 89.7
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 62.0
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 49.0
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 31.6
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 19.3
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 14.0
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 11.2
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 8.11
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 5.21
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 3.38
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 2.74
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 1.37
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 83.3
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 59.4
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 47.5
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 31.1
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 19.2
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 13.9
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 11.1
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 8.1
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 5.19
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 3.35
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 2.7
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 1.33
+      }
+    ]
   },
   {
     "model": "CSB GP12340",
@@ -137,12 +1585,374 @@
     "reference_temperature_c": 25,
     "max_charge_current_a": null,
     "short_circuit_current_a": null,
-    "source_url": "https://csb-battery.com/product/gp-series/",
-    "source_revision": "Manufacturer product data / distributor dimensions",
-    "data_status": "manufacturer-transcribed",
-    "notes": "C20 capacity to 1.75 V/cell at 25 C. Confirm current datasheet and availability.",
-    "constant_power_rows": [],
-    "discharge_current_rows": []
+    "source_url": "https://csb-battery.com/wp-content/uploads/2024/10/GP.pdf",
+    "source_revision": "RA240531 GP Extended Discharge Tables",
+    "data_status": "manufacturer-transcribed-with-rating-caveat",
+    "notes": "Constant-power/current data from CSB GP Extended Discharge Tables RA240531 for GP12340, per battery at 25 C. The catalog C20 rating is retained; the 20-hour table endpoint differs for some models, so verify exact model/rating basis against the current manufacturer product datasheet before project design.",
+    "constant_power_rows": [
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 1339
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 1014
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 804
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 511
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 299
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 216
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 171
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 122
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 79.1
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 52.4
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 43.0
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 22.9
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 1198
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 925
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 757
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 494
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 293
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 213
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 169
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 120
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 78.4
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 52.0
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 42.6
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 22.7
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 1088
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 852
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 702
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 475
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 285
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 209
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 167
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 119
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 77.4
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 51.3
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 42.1
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 22.5
+      }
+    ],
+    "discharge_current_rows": [
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 134
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 95.5
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 72.8
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 42.6
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 24.7
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 17.9
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 14.2
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 10.2
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 6.62
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 4.37
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 3.58
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 1.9
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 112
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 84.2
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 67.9
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 41.1
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 24.1
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 17.6
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 14.0
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 10.0
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 6.54
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 4.33
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 3.55
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 1.88
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 99.9
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 75.6
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 62.4
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 39.3
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 23.4
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 17.1
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 13.7
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 9.91
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 6.43
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 4.26
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 3.49
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 1.86
+      }
+    ]
   },
   {
     "model": "CSB GP12400",
@@ -166,12 +1976,374 @@
     "reference_temperature_c": 25,
     "max_charge_current_a": null,
     "short_circuit_current_a": null,
-    "source_url": "https://csb-battery.com/product/gp-series/",
-    "source_revision": "Manufacturer product data / distributor dimensions",
-    "data_status": "manufacturer-transcribed",
-    "notes": "C20 capacity to 1.75 V/cell at 25 C. Confirm current datasheet and availability.",
-    "constant_power_rows": [],
-    "discharge_current_rows": []
+    "source_url": "https://csb-battery.com/wp-content/uploads/2024/10/GP.pdf",
+    "source_revision": "RA240531 GP Extended Discharge Tables",
+    "data_status": "manufacturer-transcribed-with-rating-caveat",
+    "notes": "Constant-power/current data from CSB GP Extended Discharge Tables RA240531 for GP12400, per battery at 25 C. The catalog C20 rating is retained; the 20-hour table endpoint differs for some models, so verify exact model/rating basis against the current manufacturer product datasheet before project design.",
+    "constant_power_rows": [
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 1596
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 1185
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 939
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 576
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 345
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 256
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 203
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 147
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 97.5
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 65.2
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 53.7
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 29.0
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 1450
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 1092
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 886
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 561
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 340
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 254
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 201
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 145
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 96.9
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 64.8
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 53.4
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 28.8
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 1332
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 1013
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 826
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 540
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 332
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 250
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 199
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 144
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 95.9
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 64.1
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 52.8
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 28.5
+      }
+    ],
+    "discharge_current_rows": [
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 157
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 112
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 85.7
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 51.1
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 30.2
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 22.2
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 17.6
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 12.7
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 8.27
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 5.5
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 4.52
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 2.42
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 134
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 101
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 80.7
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 49.5
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 29.6
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 21.9
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 17.4
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 12.5
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 8.19
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 5.45
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 4.48
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 2.4
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 121
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 91.4
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 75.1
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 47.3
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 28.7
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 21.5
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 17.1
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 12.4
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 8.07
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 5.37
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 4.41
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 2.36
+      }
+    ]
   },
   {
     "model": "CSB GP121000",
@@ -195,12 +2367,374 @@
     "reference_temperature_c": 25,
     "max_charge_current_a": null,
     "short_circuit_current_a": null,
-    "source_url": "https://csb-battery.com/product/gp-series/",
-    "source_revision": "Manufacturer product data / distributor dimensions",
-    "data_status": "manufacturer-transcribed",
-    "notes": "C20 capacity to 1.75 V/cell at 25 C. Confirm current datasheet and availability.",
-    "constant_power_rows": [],
-    "discharge_current_rows": []
+    "source_url": "https://csb-battery.com/wp-content/uploads/2024/10/GP.pdf",
+    "source_revision": "RA240531 GP Extended Discharge Tables",
+    "data_status": "manufacturer-transcribed-with-rating-caveat",
+    "notes": "Constant-power/current data from CSB GP Extended Discharge Tables RA240531 for GP121000, per battery at 25 C. The catalog C20 rating is retained; the 20-hour table endpoint differs for some models, so verify exact model/rating basis against the current manufacturer product datasheet before project design.",
+    "constant_power_rows": [
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 3463
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 2557
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 2094
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 1325
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 785
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 569
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 453
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 328
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 213
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 141
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 115
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 60.5
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 2954
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 2359
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 1931
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 1267
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 763
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 553
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 441
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 320
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 208
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 138
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 113
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 59.5
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 2675
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 2222
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 1815
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 1218
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 746
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 542
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 432
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 313
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 203
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 135
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 111
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 58.9
+      }
+    ],
+    "discharge_current_rows": [
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 326
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 242
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 187
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 117
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 68.8
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 49.5
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 39.2
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 28.6
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 18.3
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 12.1
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 9.94
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 5.23
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 286
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 213
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 175
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 113
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 66.8
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 48.3
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 38.4
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 27.9
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 17.9
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 11.8
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 9.72
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 5.1
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 241
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 192
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 157
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 105
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 65.4
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 47.3
+      },
+      {
+        "runtime_minutes": 120,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 37.6
+      },
+      {
+        "runtime_minutes": 180,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 27.3
+      },
+      {
+        "runtime_minutes": 300,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 17.5
+      },
+      {
+        "runtime_minutes": 480,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 11.5
+      },
+      {
+        "runtime_minutes": 600,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 9.59
+      },
+      {
+        "runtime_minutes": 1200,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 5.0
+      }
+    ]
   },
   {
     "model": "CSB HR1234W",
@@ -227,12 +2761,47 @@
     "source_url": "https://csb-battery.com/wp-content/uploads/2026/03/CSB-Datasheet-HR1234W-01312026.pdf",
     "source_revision": "RA260131",
     "data_status": "manufacturer-transcribed",
-    "notes": "Power rows are manufacturer watts/block at 25 C to 1.67 V/cell. C20 9 Ah is distributor-published; confirm with CSB.",
+    "notes": "Constant-power and constant-current discharge tables transcribed from CSB HR1234W datasheet RA260131, 25 C, 1.67/1.75/1.80 VPC; values are per battery. C20 9 Ah is distributor-published; confirm with CSB.",
     "constant_power_rows": [
+      {
+        "runtime_minutes": 2,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 688
+      },
+      {
+        "runtime_minutes": 4,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 502
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 438
+      },
+      {
+        "runtime_minutes": 6,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 391
+      },
+      {
+        "runtime_minutes": 8,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 324
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 277
+      },
       {
         "runtime_minutes": 15,
         "end_voltage_per_cell": 1.67,
         "watts_per_block": 206
+      },
+      {
+        "runtime_minutes": 20,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 164
       },
       {
         "runtime_minutes": 30,
@@ -240,12 +2809,323 @@
         "watts_per_block": 119
       },
       {
+        "runtime_minutes": 45,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 86.5
+      },
+      {
         "runtime_minutes": 60,
         "end_voltage_per_cell": 1.67,
         "watts_per_block": 68.9
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 50.0
+      },
+      {
+        "runtime_minutes": 2,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 633
+      },
+      {
+        "runtime_minutes": 4,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 466
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 413
+      },
+      {
+        "runtime_minutes": 6,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 372
+      },
+      {
+        "runtime_minutes": 8,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 312
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 268
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 202
+      },
+      {
+        "runtime_minutes": 20,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 161
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 117
+      },
+      {
+        "runtime_minutes": 45,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 85.7
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 68.4
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 49.8
+      },
+      {
+        "runtime_minutes": 2,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 584
+      },
+      {
+        "runtime_minutes": 4,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 434
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 388
+      },
+      {
+        "runtime_minutes": 6,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 351
+      },
+      {
+        "runtime_minutes": 8,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 298
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 257
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 196
+      },
+      {
+        "runtime_minutes": 20,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 157
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 116
+      },
+      {
+        "runtime_minutes": 45,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 84.3
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 67.4
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 49.2
       }
     ],
-    "discharge_current_rows": []
+    "discharge_current_rows": [
+      {
+        "runtime_minutes": 2,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 67.3
+      },
+      {
+        "runtime_minutes": 4,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 47.5
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 40.7
+      },
+      {
+        "runtime_minutes": 6,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 35.8
+      },
+      {
+        "runtime_minutes": 8,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 29.0
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 24.5
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 17.8
+      },
+      {
+        "runtime_minutes": 20,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 14.1
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 10.2
+      },
+      {
+        "runtime_minutes": 45,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 7.34
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 5.82
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 4.2
+      },
+      {
+        "runtime_minutes": 2,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 58.3
+      },
+      {
+        "runtime_minutes": 4,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 42.8
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 37.5
+      },
+      {
+        "runtime_minutes": 6,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 33.6
+      },
+      {
+        "runtime_minutes": 8,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 27.6
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 23.5
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 17.4
+      },
+      {
+        "runtime_minutes": 20,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 13.9
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 10.0
+      },
+      {
+        "runtime_minutes": 45,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 7.27
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 5.77
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 4.17
+      },
+      {
+        "runtime_minutes": 2,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 52.6
+      },
+      {
+        "runtime_minutes": 4,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 39.1
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 34.7
+      },
+      {
+        "runtime_minutes": 6,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 31.2
+      },
+      {
+        "runtime_minutes": 8,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 26.0
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 22.4
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 16.8
+      },
+      {
+        "runtime_minutes": 20,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 13.5
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 9.83
+      },
+      {
+        "runtime_minutes": 45,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 7.12
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 5.67
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 4.11
+      }
+    ]
   },
   {
     "model": "CSB HR1221W",
@@ -269,12 +3149,374 @@
     "reference_temperature_c": 25,
     "max_charge_current_a": null,
     "short_circuit_current_a": null,
-    "source_url": "https://csb-battery.com/wp-content/uploads/2026/03/CSB-Datasheet-HR1221W-01312026.pdf",
-    "source_revision": "RA260131",
+    "source_url": "https://csb-battery.com/wp-content/uploads/2024/07/CSB-Datasheet-HR1221W-%E2%80%93-053124.pdf",
+    "source_revision": "RA240531",
     "data_status": "manufacturer-transcribed",
-    "notes": "High-rate UPS battery; C20 from distributor. Power row REMOVED 2026-12-11: the 21 W/block value is the per-cell figure from the HR naming convention (sister model HR1234W stores 34 W/cell x 6 = 206 W/block) and understated block power 6x; see research/engineering_notes.md section 11.6 (F-3).",
-    "constant_power_rows": [],
-    "discharge_current_rows": []
+    "notes": "Constant-power and constant-current discharge rows transcribed from CSB HR1221W datasheet RA240531, 25 C, 1.67/1.75/1.80 VPC; values are per battery. C20 5.1 Ah is distributor-published; confirm with CSB. Do not substitute the datasheet's separate 21 W nominal line for the table's 150 W/battery 15-minute 1.67 VPC datum.",
+    "constant_power_rows": [
+      {
+        "runtime_minutes": 2,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 515
+      },
+      {
+        "runtime_minutes": 4,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 357
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 315
+      },
+      {
+        "runtime_minutes": 6,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 284
+      },
+      {
+        "runtime_minutes": 8,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 238
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 203
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 150
+      },
+      {
+        "runtime_minutes": 20,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 120
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 86.6
+      },
+      {
+        "runtime_minutes": 45,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 61.4
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 48.1
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 32.5
+      },
+      {
+        "runtime_minutes": 2,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 451
+      },
+      {
+        "runtime_minutes": 4,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 329
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 293
+      },
+      {
+        "runtime_minutes": 6,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 266
+      },
+      {
+        "runtime_minutes": 8,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 226
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 194
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 145
+      },
+      {
+        "runtime_minutes": 20,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 116
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 85.8
+      },
+      {
+        "runtime_minutes": 45,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 61.0
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 47.9
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 30.7
+      },
+      {
+        "runtime_minutes": 2,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 397
+      },
+      {
+        "runtime_minutes": 4,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 302
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 272
+      },
+      {
+        "runtime_minutes": 6,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 250
+      },
+      {
+        "runtime_minutes": 8,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 216
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 188
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 141
+      },
+      {
+        "runtime_minutes": 20,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 113
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 85.4
+      },
+      {
+        "runtime_minutes": 45,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 60.8
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 47.8
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 29.5
+      }
+    ],
+    "discharge_current_rows": [
+      {
+        "runtime_minutes": 2,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 43.1
+      },
+      {
+        "runtime_minutes": 4,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 29.7
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 26.2
+      },
+      {
+        "runtime_minutes": 6,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 23.6
+      },
+      {
+        "runtime_minutes": 8,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 19.9
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 17.1
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 12.5
+      },
+      {
+        "runtime_minutes": 20,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 10.1
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 7.18
+      },
+      {
+        "runtime_minutes": 45,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 5.1
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 4.0
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 2.71
+      },
+      {
+        "runtime_minutes": 2,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 37.4
+      },
+      {
+        "runtime_minutes": 4,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 27.4
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 24.4
+      },
+      {
+        "runtime_minutes": 6,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 22.2
+      },
+      {
+        "runtime_minutes": 8,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 19.0
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 16.3
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 12.1
+      },
+      {
+        "runtime_minutes": 20,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 9.7
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 7.07
+      },
+      {
+        "runtime_minutes": 45,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 5.05
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 3.98
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 2.56
+      },
+      {
+        "runtime_minutes": 2,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 33.1
+      },
+      {
+        "runtime_minutes": 4,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 25.2
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 22.8
+      },
+      {
+        "runtime_minutes": 6,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 21.0
+      },
+      {
+        "runtime_minutes": 8,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 18.2
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 15.7
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 11.8
+      },
+      {
+        "runtime_minutes": 20,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 9.51
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 7.0
+      },
+      {
+        "runtime_minutes": 45,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 5.02
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 3.96
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 2.46
+      }
+    ]
   },
   {
     "model": "CSB HR1251W",
@@ -298,11 +3540,373 @@
     "reference_temperature_c": 25,
     "max_charge_current_a": null,
     "short_circuit_current_a": null,
-    "source_url": "https://csb-battery.com/product/hr-series/",
-    "source_revision": "Manufacturer product range",
+    "source_url": "https://csb-battery.com/wp-content/uploads/2024/07/CSB-Datasheet-HR1251W-%E2%80%93-053124.pdf",
+    "source_revision": "RA240531",
     "data_status": "manufacturer-transcribed",
-    "notes": "C20 from distributor; confirm current datasheet.",
-    "constant_power_rows": [],
-    "discharge_current_rows": []
+    "notes": "Constant-power and constant-current discharge rows transcribed from CSB HR1251W datasheet RA240531, 25 C, 1.67/1.75/1.80 VPC; values are per battery. C20 12 Ah is distributor-published; confirm with CSB. Do not substitute the datasheet's separate 51 W nominal line for the table's 320 W/battery 15-minute 1.67 VPC datum.",
+    "constant_power_rows": [
+      {
+        "runtime_minutes": 2,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 990
+      },
+      {
+        "runtime_minutes": 4,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 742
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 651
+      },
+      {
+        "runtime_minutes": 6,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 585
+      },
+      {
+        "runtime_minutes": 8,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 500
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 430
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 320
+      },
+      {
+        "runtime_minutes": 20,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 251
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 184
+      },
+      {
+        "runtime_minutes": 45,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 128
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 99.6
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 79.4
+      },
+      {
+        "runtime_minutes": 2,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 927
+      },
+      {
+        "runtime_minutes": 4,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 695
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 612
+      },
+      {
+        "runtime_minutes": 6,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 552
+      },
+      {
+        "runtime_minutes": 8,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 479
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 408
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 310
+      },
+      {
+        "runtime_minutes": 20,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 244
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 181
+      },
+      {
+        "runtime_minutes": 45,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 127
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 98.9
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.75,
+        "watts_per_block": 78.3
+      },
+      {
+        "runtime_minutes": 2,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 875
+      },
+      {
+        "runtime_minutes": 4,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 657
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 585
+      },
+      {
+        "runtime_minutes": 6,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 532
+      },
+      {
+        "runtime_minutes": 8,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 460
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 393
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 300
+      },
+      {
+        "runtime_minutes": 20,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 239
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 179
+      },
+      {
+        "runtime_minutes": 45,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 126
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 98.4
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.8,
+        "watts_per_block": 77.3
+      }
+    ],
+    "discharge_current_rows": [
+      {
+        "runtime_minutes": 2,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 82.4
+      },
+      {
+        "runtime_minutes": 4,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 61.6
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 54.4
+      },
+      {
+        "runtime_minutes": 6,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 49.2
+      },
+      {
+        "runtime_minutes": 8,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 41.8
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 35.8
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 26.7
+      },
+      {
+        "runtime_minutes": 20,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 20.9
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 15.3
+      },
+      {
+        "runtime_minutes": 45,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 10.7
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 8.29
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.67,
+        "current_a": 6.61
+      },
+      {
+        "runtime_minutes": 2,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 77.2
+      },
+      {
+        "runtime_minutes": 4,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 57.9
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 51.3
+      },
+      {
+        "runtime_minutes": 6,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 46.4
+      },
+      {
+        "runtime_minutes": 8,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 39.9
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 34.3
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 25.7
+      },
+      {
+        "runtime_minutes": 20,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 20.3
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 15.1
+      },
+      {
+        "runtime_minutes": 45,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 10.6
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 8.24
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.75,
+        "current_a": 6.52
+      },
+      {
+        "runtime_minutes": 2,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 72.9
+      },
+      {
+        "runtime_minutes": 4,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 54.8
+      },
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 48.9
+      },
+      {
+        "runtime_minutes": 6,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 44.6
+      },
+      {
+        "runtime_minutes": 8,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 38.3
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 32.9
+      },
+      {
+        "runtime_minutes": 15,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 24.8
+      },
+      {
+        "runtime_minutes": 20,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 19.9
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 14.9
+      },
+      {
+        "runtime_minutes": 45,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 10.5
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 8.2
+      },
+      {
+        "runtime_minutes": 90,
+        "end_voltage_per_cell": 1.8,
+        "current_a": 6.44
+      }
+    ]
   }
 ]

@@ -110,5 +110,107 @@
     "phylax/report/pdf_builder.py": "2920f901fe1baa535c49eac0a25dc95719b14fd036dd2ba8787d4086c3006db9",
     "phylax/validation/module_rules.py": "00dc00c618a87ec48ed80328e71bbc5c4933ed877ee30d165c2a261ee05501a5",
     "phylax/validation/rules.py": "5647b06458f7879aaa7f7846656c0085b21b2c9f7069b2ca384a6bc9878e390e"
+  },
+  "approved_audit_remediations": {
+    "phylax/core/solar/sizing.py": {
+      "sha256": "fd2831806d2755767771a6f57004f7dadfbe4f34b66c1316d3059f57208150a5",
+      "reason": "PV string voltage bounds and additional solar operating-limit comparisons now use strict conservative checks: DOD, inverter continuous power, tracker aggregate current, auto inverter rating and DC/AC ratio cannot pass a genuine positive excess. Targeted near-boundary tests cover the input current/voltage and selection cases."
+    },
+    "phylax/gui/pages/solar_page.py": {
+      "sha256": "9508be1a88a4ec21e17f43f0d4bb9161f421c549201ab6d6318fc8339e2250df",
+      "reason": "Exposed the Vmp temperature coefficient and off-grid load power factor used by the audited solar calculations."
+    },
+    "phylax/core/motor/applications.py": {
+      "sha256": "4236ca21be4cbdfc83ef37dff80707d62f57b90c761cc5d6d426ec4d549d6792",
+      "reason": "Corrected agitator shaft-power calculation so transmission efficiency is applied exactly once by the motor engine. Corrected positive-displacement pump hydraulic power to use discharge-minus-suction pressure rise, not absolute discharge pressure; motor regressions verify the differential-pressure calculation."
+    },
+    "phylax/core/redundancy.py": {
+      "sha256": "9427cde67e487e3e6cb304a951660d29c8e3722a72b4687625b692e70e813ed0",
+      "reason": "Corrected the N redundancy post-module-failure capacity check to evaluate remaining N-1 modules; added a multi-module failure regression."
+    },
+    "phylax/core/sizing.py": {
+      "sha256": "656704e19bdd67ea1453e91e319f68cec27979fe1f8d43c7b38109566a2a9c98",
+      "reason": "P2 battery correction: warns that log-log discharge interpolation is an estimate, not a published test point; retains entered fraction and applied reciprocal in results/calculation audit."
+    },
+    "phylax/core/charger.py": {
+      "sha256": "d808f688d20b71a180fb49c53ff98751bb599e7127af51f21af303e511072e55",
+      "reason": "Retains rating-duration-aware charge-current reference and parallel-string charge limit; aggregate charger current now uses strict comparison so any positive excess over the manufacturer bank limit is reported."
+    },
+    "phylax/gui/main_window.py": {
+      "sha256": "eabb2cce723447feb61b1ccebaba50023b88a0a692f21201aff8f32cc7aa0951",
+      "reason": "P2 temperature override UI explains remaining-capacity fractions below unity are inverted to required-Ah correction multipliers."
+    },
+    "phylax/report/pdf_builder.py": {
+      "sha256": "f43328cb733e4f542c45204a5e883f1e0974fc7db5cbc7e14aa79ffd8dc57f5c",
+      "reason": "Reports a capacity-rate reference and battery maximum-current screen without presenting the generic reference as a universal charger minimum. Reports UPS nameplate and site-derated frame loading as separate bases in PDF and tabular exports. Renders unknown custom-Ah rating-duration charger reference safely in PDF report output."
+    },
+    "phylax/core/generator/sizing.py": {
+      "sha256": "fa324335ee3624af48b14a4a0fdd15b2ab1a24e5dd06950415e861191551c84b",
+      "reason": "A-2: diversity-adjust motor running share consistently when finding non-motor starting base. A-8: expose generic temperature slope and potential over-derating. A-12: identify 133% tank factor as legacy 2019 screen, not current-code compliance."
+    },
+    "phylax/core/generator/transient.py": {
+      "sha256": "f322fc88d0ce9619166f8d37455d9d7f4f10a88a595a64cbcd43e445796f4afa",
+      "reason": "Validates physical transient inputs, labels the incremental start step, and applies a strict voltage-dip limit comparison so a positive limit excess is not hidden by a fixed epsilon."
+    },
+    "phylax/gui/pages/generator_page.py": {
+      "sha256": "e80f1e2db77667ddd5ae7e73c17c59dbb20c666fa77865a3b57050a17f33c3bf",
+      "reason": "Displays total bus kVA and incremental transient kVA distinctly; now labels alternator kVA loading and engine kW loading separately to match their respective engineering bases."
+    },
+    "phylax/report/module_reports.py": {
+      "sha256": "220cd53e0e9afa41192af56a6a1328b6947ed269cc0d4c6aac441036671dad44",
+      "reason": "Reports total bus load separately from transient increment and explicitly identifies alternator kVA loading versus engine kW loading in generator reports."
+    },
+    "phylax/core/standards.py": {
+      "sha256": "ecb78f9bd25571f5c6866e9d9f06623eb2ac75cd1904b8aafbe5d9a10a853494",
+      "reason": "P2 battery temperature correction: sub-unity manufacturer remaining-capacity fractions are converted to reciprocal required-Ah multipliers; overflow rejected and no capacity credit granted."
+    },
+    "phylax/core/ups_sizing.py": {
+      "sha256": "1d2eb21d069bfdc99dcf10862d90393cbcebfffb9912295df59bc1503ccc1e3f",
+      "reason": "A-1: transient warning gate now checks site-derated kVA and kW; A-9: exactly 1000 Isc/IL uses stricter lower band; A-11: disclose single-digit dynamic-class limitation."
+    },
+    "phylax/core/motor/curves.py": {
+      "sha256": "894d26ee982accfd0c9216078ff9bf314155d6231cbc64d656d9914ff084a743",
+      "reason": "Retains motor curve rated-current/rated-speed anchoring and late-stall margin correction; numerical start integration now reaches the exact rated-speed endpoint instead of stopping at an absolute epsilon below it."
+    },
+    "phylax/core/motor/sizing.py": {
+      "sha256": "2e00753c876f08d22c319880479895e8f4c8176a39bb8a67a7f7918245d9e619",
+      "reason": "Prevents double-counted agitator transmission loss (prior reviewed fix) and passes the actual rated current into the motor current-curve helper instead of post-hoc overwriting the series."
+    },
+    "phylax/core/charger_dc/sizing.py": {
+      "sha256": "a51bfb15b544b97d05f690e38c05b9451c66eb34eb1db484788754fc7867dfad",
+      "reason": "A-5: distinguish selected frame capacity from actual charging current and battery acceptance limit."
+    },
+    "phylax/core/motor/frames.py": {
+      "sha256": "0561de806d21a2e862bbc5b9b4ca988371cc301ed1df1b2cd71b5a3a108f7276",
+      "reason": "Strict upward motor rating/frame selection replaces fixed epsilon comparisons that could select a lower discrete kW rating despite a genuine positive excess requirement."
+    },
+    "phylax/core/ventilation.py": {
+      "sha256": "892075604c23277420470081780c0de35430ca4128f46170d07e6730090bfc7d",
+      "reason": "A-13: disclose fixed 1.095 factor across modeled temperatures and unverified generic Flooded/Ni-Cd gassing-current defaults."
+    },
+    "phylax/core/discharge.py": {
+      "sha256": "b7aa89230ea9e28de051e8150f8444e2b7e1122ad0f576faf1a19328dd9c52e5",
+      "reason": "Exact manufacturer constant-power selection now requires exact runtime and cutoff values; nearby non-covering points cannot be described as exact evidence."
+    },
+    "phylax/core/performance.py": {
+      "sha256": "4c1668fbf5370a568dcfa5b9eb285d7ded2625f7a43b5662fc2137ea2d4e8000",
+      "reason": "A-7: optional kW rating check and kW loading output; validate kW <= kVA while preserving legacy callers without kW evidence."
+    },
+    "phylax/core/battery.py": {
+      "sha256": "672bc5cea8bcfccfb7055d7b787b30896fcc59aeb1769c301e29d1cd94034266",
+      "reason": "Priority-2 battery guards: required-Ah temperature factor normalization; discharge curves cannot rise with runtime at same cutoff; Kt factors cannot decline with duration; Peukert helpers reject bool/nonfinite/invalid exponents and nonfinite derived results."
+    },
+    "phylax/core/generator/fuel.py": {
+      "sha256": "16bffd37199c471336ca6806acc6f80dc4b949d45033ca79965f0ada0ef149b0",
+      "reason": "A-10: correct documentation arithmetic: 0.025*100 + 0.26*100 = 28.5 L/h."
+    },
+    "phylax/catalogs/csb.json": {
+      "sha256": "9c7c7a72fc73524016ccddded5a1ca8d55395f1fde775496b720fabd810eac54",
+      "reason": "Priority-2 battery evidence follow-up: CSB HR and GP manufacturer discharge tables, explicit model/rating limitations, including GP records labeled manufacturer-transcribed-with-rating-caveat where C20 rating and 20-hour table endpoint differ."
+    },
+    "phylax/catalogs/enersys.json": {
+      "sha256": "ec86e27f119e82da01c277ab546190aadd27b06329ffbccd2935e7108b3176c8",
+      "reason": "Adds only the verified 12HX400 constant-power values at 1.67 V/cell from EnerSys publication EMEA-EN-PD-DS-HX-HX-0223; preserves the existing summary-sourced rows on other models and does not infer other cutoffs, current tables or regional variants."
+    }
   }
 }

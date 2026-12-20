@@ -38,7 +38,17 @@ class HarmonicPage(ScreeningPage):
     def run_engine(self,model):return design_filter(model)
     def render_diagram(self,r):return harmonic_diagram(r)
     def summarize(self,r):
-        return [f"Filter: {r['filter_type']} tuned/cutoff at h={r['tuning_harmonic']} ({r['tuning_frequency_hz']:.1f} Hz)",f"Per-phase components (screen): R={r['resistance_ohm']:.5g} Ω, L={r['inductance_h']:.5g} H, C={r['capacitance_f']:.5g} F",f"Pre-filter THDi {r['pre_filter_thdi_pct']:.2f}%; estimated post-filter THDi {r['post_filter_thdi_pct']:.2f}%",f"Estimated TDD {r['post_filter_tdd_pct']:.2f}% vs {r['tdd_limit_pct']:g}% — {'PASS' if r['current_pass'] else 'FAIL'}",f"Estimated THDv {r['thdv_pct']:.2f}% vs {r['thdv_limit_pct']:g}% — {'PASS' if r['voltage_pass'] else 'FAIL'}",f"Dominant spectrum order: {r['dominant_harmonic']}; selected tune present: {r['tuning_present']}","IEEE 519 screening estimates only. Limits apply at PCC; perform a network harmonic impedance study with measured or validated spectra."]
+        return [
+            f"Filter: {r['filter_type']} tuned/cutoff at h={r['tuning_harmonic']} ({r['tuning_frequency_hz']:.1f} Hz)",
+            f"Per-phase components (screen): R={r['resistance_ohm']:.5g} Ω, L={r['inductance_h']:.5g} H, C={r['capacitance_f']:.5g} F",
+            f"Pre-filter THDi {r['pre_filter_thdi_pct']:.2f}%; estimated post-filter THDi {r['post_filter_thdi_pct']:.2f}%",
+            f"Estimated TDD {r['post_filter_tdd_pct']:.2f}% vs {r['tdd_limit_pct']:g}% — {'PASS' if r['tdd_pass'] else 'FAIL'}",
+            f"Individual current harmonics (% IL): {'PASS' if r['individual_current_pass'] else 'FAIL'}",
+            f"Estimated THDv {r['thdv_pct']:.2f}% vs {r['thdv_limit_pct']:g}% — {'PASS' if r['thdv_pct'] <= r['thdv_limit_pct'] else 'FAIL'}",
+            f"Individual voltage harmonics: {'PASS' if r['individual_voltage_pass'] else 'FAIL'}",
+            f"Dominant spectrum order: {r['dominant_harmonic']}; selected tune present: {r['tuning_present']}",
+            "IEEE 519 screening estimates only. Limits apply at PCC; perform a network harmonic impedance study with measured or validated spectra.",
+        ]
     def _apply_dump(self,d):
         self.fields["project_name"].setText(d.get("project_name",""))
         for key in ("spectrum_type","filter_type"):self._set_choice(key,d.get(key))

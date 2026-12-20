@@ -17,8 +17,9 @@ The voltage dip screen uses subtransient reactance::
 
     dip_pct = 100 x S_step / (S_step + S_rated / X"d)
 
-where S_step is the total bus kVA during the worst starting step (other
-running load plus the starting motor), not the starting increment alone.
+where S_step is the incremental kVA added by starting a motor (starting
+kVA minus its running kVA). Total bus kVA during the step remains reported
+separately; using that total as the voltage step double-counts pre-existing load.
 """
 from __future__ import annotations
 
@@ -54,7 +55,7 @@ class MotorDefinition(BaseModel):
     voltage_v: float = Field(default=400, gt=0, le=20000)
     phases: Literal[1, 3] = 3
     starting_method: Literal["dol", "star-delta", "soft-starter", "vfd", "custom"] = "dol"
-    starting_multiple: float | None = Field(default=None, gt=0, le=20)
+    starting_multiple: float | None = Field(default=None, ge=1, le=20)
 
 
 class GeneratorInput(BaseModel):
@@ -74,7 +75,7 @@ class GeneratorInput(BaseModel):
     motor_phases: Literal[1, 3] = 3
     motor_starting_kva: float | None = Field(default=None, gt=0, le=100000)
     starting_method: Literal["dol", "star-delta", "soft-starter", "vfd", "custom"] = "dol"
-    starting_multiple: float | None = Field(default=None, gt=0, le=20)
+    starting_multiple: float | None = Field(default=None, ge=1, le=20)
     motors: list[MotorDefinition] = Field(default_factory=list)
     application_class: Literal["NEC700", "NEC701", "NEC702", "PRP", "COP"] = "NEC702"
     rating_class: Literal["ESP", "PRP", "LTP", "COP"] = "ESP"
@@ -182,19 +183,27 @@ def _starting_steps(cfg: GeneratorInput, diversified_kva: float) -> tuple[list[d
         mode_note = f"Single-motor FLC mode ({cfg.starting_method})"
     entries.sort(key=lambda e: e["start_kva"], reverse=True)
     known_running = math.fsum(e["run_kva"] for e in entries if e["run_kva"] is not None)
-    base_other = max(0.0, diversified_kva - known_running)
+    # The entered diversity factor applies to the aggregate running load,
+    # including the motors' running contribution. Remove only that diversified
+    # motor share when forming the non-motor base; subtracting full motor kVA
+    # can erase legitimate non-motor load and understate the starting step.
+    diversified_motor_running = known_running * cfg.diversity_factor
+    base_other = max(0.0, diversified_kva - diversified_motor_running)
     steps: list[dict[str, Any]] = []
     running_so_far = base_other
     for order, entry in enumerate(entries, start=1):
         if entry["run_kva"] is None:
             step_kva = diversified_kva + entry["start_kva"]
+            increment_kva = entry["start_kva"]
             note = "conservative: motor running kVA not separable from base load"
         else:
             step_kva = running_so_far + entry["start_kva"]
+            increment_kva = max(0.0, entry["start_kva"] - entry["run_kva"])
             running_so_far += entry["run_kva"]
             note = f"base {running_so_far - entry['run_kva']:.1f} kVA + starting {entry['start_kva']:.1f} kVA"
         steps.append({"order": order, "name": entry["name"], "running_kva": entry["run_kva"],
                       "starting_kva": entry["start_kva"], "step_kva": step_kva,
+                      "increment_kva": increment_kva,
                       "basis": entry["basis"], "note": note})
     return steps, mode_note
 
@@ -239,7 +248,11 @@ def size_generator(cfg: GeneratorInput, catalog: dict[str, Any] | None = None) -
                          "formula": f"1 - {cfg.temp_derate_pct_per_c_above_40:g}%/C above 40 C x {temp_excess:g} C",
                          "value": temp_factor, "unit": "ratio"})
     if temp_excess > 0:
-        warnings.append("Temperature derating uses a generic screening slope; verify with the manufacturer temperature curve.")
+        warnings.append(
+            f"Temperature derating uses an editable generic slope (default {cfg.temp_derate_pct_per_c_above_40:g}%/C above 40 C), "
+            "not a universal or manufacturer curve; it may materially overstate derating for some sets. "
+            "Replace it with the selected engine/alternator manufacturer's site-rating data."
+        )
     if cfg.altitude_ref_m > 0:
         warnings.append(f"Altitude derating starts above {cfg.altitude_ref_m:g} m; confirm the reference against the manufacturer altitude curve (turbocharged sets commonly hold rating higher than naturally aspirated sets).")
     if cfg.humidity_pct is not None:
@@ -268,9 +281,12 @@ def size_generator(cfg: GeneratorInput, catalog: dict[str, Any] | None = None) -
 
     steps, mode_note = _starting_steps(cfg, diversified_kva)
     worst_step = max((s["step_kva"] for s in steps), default=0.0)
+    worst_increment = max((s["increment_kva"] for s in steps), default=0.0)
     largest_start = max((s["starting_kva"] for s in steps), default=0.0)
-    calculations.append({"item": "Worst starting step", "formula": f"{mode_note}; max(total bus kVA during each start)",
+    calculations.append({"item": "Worst total bus load during start", "formula": f"{mode_note}; pre-existing running load + starting motor",
                          "value": worst_step, "unit": "kVA"})
+    calculations.append({"item": "Worst incremental starting step", "formula": "max(starting kVA − that motor's running kVA); full start kVA when running kVA is unknown",
+                         "value": worst_increment, "unit": "kVA"})
     if steps and any(s["running_kva"] is None for s in steps):
         warnings.append("Starting-kVA mode adds the full starting kVA to the diversified base because the motor running kVA cannot be separated; FLC mode with the starting method is less conservative.")
 
@@ -279,45 +295,53 @@ def size_generator(cfg: GeneratorInput, catalog: dict[str, Any] | None = None) -
     dip_limit = cfg.dip_limit_pct if cfg.dip_limit_pct is not None else app_class["dip_limit_pct"]
 
     ratings = sorted(set(cfg.standard_ratings_kva))
-    continuous_pick = next((r for r in ratings if r + 1e-9 >= continuous_nameplate), None)
+    continuous_pick = next((r for r in ratings if r >= continuous_nameplate), None)
     if continuous_pick is None:
         raise ValueError(f"No standard rating covers the required {continuous_nameplate:.1f} kVA continuous nameplate")
     # Dip-driven upsizing: the selected set must also start the worst step
     # within the application dip limit.
     selected = continuous_pick
     dip_driven = False
-    dip = estimate_voltage_dip(starting_kva=worst_step, rated_kva=selected,
+    dip = estimate_voltage_dip(starting_kva=worst_increment, rated_kva=selected,
                                subtransient_reactance_pu=cfg.subtransient_reactance_pu,
                                dip_limit_pct=dip_limit)
-    if worst_step > 0:
+    if worst_increment > 0:
         while not dip["within_limit"]:
-            larger = next((r for r in ratings if r > selected + 1e-9), None)
+            larger = next((r for r in ratings if r > selected), None)
             if larger is None:
                 break
             selected = larger
             dip_driven = True
-            dip = estimate_voltage_dip(starting_kva=worst_step, rated_kva=selected,
+            dip = estimate_voltage_dip(starting_kva=worst_increment, rated_kva=selected,
                                        subtransient_reactance_pu=cfg.subtransient_reactance_pu,
                                        dip_limit_pct=dip_limit)
     calculations.append({"item": "Selected standard rating",
-                         "formula": "smallest standard rating covering the continuous nameplate and the starting dip limit",
+                         "formula": "smallest standard rating covering the continuous nameplate and the incremental-starting dip limit",
                          "value": selected, "unit": "kVA"})
     if dip_driven:
-        warnings.append(f"Rating was upsized from {continuous_pick:g} kVA to {selected:g} kVA so the worst starting step ({worst_step:.1f} kVA) stays within the {dip_limit:g}% dip screen; confirm with manufacturer transient data.")
+        warnings.append(f"Rating was upsized from {continuous_pick:g} kVA to {selected:g} kVA so the incremental starting step ({worst_increment:.1f} kVA) stays within the {dip_limit:g}% dip screen; confirm with manufacturer transient data.")
     calculations.append({"item": "Estimated starting voltage dip", "formula": dip["formula"],
                          "value": dip["estimated_dip_pct"], "unit": "%"})
-    if worst_step > 0:
+    if worst_increment > 0:
         warnings.append(dip["warning"])
-    loading_pct = diversified_kva / selected * 100.0
-    calculations.append({"item": "Running loading on selected set", "formula": "S_diversified / S_selected x 100",
-                         "value": loading_pct, "unit": "%"})
-    if loading_pct < 30.0:
-        warnings.append(f"Running loading {loading_pct:.1f}% is below 30%: risk of wet stacking and engine degradation; consider a smaller set, load banking, or manufacturer guidance.")
-    step_pct = worst_step / selected * 100.0 if selected else 0.0
-    calculations.append({"item": "Worst single step", "formula": "S_worst_step / S_selected x 100",
+    engine_kw = selected * cfg.genset_power_factor
+    alternator_loading_pct = diversified_kva / selected * 100.0
+    engine_loading_pct = diversified_kw / engine_kw * 100.0
+    # Keep the legacy loading_pct output on its original kVA basis, but expose
+    # the engine kW basis separately. Engine duty, wet-stacking and ISO average
+    # load-factor checks must use active power against rated engine kW.
+    loading_pct = alternator_loading_pct
+    calculations.append({"item": "Alternator apparent-power loading", "formula": "S_diversified / S_selected x 100",
+                         "value": alternator_loading_pct, "unit": "% kVA"})
+    calculations.append({"item": "Engine active-power loading", "formula": "P_diversified / (S_selected x genset PF) x 100",
+                         "value": engine_loading_pct, "unit": "% kW"})
+    if engine_loading_pct < 30.0:
+        warnings.append(f"Engine loading {engine_loading_pct:.1f}% of rated kW is below the 30% screening threshold: risk of wet stacking and engine degradation; consider a smaller set, load banking, or manufacturer guidance.")
+    step_pct = worst_increment / selected * 100.0 if selected else 0.0
+    calculations.append({"item": "Worst incremental step loading", "formula": "S_incremental / S_selected x 100",
                          "value": step_pct, "unit": "%"})
-    if worst_step > 0 and step_pct > cfg.step_load_limit_pct:
-        warnings.append(f"Single step {step_pct:.1f}% exceeds the {cfg.step_load_limit_pct:g}% screening limit; verify NFPA 110 step-load and transient recovery with the manufacturer.")
+    if worst_increment > 0 and step_pct > cfg.step_load_limit_pct:
+        warnings.append(f"Incremental starting step {step_pct:.1f}% exceeds the {cfg.step_load_limit_pct:g}% screening limit; verify NFPA 110 step-load and transient recovery with the manufacturer.")
     if cfg.load_type == "non-linear":
         warnings.append("Non-linear load: verify alternator heating, AVR stability, and harmonic distortion with the manufacturer; oversizing may be required.")
 
@@ -326,17 +350,16 @@ def size_generator(cfg: GeneratorInput, catalog: dict[str, Any] | None = None) -
     calculations.append({"item": "Operating profile", "formula": "hours/day x days/year",
                          "value": annual_hours, "unit": "h/yr"})
     max_hours = rating["max_hours_per_year"]
-    if max_hours is not None and annual_hours > max_hours + 1e-9:
+    if max_hours is not None and annual_hours > max_hours:
         warnings.append(f"Operating profile {annual_hours:.0f} h/yr exceeds the {cfg.rating_class} screening cap of {max_hours:g} h/yr (ISO 8528-1); select a higher-duty rating class or revise the profile.")
     avg_limit = rating["avg_load_factor_limit_pct"]
-    if loading_pct > avg_limit + 1e-9:
-        warnings.append(f"Running loading {loading_pct:.1f}% exceeds the {cfg.rating_class} average-load screening guideline of {avg_limit:g}% (ISO 8528-1, 24 h average); verify the load profile with the manufacturer.")
+    if engine_loading_pct > avg_limit:
+        warnings.append(f"Engine kW loading {engine_loading_pct:.1f}% exceeds the {cfg.rating_class} average-load screening guideline of {avg_limit:g}% (ISO 8528-1, 24 h average); verify the load profile with the manufacturer.")
     if rating["overload"] == "none":
         warnings.append(f"{cfg.rating_class} rating: no overload allowance; {rating['note']}")
     else:
         warnings.append(f"{cfg.rating_class} rating: {rating['overload']}; {rating['note']}")
 
-    engine_kw = selected * cfg.genset_power_factor
     fuel = estimate_fuel(load_kw=diversified_kw, fuel_type=cfg.fuel_type,
                          fuel_defaults=catalog["fuel_defaults"],
                          operating_hours_per_day=cfg.operating_hours_per_day,
@@ -345,7 +368,7 @@ def size_generator(cfg: GeneratorInput, catalog: dict[str, Any] | None = None) -
                          rated_kw=engine_kw,
                          no_load_l_per_h_per_rated_kw=cfg.fuel_no_load_l_per_h_per_rated_kw,
                          incremental_l_per_kwh=cfg.fuel_incremental_l_per_kwh,
-                         loading_pct=loading_pct)
+                         loading_pct=engine_loading_pct)
     calculations.append({"item": f"Fuel rate ({fuel['unit']}/h)", "formula": fuel["basis"],
                          "value": fuel["rate_per_hour"], "unit": f"{fuel['unit']}/h"})
     warnings.append(fuel["warning"])
@@ -373,7 +396,7 @@ def size_generator(cfg: GeneratorInput, catalog: dict[str, Any] | None = None) -
                           f"x {tank_factor:g} tank factor")}
         calculations.append({"item": f"Required fuel storage ({fuel['unit']})", "formula": tank["basis"],
                              "value": tank_liters, "unit": fuel["unit"]})
-        warnings.append(f"Tank screen: {tank_liters:.0f} {fuel['unit']} for {cfg.fuel_autonomy_h:g} h at rated load with a {cfg.tank_margin_pct:g}% tank factor (NFPA 110 5.5.3 uses 133% at full rated load for the main tank). Verify burn rates against manufacturer fuel curves; day tanks and pipe volume do not count toward the main-tank rule.")
+        warnings.append(f"Tank screen: {tank_liters:.0f} {fuel['unit']} for {cfg.fuel_autonomy_h:g} h at rated load with a {cfg.tank_margin_pct:g}% factor. The default 133% is a legacy NFPA 110-2019 screening basis, not a determination under the 2025 edition or the locally adopted code; verify class-specific current requirements and manufacturer burn rates. Day tanks and pipe volume do not count toward the main-tank rule.")
         fuel_storage_spec = (f"Screened storage {tank_liters:.0f} {fuel['unit']} for {cfg.fuel_autonomy_h:g} h "
                              f"at rated load x {tank_factor:g}; verify against manufacturer fuel curves")
     if cfg.application_class in ("NEC700", "NEC701"):
@@ -386,6 +409,7 @@ def size_generator(cfg: GeneratorInput, catalog: dict[str, Any] | None = None) -
         "starting_kva": largest_start, "starting_basis": mode_note,
         "starting_steps": steps,
         "worst_step_kva": worst_step,
+        "worst_step_increment_kva": worst_increment,
         "required_kva": continuous_nameplate, "continuous_nameplate_kva": continuous_nameplate,
         "continuous_kva_check": kva_nameplate, "continuous_kw_check_kva": kva_nameplate_for_kw,
         "engine_kw_required": kw_nameplate, "governing_capacity": governing,
@@ -395,8 +419,15 @@ def size_generator(cfg: GeneratorInput, catalog: dict[str, Any] | None = None) -
         "nameplate_required_kva": continuous_nameplate,
         "selected_rating_kva": selected, "selected_engine_kw": engine_kw,
         "dip_driven_upsizing": dip_driven,
-        "loading_pct": loading_pct,
-        "step_load_pct": step_pct, "application": app_class,
+        "loading_pct": loading_pct,  # legacy alternator kVA loading percentage
+        "alternator_loading_pct": alternator_loading_pct,
+        "engine_loading_pct": engine_loading_pct,
+        "step_load_pct": step_pct,
+        "step_load_within_limit": step_pct <= cfg.step_load_limit_pct,
+        "transient_screen_status": ("within_user_screen_limits"
+                                    if dip["within_limit"] and step_pct <= cfg.step_load_limit_pct
+                                    else "review_required"),
+        "application": app_class,
         "rating_class": cfg.rating_class, "rating": rating,
         "annual_operating_hours": annual_hours,
         "voltage_dip": dip, "fuel": fuel, "tank": tank,

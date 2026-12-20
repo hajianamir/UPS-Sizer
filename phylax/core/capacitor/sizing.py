@@ -44,13 +44,19 @@ def size_capacitor(cfg:CapacitorInput,catalog:dict|None=None)->dict:
     q1=cfg.active_power_kw*math.tan(math.acos(cfg.initial_pf))
     q2=cfg.active_power_kw*math.tan(math.acos(cfg.target_pf))
     q_required=max(0,q1-q2)
-    rated=next((q for q in data["ratings_kvar"] if q>=q_required),data["ratings_kvar"][-1])
+    detune=cfg.detuning_pct or detuning_for_harmonics(cfg.dominant_harmonics)
     frequency_factor=cfg.frequency_hz/cfg.capacitor_rated_frequency_hz
-    actual=rated*(cfg.voltage_v/cfg.capacitor_rated_voltage_v)**2*frequency_factor
+    voltage_factor=(cfg.voltage_v/cfg.capacitor_rated_voltage_v)**2*frequency_factor
+    # A series reactor with p = XL/XC raises element voltage to V/(1-p).
+    # Net bank kvar at the bus is element kvar minus reactor kvar, i.e. the
+    # unreactored capacitor output divided by (1-p).
+    net_factor=voltage_factor/(1-detune/100) if detune else voltage_factor
+    rated=next((q for q in data["ratings_kvar"] if q*net_factor>=q_required),data["ratings_kvar"][-1])
+    actual=rated*net_factor
+    cap_element_kvar=rated*voltage_factor/(1-detune/100)**2 if detune else rated*voltage_factor
     kvar_after=q1-actual
     corrected_pf=cfg.active_power_kw/math.hypot(cfg.active_power_kw,kvar_after)
     leading=kvar_after<0
-    detune=cfg.detuning_pct or detuning_for_harmonics(cfg.dominant_harmonics)
     tune_order=1/math.sqrt(detune/100) if detune else None
     tune_hz=tune_order*cfg.frequency_hz if tune_order else None
     cap_element_v=cfg.voltage_v/(1-detune/100) if detune else cfg.voltage_v
@@ -61,18 +67,19 @@ def size_capacitor(cfg:CapacitorInput,catalog:dict|None=None)->dict:
     nearest_gap=min((abs(hr-h) for h in cfg.dominant_harmonics),default=float("inf")) if hr is not None else float("inf")
     resonance_risk=bool(hr is not None and cfg.dominant_harmonics and (nearest_gap<=.25 or detune==0))
     limits=data["ieee18_screening_limits_pct"]
-    ieee18_pass=(voltage_pct<=limits["rms_voltage"] and peak_pct<=limits["peak_voltage"] and current_pct<=limits["rms_current"] and actual<=rated*limits["kvar"]/100)
+    ieee18_pass=(voltage_pct<=limits["rms_voltage"] and peak_pct<=limits["peak_voltage"] and current_pct<=limits["rms_current"] and cap_element_kvar<=rated*limits["kvar"]/100)
     warnings=["Capacitor standard sizes and IEEE 18 limits are screening aids; select tested capacitor units and application per IEEE 1036/IEC 60831."]
-    if actual+1e-9<q_required: warnings.append("Selected catalog bank is below required kVAr after voltage/frequency derating.")
+    if actual<q_required: warnings.append("Selected catalog bank is below required kVAr after voltage/frequency derating.")
     if resonance_risk: warnings.append("Parallel resonance is near an entered dominant harmonic; a detuned bank or study is required.")
     if cfg.dominant_harmonics and not cfg.detuning_pct: warnings.append(f"Suggested detuned reactor: {detune:g}% (series-tuned near {tune_hz:.1f} Hz); verify capacitor voltage class.")
     if not ieee18_pass: warnings.append("Overstressed capacitor screen: select a higher voltage/current class or a detuned bank.")
     calcs=[{"item":"Required correction","formula":"P × (tan(acos PF1) − tan(acos PF2))","value":q_required,"unit":"kVAr"},
-      {"item":"Voltage/frequency adjusted output","formula":"Qrated × (Vsystem/Vrated)² × (f/f_rated)","value":actual,"unit":"kVAr"},
+      {"item":"Capacitor element kvar","formula":"Qrated × (Velement/Vrated)² × (f/f_rated)","value":cap_element_kvar,"unit":"kVAr"},
+      {"item":"Net bank output at bus","formula":"Qelement × (1 − p), where p = XL/XC; equivalently Qrated × (V/Vrated)² × (f/f_rated)/(1 − p)","value":actual,"unit":"kVAr"},
       {"item":"Parallel resonance order","formula":"sqrt(Ssc [MVA] × 1000 / Qc [kVAr])","value":hr or 0,"unit":"harmonic order"},
       {"item":"Series detuning order","formula":"1/sqrt(p), p = Xreactor/Xcapacitor","value":tune_order or 0,"unit":"harmonic order"}]
     return {"module":"capacitor","inputs":cfg.model_dump(mode="json"),"required_kvar":q_required,"selected_rated_kvar":rated,"actual_kvar":actual,
       "corrected_pf":corrected_pf,"leading":leading,"resonance_order":hr,"resonance_frequency_hz":hr*cfg.frequency_hz if hr else None,
-      "resonance_risk":resonance_risk,"detuning_pct":detune,"detuning_frequency_hz":tune_hz,"capacitor_element_voltage_v":cap_element_v,
+      "resonance_risk":resonance_risk,"detuning_pct":detune,"detuning_frequency_hz":tune_hz,"capacitor_element_voltage_v":cap_element_v,"capacitor_element_kvar":cap_element_kvar,
       "voltage_utilization_pct":voltage_pct,"peak_voltage_utilization_pct":peak_pct,"current_utilization_pct":current_pct,"ieee18_pass":ieee18_pass,
       "pass":actual>=q_required and ieee18_pass and not resonance_risk,"calculations":calcs,"warnings":warnings}

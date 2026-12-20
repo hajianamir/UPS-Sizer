@@ -46,6 +46,8 @@ class CableInput(BaseModel):
             raise ValueError("Enter load apparent power in kVA")
         if self.motor_start_multiplier is not None and self.motor_start_current_a is not None:
             raise ValueError("Specify starting-current multiplier or direct starting current, not both")
+        if self.circuit_type.startswith("dc_") and self.load_basis == "kva":
+            raise ValueError("kVA is not a valid load basis for DC circuits; enter kW or current")
         if self.circuit_type.startswith("dc_") and self.frequency_hz != 50:
             # Frequency is not used for DC; keep the field benign and make this explicit.
             pass
@@ -82,9 +84,11 @@ def _voltage_drop(cfg: CableInput, row: dict, current_a: float) -> float:
         return math.sqrt(3) * current_a * length_km * (r * cfg.power_factor + x * math.sqrt(1-cfg.power_factor**2))
     if cfg.circuit_type == "ac_single":
         return 2 * current_a * length_km * (r * cfg.power_factor + x * math.sqrt(1-cfg.power_factor**2))
-    if cfg.circuit_type == "dc_unipolar":
+    if cfg.circuit_type in ("dc_unipolar", "dc_bipolar"):
+        # Both DC circuit types use one-way route length and conductor
+        # resistance per core; load current returns through the other core.
         return 2 * current_a * length_km * r
-    return current_a * length_km * r
+    raise ValueError(f"Unsupported circuit type: {cfg.circuit_type}")
 
 
 def effective_load_current(cfg: CableInput) -> float:

@@ -406,15 +406,45 @@
     "reference_temperature_c": 25,
     "max_charge_current_a": null,
     "short_circuit_current_a": 4225,
-    "source_url": "https://www.enersys.com/49160e/globalassets/documents/product-documentation/datasafe/hx/emea/datasafe_HX_range_summary_emea-en-rs-ds-hx-0223.pdf",
-    "source_revision": "EMEA-EN-RS-DS-HX-0223",
+    "source_url": "https://www.tescom-ups.com/ftp_files/ftp_document/akuler/enersys/datasafe_performance_data_emea-en-pd-ds-hx-hx-0223.pdf",
+    "source_revision": "EMEA-EN-PD-DS-HX-HX-0223",
     "data_status": "manufacturer-transcribed",
-    "notes": "C10 at 20 C to 1.80 V/cell; 15 min watts/cell at 25 C to 1.67 V/cell multiplied by six. Resistance is reference-only.",
+    "notes": "Verified transcribed constant-power data from EnerSys DataSafe HX EMEA performance publication EMEA-EN-PD-DS-HX-HX-0223, retrieved from a reseller-hosted mirror; corroborate product family against the official EMEA range summary before application. At 25 C and 1.67 V/cell cutoff, the table lists W/cell at 5, 10, 15, 20, 30, 45 and 60 minutes; catalog watts/block are those values multiplied by six cells. The summary's separate 15-minute datum is rounded differently; the expanded table value is retained here. Other models, cutoff tables, current tables and variants have not been transcribed.",
     "constant_power_rows": [
+      {
+        "runtime_minutes": 5,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 4332.6
+      },
+      {
+        "runtime_minutes": 10,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 2990.4
+      },
       {
         "runtime_minutes": 15,
         "end_voltage_per_cell": 1.67,
-        "watts_per_block": 2286
+        "watts_per_block": 2287.2
+      },
+      {
+        "runtime_minutes": 20,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 1876.8
+      },
+      {
+        "runtime_minutes": 30,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 1389.6
+      },
+      {
+        "runtime_minutes": 45,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 1020.0
+      },
+      {
+        "runtime_minutes": 60,
+        "end_voltage_per_cell": 1.67,
+        "watts_per_block": 816.6
       }
     ],
     "discharge_current_rows": []

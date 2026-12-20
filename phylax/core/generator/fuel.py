@@ -18,7 +18,7 @@ def diesel_part_load_rate_l_per_h(*, load_kw: float, rated_kw: float,
     """Generic diesel part-load screening curve.
 
     F = P_rated x a + P_load x b with a = 0.025 L/h per rated kW and
-    b = 0.26 L/kWh: a 100 kW set burns about 27.0 L/h at full load,
+    b = 0.26 L/kWh: a 100 kW set burns about 28.5 L/h at full load,
     15.5 L/h at half load and 9.0 L/h at quarter load, tracking typical
     manufacturer curves. Both coefficients are user-editable.
     """

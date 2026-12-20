@@ -5,10 +5,10 @@ import pytest
 from pydantic import ValidationError
 
 from phylax.core.battery import (
-    BatteryModel, import_custom_catalog, ieee485_required_ah, ieee485_section_sizing,
-    load_catalog, peukert_effective_capacity, peukert_runtime_hours,
+    BatteryModel, estimate_peukert_exponent, import_custom_catalog, ieee485_required_ah,
+    ieee485_section_sizing, load_catalog, peukert_effective_capacity, peukert_runtime_hours,
 )
-from phylax.core.charger import charger_check, recommended_charger_current
+from phylax.core.charger import battery_charge_limit_screen, charger_check, recommended_charger_current
 from phylax.core.discharge import size_constant_power
 from phylax.core.performance import OperatingPoint, OverloadPoint, UPSPerformance, assess_performance, check_overload
 from phylax.core.project import load_project, save_project
@@ -51,7 +51,7 @@ def test_temperature_tables_and_credits(chemistry, temp, expected):
     assert temp_correction_factor(temp, chemistry) == pytest.approx(expected, abs=.005)
 
 
-@pytest.mark.parametrize("temp,chemistry,override", [(True, "VRLA/AGM", None), (math.nan, "VRLA/AGM", None), (0, "unknown", None), (0, "VRLA/AGM", 0)])
+@pytest.mark.parametrize("temp,chemistry,override", [(True, "VRLA/AGM", None), (math.nan, "VRLA/AGM", None), (0, "unknown", None), (0, "VRLA/AGM", 0), (0, "VRLA/AGM", 1e-320)])
 def test_temperature_rejects_invalid_values(temp, chemistry, override):
     with pytest.raises(ValueError):
         temperature_assessment(temp, chemistry, override)
@@ -61,6 +61,15 @@ def test_temperature_out_of_table_requires_override():
     with pytest.raises(ValueError, match="outside"):
         temp_correction_factor(-20, "VRLA/AGM")
     assert temperature_assessment(-20, "VRLA/AGM", 2.0)["override"] is True
+    hot_override = temperature_assessment(35, "VRLA/AGM", 1.1)
+    assert hot_override["override"] is True
+    assert hot_override["factor"] == pytest.approx(1.1)
+    assert "halves per +10 K" in hot_override["heat_warning"]
+    remaining_capacity = temperature_assessment(-10, "VRLA/AGM", 0.8)
+    assert remaining_capacity["entered_factor"] == pytest.approx(0.8)
+    assert remaining_capacity["factor"] == pytest.approx(1.25)
+    assert "remaining-capacity fraction" in remaining_capacity["basis"]
+    assert "cannot grant an unsupported capacity credit" in remaining_capacity["warning"]
 
 
 @pytest.mark.parametrize("fn,args", [
@@ -113,12 +122,27 @@ def test_all_redundancy_schemes(scheme, total, buses):
         assert result["post_failure_survives"] is True
 
 
+def test_n_scheme_with_multiple_modules_marks_single_failure_as_outage():
+    result = modules_needed(200, 100, "N")
+    assert result["base_modules"] == 2
+    assert result["states"][1]["load_pct"] == pytest.approx(200)
+    assert result["post_failure_load_pct"] == pytest.approx(200)
+    assert result["overload"] is True
+    assert result["post_failure_survives"] is False
+
+
 def test_redundancy_bad_inputs_and_summary():
     for scheme in ("n+1", "2 (n + 1)"):
         assert modules_needed(100, 100, scheme)["scheme"] == scheme.replace(" ", "").upper()
     for args in [(0, 100, "N"), (100, 0, "N"), (math.inf, 100, "N"), (100, 100, "bad")]:
         with pytest.raises(ValueError): modules_needed(*args)
     assert len(redundancy_summary(100, 100)) == 5
+    # N at multiple module counts still has no spare unit; the post-failure
+    # state must use N-1 capacity rather than normal nameplate capacity.
+    n_multi = modules_needed(250, 100, "N")
+    assert n_multi["base_modules"] == 3
+    assert n_multi["single_module_fail_pct"] == pytest.approx(125)
+    assert n_multi["post_failure_survives"] is False
     over = modules_needed(100, 25, "N+1")
     assert over["post_failure_survives"] is True
     # N+1 is sized to the rounded-up N capacity, so it cannot exceed 100%
@@ -149,7 +173,20 @@ def test_ventilation_branches_and_validation():
     assert lithium["airflow_m3h"] == 0 and lithium["air_changes_per_h"] == 0
     v = ventilation_screen(chemistry="Flooded Lead-Acid", total_cells=120, block_capacity_ah=100, room_volume_m3=50, gassing_current_ma_per_ah=20)
     assert v["airflow_m3h"] > 0 and v["natural_opening_each_cm2"] == 28 * v["airflow_m3h"]
+    assert "applies the 1.095 gas-volume factor at all modeled temperatures" in v["warning"]
+    assert "Flooded/Ni-Cd current defaults are unverified generic assumptions" in v["warning"]
     with pytest.raises(NotImplementedError): estimate_float_current(100)
+    for call in (
+        lambda: required_airflow(100, True),
+        lambda: required_airflow(100, 1e308),
+        lambda: ventilation_screen(chemistry="VRLA/AGM", total_cells=120,
+                                   block_capacity_ah=True),
+        lambda: ventilation_screen(chemistry="VRLA/AGM", total_cells=120,
+                                   block_capacity_ah=100, gassing_current_ma_per_ah=True),
+        lambda: ventilation_screen(chemistry="VRLA/AGM", total_cells=10**400,
+                                   block_capacity_ah=100),
+    ):
+        with pytest.raises(ValueError): call()
     for kwargs in [
         dict(chemistry="VRLA/AGM", total_cells=0, block_capacity_ah=100),
         dict(chemistry="VRLA/AGM", total_cells=120, block_capacity_ah=0),
@@ -166,6 +203,16 @@ def test_charger_boundaries_and_validation():
     fast = charger_check(200, 50)
     assert fast["ok"] is True and fast["warning"] is None
     assert recommended_charger_current(200) == 20
+    c20 = charger_check(200, 10, capacity_rating_hours=20)
+    assert c20["capacity_rating_current_reference_a"] == pytest.approx(10)
+    assert c20["ok"] is True and c20["capacity_rating_hours"] == 20
+    assert recommended_charger_current(200, 20) == 10
+    limit = battery_charge_limit_screen(20, 3.4, 5)
+    assert limit["bank_limit_a"] == pytest.approx(17)
+    assert limit["status"] == "exceeds_limit"
+    assert battery_charge_limit_screen(10 + 5e-10, 10, 1)["status"] == "exceeds_limit"
+    assert battery_charge_limit_screen(10, None, 5)["status"] == "unknown"
+    with pytest.raises(ValueError): battery_charge_limit_screen(10, 3.4, 0)
     for args in [(0, 10), (100, 0), (100, 10, 0), (math.nan, 10)]:
         with pytest.raises(ValueError): charger_check(*args)
     with pytest.raises(ValueError): recommended_charger_current(-1)
@@ -193,6 +240,11 @@ def test_manufacturer_performance_and_overload():
     assert check_overload(product, load_percent=150, duration_seconds=61, conditions_match=True)["status"] == "exceeds_published_duration"
     assert check_overload(product, load_percent=150, duration_seconds=60, conditions_match=False)["status"] == "unknown"
     assert check_overload(product, load_percent=120, duration_seconds=60, conditions_match=True)["status"] == "unknown"
+    assert check_overload(product, load_percent=150 + 5e-10, duration_seconds=60,
+                          conditions_match=True)["status"] == "unknown"
+    with pytest.raises(ValueError, match="exactly one matching"):
+        assess_performance(product, load_kva=50 + 5e-10, output_power_factor=.9,
+                           annual_hours=1, conditions_match=True)
     for kwargs in [dict(load_kva=150, output_power_factor=.9, annual_hours=8760, conditions_match=True),
                    dict(load_kva=50, output_power_factor=.9, annual_hours=8760, conditions_match=False),
                    dict(load_kva=50, output_power_factor=2, annual_hours=8760, conditions_match=True)]:
@@ -238,20 +290,35 @@ def test_battery_aliases_peukert_and_ieee_helpers():
     with pytest.raises(ValueError): model(equalize_voltage_per_cell=2.0)
     assert peukert_effective_capacity(100, 20, 5, 1.2) > 50
     assert peukert_runtime_hours(100, 20, 5, 1.2) == pytest.approx(20)
-    for args in [(0, 20, 5, 1.2), (100, 0, 5, 1.2), (100, 20, 5, .9)]:
+    for args in [(0, 20, 5, 1.2), (100, 0, 5, 1.2), (100, 20, 5, .9),
+                 (True, 20, 5, 1.2), (100, 20, 5, math.nan),
+                 (1e308, 1e-308, 1e308, 2)]:
         with pytest.raises(ValueError): peukert_effective_capacity(*args)
+    for args in [(True, 20, 5, 1.2), (100, 20, 5, math.nan), (100, 20, 5, math.inf),
+                 (1e308, 1e-308, 1e-308, 2)]:
+        with pytest.raises(ValueError): peukert_runtime_hours(*args)
+    with pytest.raises(ValueError): estimate_peukert_exponent(True, 10, 20, 20)
     energy = ieee485_required_ah(1000, 1, 240, "VRLA/AGM", temperature_factor=1)
     assert energy["required_ah"] > 0
     with pytest.raises(ValueError): ieee485_required_ah(1000, 1, 240, "VRLA/AGM")
 
 
+def test_ieee485_energy_screen_rejects_a_subunity_ah_multiplier():
+    with pytest.raises(ValueError, match="required-Ah multiplier >= 1"):
+        ieee485_required_ah(1000, 1, 240, "VRLA/AGM", temperature_factor=.8)
+
+
 def test_ieee485_sections_validation_and_zero_section():
     sections = [{"current_a": 10, "duration_h": 1}, {"current_a": 5, "duration_h": 1}]
     result = ieee485_section_sizing(sections, {1: 2, 2: 3}, temperature_factor=1)
+    with pytest.raises(ValueError, match="Exactly one manufacturer Kt factor"):
+        ieee485_section_sizing([{"current_a": 10, "duration_h": 1 + 5e-10}],
+                               {1: 2}, temperature_factor=1)
     assert result["governing_section"] == 1 and result["required_ah"] > 0
     for args in [([], {1: 1}, 1), (sections, {}, 1), (sections, {1: 0, 2: 3}, 1),
                  (sections, {1: 2, 3: 3}, 1), ([{"current_a": -1, "duration_h": 1}], {1: 2}, 1),
-                 ([{"current_a": 1, "duration_h": 0}], {1: 2}, 1)]:
+                 ([{"current_a": 1, "duration_h": 0}], {1: 2}, 1),
+                 (sections, {1: 2, 2: 3}, .8)]:
         with pytest.raises(ValueError): ieee485_section_sizing(args[0], args[1], temperature_factor=args[2])
 
 

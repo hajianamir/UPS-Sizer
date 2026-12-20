@@ -134,10 +134,11 @@ def application_power(cfg: Any) -> dict[str, Any]:
         )
     elif app == "positive-displacement-pump":
         q = cfg.flow_m3_h / 3600.0
+        pressure_rise = cfg.discharge_pressure_kpa - cfg.suction_pressure_kpa
         hydraulic = row(
             "Hydraulic power",
-            "pressure_kPa * (Q_m3h / 3600)",
-            cfg.discharge_pressure_kpa * q,
+            "(discharge_pressure_kPa - suction_pressure_kPa) * (Q_m3h / 3600)",
+            pressure_rise * q,
             "kW",
         )
         eta = cfg.volumetric_efficiency * cfg.mechanical_efficiency
@@ -270,11 +271,13 @@ def application_power(cfg: Any) -> dict[str, Any]:
             / 1000,
             "kW",
         )
-        eta = cfg.transmission_efficiency
+        # Return impeller shaft demand here. size_motor applies the
+        # transmission efficiency once for every application; applying it in
+        # both layers would double-count gearbox/coupling losses.
         shaft = row(
-            "Driven-shaft power",
-            "P_impeller / eta_transmission",
-            liquid_power / eta,
+            "Impeller shaft power",
+            "P_impeller (transmission loss applied by motor sizing engine)",
+            liquid_power,
             "kW",
         )
     elif app == "crusher-mill":

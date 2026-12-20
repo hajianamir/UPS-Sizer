@@ -14,7 +14,7 @@ from phylax.core.motor.applications import (
     load_torque_pu,
 )
 from phylax.core.motor.curves import integrate_start, kloss_torque_pu
-from phylax.core.motor.frames import standard_rating
+from phylax.core.motor.frames import frame_for_rating, standard_rating
 from phylax.core.motor.starting import METHODS
 from phylax.report.motor_reports import export_motor_report
 
@@ -43,6 +43,35 @@ def test_application_models_cover_all_fifteen_and_report_positive_power():
             math.isfinite(result["shaft_power_kw"]) and result["shaft_power_kw"] > 0
         ), key
         assert result["calculations"], key
+
+
+def test_positive_displacement_pump_uses_pressure_rise_not_absolute_discharge_pressure():
+    cfg = MotorInput(
+        application="positive-displacement-pump", flow_m3_h=100,
+        suction_pressure_kpa=100, discharge_pressure_kpa=600,
+        volumetric_efficiency=.8, mechanical_efficiency=.9,
+        transmission_efficiency=1, service_factor=1,
+    )
+    result = application_power(cfg)
+    hydraulic_kw = (600 - 100) * (100 / 3600)
+    assert result["calculations"][0]["value"] == pytest.approx(hydraulic_kw)
+    assert result["shaft_power_kw"] == pytest.approx(hydraulic_kw / (.8 * .9))
+    higher_suction = application_power(cfg.model_copy(update={"suction_pressure_kpa": 200}))
+    assert higher_suction["shaft_power_kw"] < result["shaft_power_kw"]
+
+
+def test_agitator_transmission_loss_is_applied_once():
+    cfg = MotorInput(
+        application="agitator-liquid", transmission_efficiency=.8,
+        impeller_diameter_m=1.2, impeller_speed_rpm=90,
+        fluid_density_kg_m3=1000, power_number=1.3,
+    )
+    result = size_motor(cfg)
+    impeller_kw = (cfg.power_number * cfg.fluid_density_kg_m3
+                   * (cfg.impeller_speed_rpm / 60) ** 3
+                   * cfg.impeller_diameter_m ** 5 / 1000)
+    assert result["shaft_power_kw"] == pytest.approx(impeller_kw)
+    assert result["required_motor_kw"] == pytest.approx(impeller_kw / .8 * 1.15)
 
 
 def test_motor_rating_is_shaft_output_and_current_uses_efficiency_pf():
@@ -143,6 +172,35 @@ def test_start_integration_detects_stall_when_load_exceeds_available_torque():
     assert result["starts"] is False
     assert result["starting_time_s"] is None
     assert result["stall_speed_rpm"] is not None
+    assert result["min_acceleration_margin_pct"] < 0
+    assert result["margin_warning"] is True
+
+
+def test_motor_start_integration_reaches_exact_rated_speed_boundary():
+    rated_pu = .9 + 5e-11
+    result = integrate_start(
+        inertia_kg_m2=1, synchronous_speed_rpm=1000,
+        rated_speed_rpm=1000 * rated_pu, motor_torque_nm=100,
+        load_model="constant", running_load_pct=10, breakaway_pct=10,
+        rated_slip=1 - rated_pu, breakdown_slip=.2,
+        breakdown_torque_ratio=2.5,
+    )
+    assert result["starts"] is True
+    assert result["speed_time"][-1]["speed_pu"] == rated_pu
+
+
+def test_stall_after_torque_transition_reports_negative_minimum_margin():
+    result = integrate_start(
+        inertia_kg_m2=1, synchronous_speed_rpm=1500, rated_speed_rpm=1450,
+        motor_torque_nm=100, load_model="constant", running_load_pct=10,
+        breakaway_pct=10, rated_slip=1 - 1450 / 1500, breakdown_slip=.2,
+        breakdown_torque_ratio=2.5, torque_transition_speed_pu=.5,
+        torque_after_transition_multiplier=0, min_margin_pct=10,
+    )
+    assert result["starts"] is False
+    assert result["stall_speed_rpm"] == pytest.approx(757.5)
+    assert result["min_acceleration_margin_pct"] == pytest.approx(-10)
+    assert result["margin_warning"] is True
 
 
 def test_starting_method_multipliers_are_visible_and_consistent():
@@ -164,6 +222,9 @@ def test_starting_method_multipliers_are_visible_and_consistent():
 
 def test_standard_rating_rounds_up_and_motor_reference_selection_is_frequency_aware():
     assert standard_rating(20) == 22
+    # A genuine requirement just above a discrete rating must move upward.
+    assert standard_rating(22 + 5e-13) == 30
+    assert frame_for_rating(22 + 5e-10, 4, "IEC")["iec"] == frame_for_rating(30, 4, "IEC")["iec"]
     result = size_motor(
         MotorInput(
             application="custom",
@@ -403,6 +464,7 @@ def test_catalog_structure_and_transition_curve_validation(tmp_path):
         "synchronous_speed_rpm": 1500,
         "rated_speed_rpm": 1450,
         "rated_torque_nm": 100,
+        "rated_current_a": 20,
         "locked_current_multiplier": 6.5,
         "method_torque_multiplier": 0.33,
         "load_model": "quadratic",
@@ -416,6 +478,15 @@ def test_catalog_structure_and_transition_curve_validation(tmp_path):
     transitioned = curve_data(**base, torque_transition_speed_pu=0.8)
     assert transitioned["motor_torque_pu"][79] < transitioned["motor_torque_pu"][80]
     assert transitioned["motor_torque_nm"][80] > 0
+    assert transitioned["current_a"][0] == pytest.approx(20 * 6.5)
+    assert transitioned["current_a"][-1] == pytest.approx(20)
+    rated_index = math.ceil(base["rated_speed_rpm"] / base["synchronous_speed_rpm"] * 100)
+    assert transitioned["current_a"][rated_index] == pytest.approx(20)
+    assert transitioned["current_a"][rated_index - 1] > 20
+    with pytest.raises(ValueError, match="finite numbers"):
+        curve_data(**{**base, "rated_current_a": math.nan})
+    with pytest.raises(ValueError, match="below synchronous"):
+        curve_data(**{**base, "rated_speed_rpm": base["synchronous_speed_rpm"]})
 
     result = integrate_start(
         inertia_kg_m2=0.1,

@@ -39,13 +39,20 @@ def size_ats(cfg:ATSInput,catalog:dict|None=None)->dict:
         noncontinuous=cfg.load_current_a-continuous
         required=continuous+noncontinuous/noncont_factor
     frames=data["frames"]
+    if not frames:
+        raise ValueError("ATS screening catalog contains no frame ratings")
     wcr_key="wcr_breaker_ka" if cfg.upstream_device=="breaker" else "wcr_fuse_ka"
-    ampacity_candidate=next((r for r in frames if r["frame_a"]>=required),frames[-1])
-    selected=next((r for r in frames if r["frame_a"]>=required and r[wcr_key]>=cfg.available_fault_ka),ampacity_candidate)
+    pole_candidates=[r for r in frames if cfg.poles in r.get("poles", [])]
+    ampacity_candidate=next((r for r in pole_candidates if r["frame_a"]>=required),None)
+    selected=next((r for r in pole_candidates
+                   if r["frame_a"]>=required and r[wcr_key]>=cfg.available_fault_ka),
+                  ampacity_candidate or next((r for r in frames if r["frame_a"]>=required),frames[-1]))
+    poles_ok=cfg.poles in selected.get("poles", [])
     wcr=selected[wcr_key]
     wcr_ok=cfg.available_fault_ka<=wcr
     lra=cfg.motor_lra_a or (cfg.largest_motor_flc_a*cfg.motor_start_multiplier if cfg.largest_motor_flc_a else None)
     warnings=["WCR values are generic synthetic screening envelopes, not UL 1008 ratings. Verify exact listed ATS/OCPD combination, voltage and clearing time.","Selective coordination requires a project-specific time-current and manufacturer-tested-combination study."]
+    if not poles_ok: warnings.append(f"No screening frame is listed for the requested {cfg.poles}-pole configuration; verify compatible ATS construction.")
     if not wcr_ok: warnings.append("No suitable WCR at the selected frame: reduce fault current or use a listed current-limiting upstream combination.")
     if cfg.short_time_coordination_required: warnings.append("Short-time rating/coordination cannot be confirmed by this generic catalog; obtain a manufacturer-specific rating.")
     if lra: warnings.append("Motor LRA is shown as a momentary load screen; it is not a substitute for a listed motor-load transfer rating.")
@@ -53,6 +60,6 @@ def size_ats(cfg:ATSInput,catalog:dict|None=None)->dict:
       {"item":"Catalog withstand/close rating","formula":f"generic {cfg.upstream_device} envelope by frame","value":wcr,"unit":"kA"},
       {"item":"Available fault current","formula":"user-entered bus short-circuit study value","value":cfg.available_fault_ka,"unit":"kA"}]
     return {"module":"ats","inputs":cfg.model_dump(mode="json"),"required_current_a":required,"frame_a":selected["frame_a"],"poles":cfg.poles,
-      "wcr_ka":wcr,"fault_ka":cfg.available_fault_ka,"wcr_pass":wcr_ok,"motor_lra_a":lra,"selection_pass":bool(selected["frame_a"]>=required and wcr_ok),
+      "wcr_ka":wcr,"fault_ka":cfg.available_fault_ka,"wcr_pass":wcr_ok,"poles_pass":poles_ok,"motor_lra_a":lra,"selection_pass":bool(selected["frame_a"]>=required and wcr_ok and poles_ok),
       "maximum_catalog_wcr_ka":max(x["wcr_breaker_ka" if cfg.upstream_device=="breaker" else "wcr_fuse_ka"] for x in frames),
       "schedule":[{"application":cfg.application,"rating_a":selected["frame_a"],"poles":cfg.poles,"wcr_ka":wcr,"device":cfg.upstream_device}],"calculations":calcs,"warnings":warnings}

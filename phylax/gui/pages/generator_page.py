@@ -213,13 +213,14 @@ class GeneratorPage(ModulePage):
         fuel = results["fuel"]
         lines = [
             f"Selected standard rating: {results['selected_rating_kva']:g} kVA / {results['selected_engine_kw']:g} kW engine ({results['application']['label']}, ISO 8528 {results['rating_class']})",
-            f"Running load: {results['diversified_kva']:.1f} kVA / {results['diversified_kw']:.1f} kW — {results['loading_pct']:.1f}% loaded, governed by {results['governing_capacity']}",
-            f"Starting: worst step {results['worst_step_kva']:.1f} kVA ({results['starting_basis']})",
+            f"Running load: {results['diversified_kva']:.1f} kVA / {results['diversified_kw']:.1f} kW — alternator {results['alternator_loading_pct']:.1f}% kVA / engine {results['engine_loading_pct']:.1f}% kW, governed by {results['governing_capacity']}",
+            f"Starting: peak bus load {results['worst_step_kva']:.1f} kVA; transient increment {results['worst_step_increment_kva']:.1f} kVA ({results['starting_basis']})",
         ]
         for step in results["starting_steps"]:
-            lines.append(f"  Step {step['order']}: {step['name']} → {step['step_kva']:.1f} kVA bus ({step['note']})")
+            lines.append(f"  Step {step['order']}: {step['name']} → {step['step_kva']:.1f} kVA total bus, +{step['increment_kva']:.1f} kVA incremental ({step['note']})")
         lines.append(f"Site-derated output: {results['selected_rating_kva'] * results['combined_derate_factor']:.1f} kVA")
         lines.append(f"Voltage dip screen: {dip['estimated_dip_pct']:.1f}% vs {dip['dip_limit_pct']:g}% limit — {'PASS' if dip['within_limit'] else 'FAIL'}")
+        lines.append(f"Incremental step screen: {results['step_load_pct']:.1f}% vs {results['inputs']['step_load_limit_pct']:g}% limit — {'PASS' if results['step_load_within_limit'] else 'REVIEW REQUIRED'}")
         lines.append(f"Fuel: {fuel['fuel_label']} {fuel['rate_per_hour']:.2f} {fuel['unit']}/h, {fuel['per_day']:.1f} {fuel['unit']}/day, {fuel['per_year']:.0f} {fuel['unit']}/year")
         tank = results.get("tank", {})
         if tank.get("sized"):
