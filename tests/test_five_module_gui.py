@@ -8,11 +8,14 @@ from phylax.gui.shell import ALL_MODULES, ShellWindow
 def test_ten_module_navigation_retains_inputs_and_calculated_results(qtbot):
     shell = ShellWindow()
     qtbot.addWidget(shell)
-    expected_keys = ["ups", "generator", "charger", "solar", "motor", "cable",
-                     "transformer", "ats", "capacitor", "harmonic"]
+    expected_keys = [
+        "ups", "generator", "charger", "solar", "motor",
+        "cable", "transformer", "ats", "capacitor", "harmonic",
+        "conduit", "cable_tray", "ground_grid", "protection_coordination", "busbar",
+    ]
     assert [key for key, _, _ in ALL_MODULES] == expected_keys
     available = shell.tree.topLevelItemCount() + sum(shell.tree.topLevelItem(i).childCount() for i in range(shell.tree.topLevelItemCount()))
-    assert available == len(expected_keys) == 10
+    assert available == len(expected_keys) == 15
     assert shell.stack.count() == 5  # stable five group containers; child pages are nested in their groups
 
     for key in expected_keys[1:]:

@@ -65,7 +65,18 @@ class ScreeningPage(ModulePage):
         from ...validation.ats_rules import validate_ats
         from ...validation.capacitor_rules import validate_capacitor
         from ...validation.harmonic_rules import validate_harmonic
-        validators={"cable":validate_cable,"transformer":validate_transformer,"ats":validate_ats,"capacitor":validate_capacitor,"harmonic":validate_harmonic}
+        from ...validation.conduit_rules import validate_conduit
+        from ...validation.cable_tray_rules import validate_cable_tray
+        from ...validation.ground_grid_rules import validate_ground_grid
+        from ...validation.protection_coordination_rules import validate_protection_coordination
+        from ...validation.busbar_rules import validate_busbar
+        validators={
+            "cable":validate_cable,"transformer":validate_transformer,"ats":validate_ats,
+            "capacitor":validate_capacitor,"harmonic":validate_harmonic,
+            "conduit":validate_conduit,"cable_tray":validate_cable_tray,
+            "ground_grid":validate_ground_grid,"protection_coordination":validate_protection_coordination,
+            "busbar":validate_busbar,
+        }
         return validators[self.module_key](self.results)
 
     def export(self,fmt:str)->None:
@@ -76,7 +87,18 @@ class ScreeningPage(ModulePage):
         from ...report.ats_report import export_ats_report
         from ...report.capacitor_report import export_capacitor_report
         from ...report.harmonic_report import export_harmonic_report
-        exporters={"cable":export_cable_report,"transformer":export_transformer_report,"ats":export_ats_report,"capacitor":export_capacitor_report,"harmonic":export_harmonic_report}
+        from ...report.conduit_report import export_conduit_report
+        from ...report.cable_tray_report import export_cable_tray_report
+        from ...report.ground_grid_report import export_ground_grid_report
+        from ...report.protection_coordination_report import export_protection_coordination_report
+        from ...report.busbar_report import export_busbar_report
+        exporters={
+            "cable":export_cable_report,"transformer":export_transformer_report,"ats":export_ats_report,
+            "capacitor":export_capacitor_report,"harmonic":export_harmonic_report,
+            "conduit":export_conduit_report,"cable_tray":export_cable_tray_report,
+            "ground_grid":export_ground_grid_report,"protection_coordination":export_protection_coordination_report,
+            "busbar":export_busbar_report,
+        }
         if self.results is None:
             QMessageBox.warning(self,"Calculate first","A current successful calculation is required."); return
         errors,_=self.validate_for_export()

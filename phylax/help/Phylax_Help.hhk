@@ -49,6 +49,11 @@
 	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="harmonic filter and IEEE 519"><PARAM NAME="Local" VALUE="extension/harmonic-parameters.html"></OBJECT>
 	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="motor starting and torque"><PARAM NAME="Local" VALUE="extension/motor-parameters.html"></OBJECT>
 	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="transformer demand and K-factor"><PARAM NAME="Local" VALUE="extension/transformer-parameters.html"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="conduit fill and jamming ratio"><PARAM NAME="Local" VALUE="extension/conduit-parameters.html"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="cable tray fill and SWL"><PARAM NAME="Local" VALUE="extension/cable-tray-parameters.html"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="ground grid IEEE 80 touch and step"><PARAM NAME="Local" VALUE="extension/ground-grid-parameters.html"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="protection coordination CTI"><PARAM NAME="Local" VALUE="extension/protection-coordination-parameters.html"></OBJECT>
+	<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="busbar IEC 61439 and 60865"><PARAM NAME="Local" VALUE="extension/busbar-parameters.html"></OBJECT>
 </UL>
 </BODY>
 </HTML>

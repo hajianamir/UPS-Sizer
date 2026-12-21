@@ -29,6 +29,11 @@ from .report.transformer_report import export_transformer_report
 from .report.ats_report import export_ats_report
 from .report.capacitor_report import export_capacitor_report
 from .report.harmonic_report import export_harmonic_report
+from .report.conduit_report import export_conduit_report
+from .report.cable_tray_report import export_cable_tray_report
+from .report.ground_grid_report import export_ground_grid_report
+from .report.protection_coordination_report import export_protection_coordination_report
+from .report.busbar_report import export_busbar_report
 from .report.pdf_builder import build_bom_csv, build_excel_report, build_pdf_report
 
 
@@ -165,6 +170,11 @@ def _run_module_smoke_tests(output_dir: Path) -> dict:
         "ats": shell.pages["ats"],
         "capacitor": shell.pages["capacitor"],
         "harmonic": shell.pages["harmonic"],
+        "conduit": shell.pages["conduit"],
+        "cable_tray": shell.pages["cable_tray"],
+        "ground_grid": shell.pages["ground_grid"],
+        "protection_coordination": shell.pages["protection_coordination"],
+        "busbar": shell.pages["busbar"],
     }
     for key, page in new_pages.items():
         page.calculate()
@@ -176,6 +186,11 @@ def _run_module_smoke_tests(output_dir: Path) -> dict:
         "ats": export_ats_report,
         "capacitor": export_capacitor_report,
         "harmonic": export_harmonic_report,
+        "conduit": export_conduit_report,
+        "cable_tray": export_cable_tray_report,
+        "ground_grid": export_ground_grid_report,
+        "protection_coordination": export_protection_coordination_report,
+        "busbar": export_busbar_report,
     }
     for key in ("generator", "charger", "solar", *new_pages):
         page = shell.pages[key]
@@ -206,6 +221,11 @@ def _run_module_smoke_tests(output_dir: Path) -> dict:
         "ats_frame_a": new_pages["ats"].results["frame_a"],
         "capacitor_kvar": new_pages["capacitor"].results["selected_rated_kvar"],
         "harmonic_tdd_pct": new_pages["harmonic"].results["post_filter_tdd_pct"],
+        "conduit_size": new_pages["conduit"].results["selected_nominal"],
+        "cable_tray_width_mm": new_pages["cable_tray"].results["selected_width_mm"],
+        "ground_grid_rg_ohm": new_pages["ground_grid"].results["grid_resistance_ohm"],
+        "protection_min_cti_s": new_pages["protection_coordination"].results["min_cti_s"],
+        "busbar_area_mm2": new_pages["busbar"].results["selected_area_mm2"],
     }
     shell.load_workspace_file(workspace_path)
     modules = dict(selections, workspace_modules=sorted(reloaded["modules"].keys()))

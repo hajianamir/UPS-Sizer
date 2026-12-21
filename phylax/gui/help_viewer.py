@@ -40,6 +40,11 @@ HELP_TOPICS = {
     "ats": "extension/ats-parameters.html",
     "capacitor": "extension/capacitor-parameters.html",
     "harmonic": "extension/harmonic-parameters.html",
+    "conduit": "extension/conduit-parameters.html",
+    "cable_tray": "extension/cable-tray-parameters.html",
+    "ground_grid": "extension/ground-grid-parameters.html",
+    "protection_coordination": "extension/protection-coordination-parameters.html",
+    "busbar": "extension/busbar-parameters.html",
 }
 
 

@@ -1,0 +1,26 @@
+{
+  "catalog_metadata": {
+    "source": "NEMA VE 1 load/span classes (12A/12B/12C, SF=1.5) cross-checked against manufacturer catalogs; IEC 61537:2023 Class A-D values are representative screening tiers",
+    "disclaimer": "Preliminary engineering screen – not for installation, procurement, protection settings, or certification. Illustrative screening catalog only — NOT certified manufacturer load-span tables. Verify actual coating, rail height, and splice type against vendor test data.",
+    "verification_status": {
+      "nema_ve1": "confirmed via TJ Cope, SCM B-Tray, SADENCO, and Tristar catalogs (50/75/100 lb/ft @ 12 ft = 74.4/111.6/148.8 kg/m @ 3.66 m, SF=1.5); self-weight & min_depth_mm illustrative",
+      "iec_61537": "illustrative, pending licensed verification (IEC 61537:2023 is paywalled and defines test method rather than fixed vendor weight classes)"
+    },
+    "reference_date": "2026-12-20"
+  },
+  "widths_mm": [100, 150, 200, 300, 400, 450, 500, 600, 750, 900],
+  "depths_mm": [50, 60, 75, 100, 125, 150],
+  "load_classes": {
+    "iec_61537": [
+      {"class_id": "Class A (Light)", "swl_kg_m": 50.0, "ref_span_m": 3.0, "self_weight_kg_m": 4.5, "safety_factor": 1.7, "min_depth_mm": 50},
+      {"class_id": "Class B (Medium)", "swl_kg_m": 100.0, "ref_span_m": 3.0, "self_weight_kg_m": 7.0, "safety_factor": 1.7, "min_depth_mm": 60},
+      {"class_id": "Class C (Heavy)", "swl_kg_m": 150.0, "ref_span_m": 3.0, "self_weight_kg_m": 10.0, "safety_factor": 1.7, "min_depth_mm": 100},
+      {"class_id": "Class D (Extra Heavy)", "swl_kg_m": 200.0, "ref_span_m": 3.0, "self_weight_kg_m": 13.5, "safety_factor": 1.7, "min_depth_mm": 125}
+    ],
+    "nema_ve1": [
+      {"class_id": "NEMA Class A (50 lb/ft)", "swl_kg_m": 74.4, "ref_span_m": 3.66, "self_weight_kg_m": 6.5, "safety_factor": 1.5, "min_depth_mm": 75},
+      {"class_id": "NEMA Class B (75 lb/ft)", "swl_kg_m": 111.6, "ref_span_m": 3.66, "self_weight_kg_m": 8.5, "safety_factor": 1.5, "min_depth_mm": 100},
+      {"class_id": "NEMA Class C (100 lb/ft)", "swl_kg_m": 148.8, "ref_span_m": 3.66, "self_weight_kg_m": 11.5, "safety_factor": 1.5, "min_depth_mm": 125}
+    ]
+  }
+}

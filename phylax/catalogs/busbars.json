@@ -1,0 +1,56 @@
+{
+  "catalog_metadata": {
+    "source": "DIN 43671 bare copper busbar AC ratings (35 C ambient, 65 C bar, 30 K rise, vertical edge, still air) cross-checked against Druseidt, CELSA, Ampac Remscheid, and Bronmetal catalogs",
+    "disclaimer": "Preliminary engineering screen – not for installation, procurement, protection settings, or certification. IEC 61439-1/-2 type-tested switchboard assembly ratings always supersede generic calculations.",
+    "verification_status": {
+      "bars_cu_rating_a": "confirmed via Druseidt, CELSA, Ampac Remscheid, and Bronmetal DIN 43671 tables; 50x5 (583 A), 160x10 (2220 A), and 200x10 (2690 A) corrected",
+      "materials_k_tab_and_yield": "illustrative, pending licensed verification (verify exact alloy temper and IEC 60865-1 / 60364-5-54 k-factors)",
+      "aluminium_ampacity_scale": "illustrative, pending licensed verification",
+      "parallel_bar_factors": "illustrative, pending licensed verification"
+    },
+    "reference_date": "2026-12-20"
+  },
+  "materials": {
+    "copper": {
+      "label": "Bare Copper (E-Cu F30)",
+      "k_tab": 143.0,
+      "qc_j_m3_k": 3450000.0,
+      "alpha_20": 0.00393,
+      "rho_20_ohm_m": 1.724e-8,
+      "density_kg_m3": 8900.0,
+      "yield_mpa": 200.0,
+      "ampacity_scale": 1.0,
+      "default_max_sc_temp_c": 250.0
+    },
+    "aluminium": {
+      "label": "Bare Aluminium (EC / EN AW-6063)",
+      "k_tab": 91.0,
+      "qc_j_m3_k": 2500000.0,
+      "alpha_20": 0.00403,
+      "rho_20_ohm_m": 2.826e-8,
+      "density_kg_m3": 2700.0,
+      "yield_mpa": 110.0,
+      "ampacity_scale": 0.78,
+      "default_max_sc_temp_c": 200.0
+    }
+  },
+  "bars": [
+    {"label": "20 × 5 mm", "width_mm": 20.0, "thickness_mm": 5.0, "area_mm2": 100.0, "cu_rating_a": 274.0},
+    {"label": "30 × 5 mm", "width_mm": 30.0, "thickness_mm": 5.0, "area_mm2": 150.0, "cu_rating_a": 379.0},
+    {"label": "40 × 5 mm", "width_mm": 40.0, "thickness_mm": 5.0, "area_mm2": 200.0, "cu_rating_a": 482.0},
+    {"label": "50 × 5 mm", "width_mm": 50.0, "thickness_mm": 5.0, "area_mm2": 250.0, "cu_rating_a": 583.0},
+    {"label": "60 × 5 mm", "width_mm": 60.0, "thickness_mm": 5.0, "area_mm2": 300.0, "cu_rating_a": 688.0},
+    {"label": "80 × 5 mm", "width_mm": 80.0, "thickness_mm": 5.0, "area_mm2": 400.0, "cu_rating_a": 885.0},
+    {"label": "100 × 5 mm", "width_mm": 100.0, "thickness_mm": 5.0, "area_mm2": 500.0, "cu_rating_a": 1080.0},
+    {"label": "30 × 10 mm", "width_mm": 30.0, "thickness_mm": 10.0, "area_mm2": 300.0, "cu_rating_a": 573.0},
+    {"label": "40 × 10 mm", "width_mm": 40.0, "thickness_mm": 10.0, "area_mm2": 400.0, "cu_rating_a": 715.0},
+    {"label": "50 × 10 mm", "width_mm": 50.0, "thickness_mm": 10.0, "area_mm2": 500.0, "cu_rating_a": 852.0},
+    {"label": "60 × 10 mm", "width_mm": 60.0, "thickness_mm": 10.0, "area_mm2": 600.0, "cu_rating_a": 985.0},
+    {"label": "80 × 10 mm", "width_mm": 80.0, "thickness_mm": 10.0, "area_mm2": 800.0, "cu_rating_a": 1240.0},
+    {"label": "100 × 10 mm", "width_mm": 100.0, "thickness_mm": 10.0, "area_mm2": 1000.0, "cu_rating_a": 1490.0},
+    {"label": "120 × 10 mm", "width_mm": 120.0, "thickness_mm": 10.0, "area_mm2": 1200.0, "cu_rating_a": 1740.0},
+    {"label": "160 × 10 mm", "width_mm": 160.0, "thickness_mm": 10.0, "area_mm2": 1600.0, "cu_rating_a": 2220.0},
+    {"label": "200 × 10 mm", "width_mm": 200.0, "thickness_mm": 10.0, "area_mm2": 2000.0, "cu_rating_a": 2690.0}
+  ],
+  "parallel_bar_factors": {"1": 1.0, "2": 0.85, "3": 0.77, "4": 0.70}
+}

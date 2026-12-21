@@ -1,0 +1,84 @@
+{
+  "catalog_metadata": {
+    "source": "IEEE Std 80-2000/2013 Table 1 conductor material constants (open secondary transcriptions) and representative metric conductor sizes",
+    "disclaimer": "Preliminary engineering screen – not for installation, procurement, protection settings, or certification. Confirm actual conductor metallurgy, stranding OD, and joint qualification against standards and vendor data.",
+    "verification_status": {
+      "copper_annealed": "confirmed via IEEE 80 Table 1 open transcriptions",
+      "copper_hard_drawn": "confirmed via IEEE 80 Table 1 open transcriptions",
+      "ccs_40": "confirmed via IEEE 80 Table 1 open transcriptions",
+      "ccs_30": "conservative Tm=700 C adopted (two IEEE 80-2000 Table 1 transcriptions list 700 C while IEEE PES/SlideShare list 1084 C); pending licensed verification of current edition",
+      "aluminium_ec": "confirmed via IEEE 80 Table 1 open transcriptions",
+      "stainless_304": "confirmed via IEEE 80 Table 1 open transcriptions",
+      "connection_limits_c": "illustrative, pending licensed verification",
+      "standard_conductors_mm2": "illustrative, pending licensed verification (verify exact stranding OD per IEC 60228 / ASTM)"
+    },
+    "reference_date": "2026-12-20"
+  },
+  "materials": {
+    "copper_annealed": {
+      "label": "Copper, annealed soft-drawn (100% IACS)",
+      "alpha_r": 0.00393,
+      "k0": 234.0,
+      "rho_r_uohm_cm": 1.72,
+      "tcap_j_cm3_c": 3.42,
+      "tm_fusing_c": 1083.0
+    },
+    "copper_hard_drawn": {
+      "label": "Copper, commercial hard-drawn (97% IACS)",
+      "alpha_r": 0.00381,
+      "k0": 242.0,
+      "rho_r_uohm_cm": 1.78,
+      "tcap_j_cm3_c": 3.42,
+      "tm_fusing_c": 1084.0
+    },
+    "ccs_40": {
+      "label": "Copper-clad steel wire (40% conductivity)",
+      "alpha_r": 0.00378,
+      "k0": 245.0,
+      "rho_r_uohm_cm": 4.40,
+      "tcap_j_cm3_c": 3.85,
+      "tm_fusing_c": 1084.0
+    },
+    "ccs_30": {
+      "label": "Copper-clad steel wire (30% conductivity)",
+      "alpha_r": 0.00378,
+      "k0": 245.0,
+      "rho_r_uohm_cm": 5.86,
+      "tcap_j_cm3_c": 3.85,
+      "tm_fusing_c": 700.0
+    },
+    "aluminium_ec": {
+      "label": "Aluminium, EC grade (61% IACS)",
+      "alpha_r": 0.00403,
+      "k0": 228.0,
+      "rho_r_uohm_cm": 2.86,
+      "tcap_j_cm3_c": 2.56,
+      "tm_fusing_c": 657.0
+    },
+    "stainless_304": {
+      "label": "Stainless steel 304 (2.4% IACS)",
+      "alpha_r": 0.00130,
+      "k0": 749.0,
+      "rho_r_uohm_cm": 72.0,
+      "tcap_j_cm3_c": 4.03,
+      "tm_fusing_c": 1400.0
+    }
+  },
+  "connection_limits_c": {
+    "exothermic": 1050.0,
+    "crimped": 450.0,
+    "bolted": 250.0
+  },
+  "standard_conductors_mm2": [
+    {"area_mm2": 35.0, "diameter_mm": 7.5},
+    {"area_mm2": 50.0, "diameter_mm": 9.0},
+    {"area_mm2": 70.0, "diameter_mm": 10.7},
+    {"area_mm2": 95.0, "diameter_mm": 12.6},
+    {"area_mm2": 120.0, "diameter_mm": 14.2},
+    {"area_mm2": 150.0, "diameter_mm": 15.8},
+    {"area_mm2": 185.0, "diameter_mm": 17.6},
+    {"area_mm2": 240.0, "diameter_mm": 20.1},
+    {"area_mm2": 300.0, "diameter_mm": 22.5},
+    {"area_mm2": 400.0, "diameter_mm": 25.8}
+  ]
+}

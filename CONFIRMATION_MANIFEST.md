@@ -260,3 +260,25 @@ They do **not** support this statement:
 > The application is a certified UPS/battery design tool, its catalogs are complete manufacturer approvals, or a calculated configuration is safe, compliant, available, or guaranteed to achieve autonomy.
 
 See `README.md` and `research/engineering_notes.md` for operating instructions, formulas, sources, and limitations.
+
+## Addendum — 2026-12-20: Fifteen-module extension (5 new electrical screening modules)
+
+Branch: `arena/737dbe13-ups-sizer`
+
+Added five new preliminary electrical screening modules alongside the existing ten:
+- Conduit / Flexible Conduit Sizing (`phylax/core/conduit/`, `research/conduit_sizing.md`)
+- Cable Tray / Ladder Sizing (`phylax/core/cable_tray/`, `research/cable_tray_sizing.md`)
+- Ground Grid Sizing (`phylax/core/ground_grid/`, `research/ground_grid_sizing.md`)
+- Protective Device Coordination (`phylax/core/protection_coordination/`, `research/protection_coordination.md`)
+- Busbar Sizing (`phylax/core/busbar/`, `research/busbar_sizing.md`)
+
+All five include JSON catalogs, Pydantic screening engines, validation gates, extended PDF/Excel reports (Summary, Inputs, Calculations, BOM/Schedule, Assumptions, References, Warnings), conceptual SVG diagrams, PySide6 GUI pages with plots nested in the 5-group left-rail shell, `.phylax` v1 workspace persistence, offline HTML help pages linked from `quick-help.html`, `HELP_TOPICS`, and `Phylax_Help.{hhp,hhc,hhk}`.
+
+Verification summary (Linux sandbox without `libGL.so.1`):
+- Non-GUI pytest suite (`-p no:pytest-qt`, 20 Qt-dependent test files ignored): **428 passed, 0 failed** (`92.83%` branch coverage on `phylax.core`, meeting `fail_under = 90`).
+- New module branch coverage: `busbar` 100%, `ground_grid` 100%, `conduit` 99%, `cable_tray` 95%, `protection_coordination` 93%.
+- `tests/ups_frozen_baseline.json`: 62 files, 29 approved remediations (25 pre-existing + 4 help map/quick-help updates), 0 drift.
+- Pending external CI: Qt/GUI suite (`tests/test_five_module_gui.py`, `tests/test_five_new_modules_gui.py`, etc.) and CHM recompilation (`.github/workflows/help-build.yml` on Windows).
+
+See `research/five_new_modules_verification_report.md` for full details, known-answer verification results, and open limitations.
+

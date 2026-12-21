@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Busbar Sizing — Phylax Help</title><link rel="stylesheet" href="../styles.css"></head><body>
+<header><p class="eyebrow">Busbar Sizing</p><h1>IEC 61439-1 / IEC 60865-1 busbar screen</h1><p class="lead">Continuous current rating (DIN 43671), adiabatic short-circuit withstand and electrodynamic bending stress screening.</p></header>
+<nav><a href="../index.html">Start</a><a href="../quick-help.html">Quick help</a><a href="../suite-overview.html">Suite overview</a></nav>
+<main><section>
+<div class="callout warning"><strong>Preliminary engineering screen – not for installation, procurement, protection settings, or certification.</strong> Type-tested IEC 61439-1/-2 assembly ratings supersede generic busbar calculations.</div>
+<h2>Continuous rating &amp; derating</h2>
+<p>Base single-bar ratings follow DIN 43671 (bare copper, vertical on edge, 35 °C ambient, 65 °C bar = 30 K rise, still air). Derating applies parallel-bar factor <code>k<sub>n</sub></code>, temperature-rise factor <code>k<sub>T</sub> = √((θ<sub>max</sub> − θ<sub>amb</sub>)/30)</code>, orientation factor <code>k<sub>o</sub></code> and enclosure cooling factor <code>k<sub>e</sub></code>.</p>
+<h2>Short-circuit thermal withstand</h2>
+<p><code>A<sub>min</sub> = I<sub>sc</sub> × √t / k</code> (valid for <code>t ≤ 5 s</code>). Conservative mode uses <code>min(k<sub>tab</sub>, k<sub>calc</sub>)</code> where <code>k<sub>tab</sub> = 143</code> for bare copper and <code>91</code> for aluminium.</p>
+<h2>Electrodynamic force &amp; bending stress</h2>
+<p>Peak factor per IEC 60909-0: <code>κ = 1.02 + 0.98 e<sup>−3/(X/R)</sup></code>, <code>i<sub>p</sub> = κ√2 I<sub>sc</sub></code>. Three-phase peak force per metre: <code>F' = (√3/2) × 0.2 × i<sub>p,kA</sub>² / a</code> (N/m). Weak-axis bending stress <code>σ<sub>m</sub> = β F<sub>m</sub> l / (8 W<sub>eff</sub>)</code> is screened conservatively against yield strength <code>R<sub>p0.2</sub></code>.</p>
+<h2>Catalog verification status</h2>
+<p>DIN 43671 bare-copper AC ratings are cross-checked against Druseidt, CELSA, Ampac Remscheid and Bronmetal tables (50×5 corrected to 583 A, 160×10 to 2220 A, 200×10 to 2690 A). Aluminium scale, k<sub>tab</sub>, parallel-bar factors and yield strengths are <strong>illustrative, pending licensed verification</strong>.</p>
+</section></main></body></html>

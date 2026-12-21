@@ -1,0 +1,53 @@
+{
+  "catalog_metadata": {
+    "source": "IEEE Std 242-2001 Table 15-3 CTI matrix, IEC 60255-151, legacy IEC 60255-3/BS 142 LTI, and IEEE C37.112-2018 curve constants",
+    "disclaimer": "Preliminary engineering screen – not for installation, procurement, protection settings, or certification. NOT manufacturer TCC bands or relay setting sheets. Verify exact firmware curves, CT saturation, and breaker interrupting ratings before setting devices.",
+    "verification_status": {
+      "cti_table_s": "confirmed via IEEE R5 Buff Book Table 15-3 summary (0.30/0.20/0.22/0.12 s); null pairs require clear-space check",
+      "IEC_SI_VI_EI": "confirmed via IEC 60255-151 open summaries (calcengineer, sparkycalc, fesotest, kewocorp)",
+      "IEC_LTI": "confirmed as IEC 60255-3 / BS 142 legacy curve (not in IEC 60255-151:2009)",
+      "IEEE_MI_VI_EI": "confirmed via IEEE C37.112-2018 open summaries",
+      "GENERIC_FUSE": "illustrative, pending licensed verification",
+      "GENERIC_LVCB": "illustrative, pending licensed verification"
+    },
+    "reference_date": "2026-12-20"
+  },
+  "cti_table_s": {
+    "fuse": {
+      "fuse": null,
+      "lv_breaker": null,
+      "electromechanical_relay": 0.22,
+      "static_relay": 0.12
+    },
+    "lv_breaker": {
+      "fuse": null,
+      "lv_breaker": null,
+      "electromechanical_relay": 0.22,
+      "static_relay": 0.12
+    },
+    "electromechanical_relay": {
+      "fuse": 0.20,
+      "lv_breaker": 0.20,
+      "electromechanical_relay": 0.30,
+      "static_relay": 0.20
+    },
+    "static_relay": {
+      "fuse": 0.20,
+      "lv_breaker": 0.20,
+      "electromechanical_relay": 0.30,
+      "static_relay": 0.20
+    }
+  },
+  "curves": {
+    "IEC_SI": {"family": "iec", "label": "IEC Standard Inverse (SI)", "k": 0.14, "alpha": 0.02, "b": 0.0},
+    "IEC_VI": {"family": "iec", "label": "IEC Very Inverse (VI)", "k": 13.5, "alpha": 1.0, "b": 0.0},
+    "IEC_EI": {"family": "iec", "label": "IEC Extremely Inverse (EI)", "k": 80.0, "alpha": 2.0, "b": 0.0},
+    "IEC_LTI": {"family": "iec", "label": "IEC Long-Time Inverse (LTI, legacy IEC 60255-3 / BS 142)", "k": 120.0, "alpha": 1.0, "b": 0.0},
+    "IEEE_MI": {"family": "ieee", "label": "IEEE Moderately Inverse (MI)", "k": 0.0515, "alpha": 0.02, "b": 0.114},
+    "IEEE_VI": {"family": "ieee", "label": "IEEE Very Inverse (VI)", "k": 19.61, "alpha": 2.0, "b": 0.491},
+    "IEEE_EI": {"family": "ieee", "label": "IEEE Extremely Inverse (EI)", "k": 28.2, "alpha": 2.0, "b": 0.1217},
+    "DEFINITE_TIME": {"family": "dt", "label": "Definite Time (DT)", "k": 1.0, "alpha": 0.0, "b": 0.0},
+    "GENERIC_FUSE": {"family": "generic_i2t", "label": "Generic Fuse I²t Screen (illustrative)", "k": 80.0, "alpha": 2.0, "min_time_s": 0.01},
+    "GENERIC_LVCB": {"family": "generic_i2t", "label": "Generic LV Breaker Screen (illustrative)", "k": 80.0, "alpha": 2.0, "min_time_s": 0.02}
+  }
+}
