@@ -282,3 +282,19 @@ Verification summary (Linux sandbox without `libGL.so.1`):
 
 See `research/five_new_modules_verification_report.md` for full details, known-answer verification results, and open limitations.
 
+## Gate-Closure Update — 2026-12-21 (G1–G6)
+
+Head commit: `d3eeced` (compiled CHM commit `456f723`). Full report: `research/verification_gates_closure.md`.
+
+| Gate | Status | Evidence |
+|---|---|---|
+| G1 — GUI / Qt tests in CI | Partial (0 new regressions) | Run `50741390669` (`ubuntu-latest`, Python 3.11.18, PySide6 6.12.1): **588 passed, 5 failed, 94.32% branch coverage**. All 5 failures match pre-existing `main` PR #6 run `50589987306` (`test_module_pages.py` ×2, `test_numeric_parity.py` ×2, `test_ups_frozen.py::test_acceptance_scenario_a_golden_results`). |
+| G2 — 15-module shell GUI | **CLOSED** | Run `50741390669`: `test_five_module_gui.py`, `test_five_new_modules_gui.py`, `test_shell.py`, `test_help_viewer.py` (15-module Help menu & `--gui-launch-test`), and `test_navigator.py` keyboard nav all **PASS**. |
+| G3 — CHM recompiled & verified | **CLOSED** | Run `50740899683` (`windows-latest`, 58 s): `Phylax_Help.chm` rebuilt (`42,396 → 46,690 bytes`, committed at `456f723`); `hh.exe -decompile` confirmed all 11 extension topics + `quick-help.html` (+ all 5 new links) + `Phylax_Help.{hhc,hhk}`. |
+| G4 — Catalog standards audit | **CLOSED (audited + annotated)** | Corrected `4 in` IMC (`105.40 mm`), `ccs_30` `T_m` (`700.0 °C`), DIN 43671 `50×5` (`583 A`) / `160×10` (`2220 A`) / `200×10` (`2690 A`), `IEC_LTI` legacy note; annotated remaining paywalled/illustrative values as `illustrative, pending licensed verification`. |
+| G5 — Disclaimer consistency | **CLOSED** | Unified `electrical_screening.py` and 5 GUI page subtitles; verified by `tests/test_verification_gates.py` (17/17 **PASS** locally and in CI). |
+| G6 — Packaged smoke test | **BLOCKED (upstream `needs: test`)** | Skipped in run `50741390669` because the 5 pre-existing PR #6 failures from `main` caused `test` to exit 1. Resolve those 5 failures on `main` in a separate PR, then re-run `windows-build.yml`. |
+
+Local non-GUI regression check after all updates: **445 passed, 0 failed** (9.67 s, **92.83%** branch coverage on `phylax.core`). `tests/ups_frozen_baseline.json`: 62 files, 29 approved remediations, 0 drift.
+
+

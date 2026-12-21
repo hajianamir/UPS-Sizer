@@ -69,7 +69,20 @@ Command executed (Linux sandbox without `libGL.so.1` / `libEGL.so.1` / `libxkbco
 
 ---
 
-## 4. Remaining Limitations & Follow-Up Actions (Environment-Blocked)
+## 4. Gate-Closure Follow-Up (2026-12-21)
+
+See `research/verification_gates_closure.md` for full G1–G6 evidence and run IDs:
+- **G1 (GUI/Qt CI):** Executed in run [`50741390669`](https://github.com/hajianamir/UPS-Sizer/actions/runs/50741390669) (Job `156577197282`, Check Run `156578168456`): **588 passed, 5 failed, 94.32% branch coverage**. All 5 failures are identical to pre-existing `main` PR #6 run `50589987306`; zero regressions from the 5 new modules.
+- **G2 (15-module shell GUI):** **CLOSED** — `test_five_module_gui.py`, `test_five_new_modules_gui.py`, `test_shell.py`, `test_help_viewer.py` (Help menu + `--gui-launch-test` for all 15 modules), and `test_navigator.py` (keyboard navigation) all **PASS** in run `50741390669`.
+- **G3 (CHM rebuild):** **CLOSED** — run [`50740899683`](https://github.com/hajianamir/UPS-Sizer/actions/runs/50740899683) (Job `156575602146`) rebuilt `Phylax_Help.chm` (**46,690 bytes**, commit `456f723`) and verified via `hh.exe -decompile` that all 11 extension topics, `quick-help.html` (+ all 5 new links), and `Phylax_Help.{hhc,hhk}` are present.
+- **G4 (Standards-backed catalog audit):** **CLOSED (audited + annotated)** — corrected `4 in` IMC (`105.40 mm`), `ccs_30` `T_m` (`700.0 °C`), DIN 43671 `50×5` (`583 A`) / `160×10` (`2220 A`) / `200×10` (`2690 A`), clarified `IEC_LTI` legacy IEC 60255-3 / BS 142, and annotated unverified/paywalled entries as `illustrative, pending licensed verification`.
+- **G5 (Disclaimer consistency):** **CLOSED** — unified `electrical_screening.py` and all 5 GUI page subtitles; verified by `tests/test_verification_gates.py` (17/17 **PASS** locally and in CI).
+- **G6 (Packaged smoke test):** **BLOCKED** by `needs: test` on the 5 pre-existing PR #6 failures from `main` (run `50589987306`).
+- **Local non-GUI regression check:** **445 passed, 0 failed** (9.67 s, **92.83%** branch coverage on `phylax.core`).
+
+---
+
+## 5. Remaining Limitations & Follow-Up Actions
 
 1. **PySide6 / Qt GUI tests blocked locally:** This Linux sandbox lacks `libGL.so.1`, `libEGL.so.1`, `libxkbcommon.so.0`, and `libdbus-1.so.3`, and `apt-get` outbound HTTP is blocked. Run the full suite including the 20 ignored Qt-dependent test files (especially `tests/test_five_new_modules_gui.py`, `tests/test_five_module_gui.py`, `tests/test_shell.py`, `tests/test_ups_frozen.py`, `tests/test_help_viewer.py`, and `phylax --smoke-test`) on Linux/Windows CI with Qt graphics libraries installed.
 2. **CHM container recompilation:** `hhc.exe` / `chmcmd` are unavailable in this Linux sandbox. `phylax/help/Phylax_Help.{hhp,hhc,hhk}` and the 5 new HTML files are updated and pass `tests/test_help.py`; run `.github/workflows/help-build.yml` (`packaging/build_help.ps1`) on Windows CI to recompile `phylax/help/Phylax_Help.chm` with the 5 new topics.
