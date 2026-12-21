@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ground Grid Sizing — Phylax Help</title><link rel="stylesheet" href="../styles.css"></head><body>
+<header><p class="eyebrow">Ground Grid Sizing</p><h1>IEEE Std 80-2013 earthing screen</h1><p class="lead">Tolerable touch and step voltages, decrement factor, thermal conductor sizing, Sverak grid resistance and mesh/step potentials.</p></header>
+<nav><a href="../index.html">Start</a><a href="../quick-help.html">Quick help</a><a href="../suite-overview.html">Suite overview</a></nav>
+<main><section>
+<div class="callout warning"><strong>Preliminary engineering screen – not for installation, procurement, protection settings, or certification.</strong> Assumes uniform soil resistivity and equal-spaced rectangular mesh. Wenner 4-pin testing and FEM modeling are required for final design.</div>
+<h2>Surface layer &amp; tolerable limits</h2>
+<p>Surface derating: <code>C<sub>s</sub> = 1 − 0.09(1 − ρ/ρ<sub>s</sub>)/(2h<sub>s</sub> + 0.09)</code>. Tolerable limits use 50 kg (<code>0.116</code>, default) or 70 kg (<code>0.157</code>): <code>E<sub>touch</sub> = (1000 + 1.5 C<sub>s</sub> ρ<sub>s</sub>) k<sub>B</sub>/√t<sub>s</sub></code> and <code>E<sub>step</sub> = (1000 + 6.0 C<sub>s</sub> ρ<sub>s</sub>) k<sub>B</sub>/√t<sub>s</sub></code>.</p>
+<h2>Fault current &amp; conductor sizing</h2>
+<p><code>T<sub>a</sub> = (X/R)/(2πf)</code>, <code>D<sub>f</sub> = √[1 + (T<sub>a</sub>/t<sub>f</sub>)(1 − e<sup>−2t<sub>f</sub>/T<sub>a</sub></sup>)]</code>, and <code>I<sub>G</sub> = D<sub>f</sub> × S<sub>f</sub> × C<sub>p</sub> × I<sub>f</sub></code>. Minimum conductor area uses IEEE 80 Eq. 37 with Table 1 material constants and connection temperature limits (exothermic 1050 °C, crimped 450 °C, bolted 250 °C).</p>
+<h2>Sverak resistance &amp; mesh/step voltages</h2>
+<p>Grid resistance uses Sverak's equation for uniform soil; <code>GPR = I<sub>G</sub> × R<sub>g</sub></code>. Mesh (<code>E<sub>m</sub></code>) and step (<code>E<sub>s</sub></code>) potentials use IEEE 80 Cl. 16.5 factors <code>K<sub>m</sub></code>, <code>K<sub>s</sub></code>, <code>K<sub>i</sub></code>, <code>L<sub>M</sub></code> and <code>L<sub>S</sub></code>.</p>
+<h2>Catalog verification status</h2>
+<p>IEEE Std 80 Table 1 constants for annealed/hard-drawn copper, 40% CCS, EC aluminium and 304 stainless are cross-checked against open Table 1 transcriptions. For 30% CCS wire, two open IEEE 80-2000 transcriptions list T<sub>m</sub> = 700 °C while others list 1084 °C; the conservative <strong>700 °C</strong> value is adopted pending licensed verification. Connection temperature limits and conductor outer diameters are <strong>illustrative, pending licensed verification</strong>.</p>
+</section></main></body></html>

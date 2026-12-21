@@ -70,7 +70,15 @@ jobs:
             "extension\transformer-parameters.html",
             "extension\ats-parameters.html",
             "extension\capacitor-parameters.html",
-            "extension\harmonic-parameters.html"
+            "extension\harmonic-parameters.html",
+            "extension\conduit-parameters.html",
+            "extension\cable-tray-parameters.html",
+            "extension\ground-grid-parameters.html",
+            "extension\protection-coordination-parameters.html",
+            "extension\busbar-parameters.html",
+            "quick-help.html",
+            "Phylax_Help.hhc",
+            "Phylax_Help.hhk"
           )
           foreach ($topic in $topics) {
             $decompiled = Join-Path $output $topic
@@ -79,6 +87,19 @@ jobs:
             }
             Write-Host "Verified compiled CHM topic: $topic"
           }
+          $quick = Get-Content (Join-Path $output "quick-help.html") -Raw
+          foreach ($link in @(
+            "extension/conduit-parameters.html",
+            "extension/cable-tray-parameters.html",
+            "extension/ground-grid-parameters.html",
+            "extension/protection-coordination-parameters.html",
+            "extension/busbar-parameters.html"
+          )) {
+            if ($quick -notmatch [regex]::Escape($link)) {
+              throw "Decompiled quick-help.html is missing link to $link"
+            }
+          }
+          Write-Host "Verified quick-help.html links to all five new extension topics."
       - name: Commit compiled CHM to the active branch
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         shell: pwsh

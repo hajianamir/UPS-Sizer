@@ -83,6 +83,11 @@
 			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="ATS sizing"><PARAM NAME="Local" VALUE="extension/ats-parameters.html"></OBJECT>
 			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Capacitor bank sizing"><PARAM NAME="Local" VALUE="extension/capacitor-parameters.html"></OBJECT>
 			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Harmonic filter sizing"><PARAM NAME="Local" VALUE="extension/harmonic-parameters.html"></OBJECT>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Conduit / flexible conduit sizing"><PARAM NAME="Local" VALUE="extension/conduit-parameters.html"></OBJECT>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Cable tray / ladder sizing"><PARAM NAME="Local" VALUE="extension/cable-tray-parameters.html"></OBJECT>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Ground grid sizing"><PARAM NAME="Local" VALUE="extension/ground-grid-parameters.html"></OBJECT>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Protection coordination"><PARAM NAME="Local" VALUE="extension/protection-coordination-parameters.html"></OBJECT>
+			<LI><OBJECT TYPE="text/sitemap"><PARAM NAME="Name" VALUE="Busbar sizing"><PARAM NAME="Local" VALUE="extension/busbar-parameters.html"></OBJECT>
 		</UL>
 	</UL>
 </UL>

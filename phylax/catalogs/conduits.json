@@ -1,0 +1,120 @@
+{
+  "catalog_metadata": {
+    "source": "EMT and IMC trade sizes 1/2-4 in cross-checked against NEC 2017/2020/2023 Chapter 9 Table 4 summaries; IEC 61386 and FMC/LFMC dimensions are representative secondary values",
+    "disclaimer": "Preliminary engineering screen – not for installation, procurement, protection settings, or certification. Illustrative screening catalog only — confirm exact internal diameters against manufacturer datasheet and duty class before procurement.",
+    "verification_status": {
+      "emt_nec": "confirmed via NEC Ch. 9 Table 4 open summaries (WireFillChart, Zing2, MechCodex)",
+      "imc_nec": "confirmed via NEC 2017/2020 Ch. 9 Table 4 (lorisweb, conduit.site, buildmyowncabin); 4 in corrected to 105.4 mm",
+      "rigid_pvc_iec": "illustrative, pending licensed verification",
+      "rigid_pvc_heavy_duty": "illustrative, pending licensed verification",
+      "flexible_iec_61386_23": "illustrative, pending licensed verification",
+      "fmc_lfmc_nec": "illustrative, pending licensed verification"
+    },
+    "reference_date": "2026-12-20"
+  },
+  "conduit_types": {
+    "rigid_pvc_iec": {
+      "label": "Rigid PVC conduit (IEC 61386-21 medium-duty, representative)",
+      "standard": "IEC 61386-21",
+      "unit": "mm",
+      "flexible": false,
+      "sizes": [
+        {"nominal": "16 mm", "id_mm": 14.1, "od_mm": 16.0, "min_bend_radius_mm": 96},
+        {"nominal": "20 mm", "id_mm": 18.3, "od_mm": 20.0, "min_bend_radius_mm": 120},
+        {"nominal": "25 mm", "id_mm": 23.4, "od_mm": 25.0, "min_bend_radius_mm": 150},
+        {"nominal": "32 mm", "id_mm": 30.3, "od_mm": 32.0, "min_bend_radius_mm": 192},
+        {"nominal": "40 mm", "id_mm": 38.0, "od_mm": 40.0, "min_bend_radius_mm": 240},
+        {"nominal": "50 mm", "id_mm": 47.4, "od_mm": 50.0, "min_bend_radius_mm": 300},
+        {"nominal": "63 mm", "id_mm": 59.5, "od_mm": 63.0, "min_bend_radius_mm": 378},
+        {"nominal": "75 mm", "id_mm": 70.6, "od_mm": 75.0, "min_bend_radius_mm": 450},
+        {"nominal": "90 mm", "id_mm": 84.6, "od_mm": 90.0, "min_bend_radius_mm": 540},
+        {"nominal": "110 mm", "id_mm": 103.6, "od_mm": 110.0, "min_bend_radius_mm": 660}
+      ]
+    },
+    "rigid_pvc_heavy_duty": {
+      "label": "Rigid UPVC conduit (heavy-duty, representative)",
+      "standard": "IEC 61386-21 / AS/NZS 2053",
+      "unit": "mm",
+      "flexible": false,
+      "sizes": [
+        {"nominal": "20 mm", "id_mm": 15.3, "od_mm": 20.0, "min_bend_radius_mm": 120},
+        {"nominal": "25 mm", "id_mm": 19.9, "od_mm": 25.0, "min_bend_radius_mm": 150},
+        {"nominal": "32 mm", "id_mm": 26.5, "od_mm": 32.0, "min_bend_radius_mm": 192},
+        {"nominal": "40 mm", "id_mm": 33.7, "od_mm": 40.0, "min_bend_radius_mm": 240},
+        {"nominal": "50 mm", "id_mm": 43.1, "od_mm": 50.0, "min_bend_radius_mm": 300},
+        {"nominal": "63 mm", "id_mm": 55.1, "od_mm": 63.0, "min_bend_radius_mm": 378},
+        {"nominal": "80 mm", "id_mm": 79.7, "od_mm": 89.0, "min_bend_radius_mm": 534},
+        {"nominal": "100 mm", "id_mm": 102.5, "od_mm": 114.0, "min_bend_radius_mm": 684},
+        {"nominal": "125 mm", "id_mm": 125.8, "od_mm": 140.0, "min_bend_radius_mm": 840},
+        {"nominal": "150 mm", "id_mm": 143.7, "od_mm": 160.0, "min_bend_radius_mm": 960}
+      ]
+    },
+    "flexible_iec_61386_23": {
+      "label": "Flexible corrugated conduit (IEC 61386-23, representative)",
+      "standard": "IEC 61386-23",
+      "unit": "mm",
+      "flexible": true,
+      "sizes": [
+        {"nominal": "16 mm", "id_mm": 14.7, "od_mm": 16.0, "min_bend_radius_mm": 64},
+        {"nominal": "20 mm", "id_mm": 18.2, "od_mm": 20.0, "min_bend_radius_mm": 80},
+        {"nominal": "25 mm", "id_mm": 23.2, "od_mm": 25.0, "min_bend_radius_mm": 100},
+        {"nominal": "32 mm", "id_mm": 29.9, "od_mm": 32.0, "min_bend_radius_mm": 128},
+        {"nominal": "40 mm", "id_mm": 37.0, "od_mm": 40.0, "min_bend_radius_mm": 160},
+        {"nominal": "50 mm", "id_mm": 46.0, "od_mm": 50.0, "min_bend_radius_mm": 200},
+        {"nominal": "63 mm", "id_mm": 58.0, "od_mm": 63.0, "min_bend_radius_mm": 252}
+      ]
+    },
+    "emt_nec": {
+      "label": "EMT — Electrical Metallic Tubing (NEC Ch. 9 Table 4)",
+      "standard": "NEC Chapter 9 Table 4 / UL 797",
+      "unit": "in",
+      "flexible": false,
+      "sizes": [
+        {"nominal": "1/2 in", "id_mm": 15.80, "od_mm": 17.93, "min_bend_radius_mm": 101.6},
+        {"nominal": "3/4 in", "id_mm": 20.93, "od_mm": 23.42, "min_bend_radius_mm": 114.3},
+        {"nominal": "1 in", "id_mm": 26.64, "od_mm": 29.54, "min_bend_radius_mm": 146.1},
+        {"nominal": "1-1/4 in", "id_mm": 35.05, "od_mm": 38.35, "min_bend_radius_mm": 184.2},
+        {"nominal": "1-1/2 in", "id_mm": 40.89, "od_mm": 44.20, "min_bend_radius_mm": 209.6},
+        {"nominal": "2 in", "id_mm": 52.50, "od_mm": 55.80, "min_bend_radius_mm": 241.3},
+        {"nominal": "2-1/2 in", "id_mm": 69.37, "od_mm": 73.03, "min_bend_radius_mm": 266.7},
+        {"nominal": "3 in", "id_mm": 85.24, "od_mm": 88.90, "min_bend_radius_mm": 330.2},
+        {"nominal": "3-1/2 in", "id_mm": 97.38, "od_mm": 101.60, "min_bend_radius_mm": 381.0},
+        {"nominal": "4 in", "id_mm": 110.08, "od_mm": 114.30, "min_bend_radius_mm": 406.4}
+      ]
+    },
+    "imc_nec": {
+      "label": "IMC — Intermediate Metal Conduit (NEC Ch. 9 Table 4)",
+      "standard": "NEC Chapter 9 Table 4 / UL 1242",
+      "unit": "in",
+      "flexible": false,
+      "sizes": [
+        {"nominal": "1/2 in", "id_mm": 16.76, "od_mm": 20.70, "min_bend_radius_mm": 101.6},
+        {"nominal": "3/4 in", "id_mm": 21.95, "od_mm": 26.14, "min_bend_radius_mm": 114.3},
+        {"nominal": "1 in", "id_mm": 28.07, "od_mm": 32.77, "min_bend_radius_mm": 146.1},
+        {"nominal": "1-1/4 in", "id_mm": 36.78, "od_mm": 41.61, "min_bend_radius_mm": 184.2},
+        {"nominal": "1-1/2 in", "id_mm": 42.75, "od_mm": 47.83, "min_bend_radius_mm": 209.6},
+        {"nominal": "2 in", "id_mm": 54.61, "od_mm": 59.94, "min_bend_radius_mm": 241.3},
+        {"nominal": "2-1/2 in", "id_mm": 64.95, "od_mm": 72.57, "min_bend_radius_mm": 266.7},
+        {"nominal": "3 in", "id_mm": 80.67, "od_mm": 88.29, "min_bend_radius_mm": 330.2},
+        {"nominal": "4 in", "id_mm": 105.40, "od_mm": 113.44, "min_bend_radius_mm": 406.4}
+      ]
+    },
+    "fmc_lfmc_nec": {
+      "label": "FMC / LFMC Flexible Metal Conduit (NEC Ch. 9 Table 4, representative)",
+      "standard": "NEC Art. 348 / 350",
+      "unit": "in",
+      "flexible": true,
+      "sizes": [
+        {"nominal": "1/2 in", "id_mm": 16.05, "od_mm": 21.34, "min_bend_radius_mm": 101.6},
+        {"nominal": "3/4 in", "id_mm": 21.08, "od_mm": 26.67, "min_bend_radius_mm": 127.0},
+        {"nominal": "1 in", "id_mm": 26.67, "od_mm": 33.40, "min_bend_radius_mm": 152.4},
+        {"nominal": "1-1/4 in", "id_mm": 35.05, "od_mm": 42.16, "min_bend_radius_mm": 203.2},
+        {"nominal": "1-1/2 in", "id_mm": 40.39, "od_mm": 48.26, "min_bend_radius_mm": 254.0},
+        {"nominal": "2 in", "id_mm": 51.82, "od_mm": 60.33, "min_bend_radius_mm": 304.8},
+        {"nominal": "2-1/2 in", "id_mm": 63.50, "od_mm": 73.03, "min_bend_radius_mm": 381.0},
+        {"nominal": "3 in", "id_mm": 76.20, "od_mm": 88.90, "min_bend_radius_mm": 457.2},
+        {"nominal": "4 in", "id_mm": 101.60, "od_mm": 114.30, "min_bend_radius_mm": 609.6}
+      ]
+    }
+  }
+}

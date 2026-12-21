@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Conduit Sizing — Phylax Help</title><link rel="stylesheet" href="../styles.css"></head><body>
+<header><p class="eyebrow">Conduit / Flexible Conduit</p><h1>Conduit fill &amp; bend screening</h1><p class="lead">Space-factor fill, 3-conductor jamming ratio and bend-angle checks aligned with IEC 60364-5-52, IEC 61386 and NEC Chapter 9.</p></header>
+<nav><a href="../index.html">Start</a><a href="../quick-help.html">Quick help</a><a href="../suite-overview.html">Suite overview</a></nav>
+<main><section>
+<div class="callout warning"><strong>Preliminary engineering screen – not for installation, procurement, protection settings, or certification.</strong> Internal diameters in the bundled catalog are illustrative screening dimensions. Confirm exact manufacturer datasheets and conduit duty classes.</div>
+<h2>Space factor</h2>
+<p>Each cable area uses its overall external diameter (OD): <code>A<sub>i</sub> = π × OD<sub>i</sub>² / 4</code>. Space factor is <code>100 × A<sub>total</sub> / A<sub>conduit</sub></code>.</p>
+<ul>
+<li><strong>IEC 60364-5-52 / IEC 61386 (default):</strong> flat 40% fill limit regardless of cable count.</li>
+<li><strong>NEC Chapter 9 Table 1:</strong> 53% (1 conductor), 31% (2 conductors), 40% (3+ conductors), 60% (nipple ≤ 0.6 m).</li>
+<li><strong>AS/NZS 3000 Appendix C:</strong> 50% (1 cable), 33% (2 cables), 40% (3+ cables).</li>
+</ul>
+<h2>Jamming ratio &amp; bends</h2>
+<p>For exactly three identical-OD cables, the jamming ratio <code>ID / OD</code> is flagged when inside <code>2.8 – 3.2</code>. Cumulative bends between pull points are checked against the 360° limit. Flexible conduits longer than 1.83 m (6 ft) warn if no internal EGC/PE conductor is specified.</p>
+<h2>Catalog verification status</h2>
+<p>NEC Chapter 9 Table 4 EMT and IMC internal diameters (1/2 in–4 in, with 4 in IMC corrected to 105.4 mm) are cross-checked against open Table 4 summaries. IEC 61386 rigid/flexible PVC and FMC/LFMC dimensions are <strong>illustrative, pending licensed verification</strong>.</p>
+<h2>Thermal derating</h2>
+<p>This module evaluates physical space factor only. Check grouping and thermal ampacity derating separately in the <strong>Cable Sizing</strong> module.</p>
+</section></main></body></html>

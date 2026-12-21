@@ -47,6 +47,11 @@ from .pages.transformer_page import TransformerPage
 from .pages.ats_page import ATSPage
 from .pages.capacitor_page import CapacitorPage
 from .pages.harmonic_page import HarmonicPage
+from .pages.conduit_page import ConduitPage
+from .pages.cable_tray_page import CableTrayPage
+from .pages.ground_grid_page import GroundGridPage
+from .pages.protection_coordination_page import ProtectionCoordinationPage
+from .pages.busbar_page import BusbarPage
 from .settings_dialog import SettingsDialog
 from .theme.manager import ThemeManager
 from .welcome import WelcomeDialog
@@ -70,10 +75,25 @@ ADDITIONAL_MODULES = [
     ("ats", "ATS Sizing", "Continuous-current frame and upstream-device-dependent WCR screening."),
     ("capacitor", "Capacitor Bank Sizing", "Power-factor correction, resonance, detuning and capacitor operating limits."),
     ("harmonic", "Harmonic & Filter Sizing", "Passive filter component and frequency-scan screening against IEEE 519 targets."),
+    ("conduit", "Conduit / Flexible Conduit", "IEC 60364 / 61386 & NEC Ch. 9 fill, 3-conductor jamming and bend screening."),
+    ("cable_tray", "Cable Tray / Ladder", "Usable cross-section fill, single-layer width, SWL load-span and deflection screen."),
+    ("ground_grid", "Ground Grid Sizing", "IEEE Std 80-2013 touch/step voltage, Sverak Rg, GPR and conductor sizing screen."),
+    ("protection_coordination", "Protection Coordination", "IEEE 242 Table 15-3 CTI matrix, IEC 60255 / IEEE C37.112 curve sweep and crossing check."),
+    ("busbar", "Busbar Sizing", "DIN 43671 rating, adiabatic SC thermal withstand and IEC 60865-1 force/stress screen."),
 ]
 ALL_MODULES = MODULES + ADDITIONAL_MODULES
-MODULE_GROUPS = {"cable": "ups", "transformer": "ups", "ats": "generator",
-                 "capacitor": "charger", "harmonic": "solar"}
+MODULE_GROUPS = {
+    "cable": "ups",
+    "transformer": "ups",
+    "conduit": "ups",
+    "cable_tray": "ups",
+    "busbar": "ups",
+    "ats": "generator",
+    "ground_grid": "generator",
+    "capacitor": "charger",
+    "protection_coordination": "charger",
+    "harmonic": "solar",
+}
 
 
 def settings_bool(settings: QSettings, key: str, default: bool = False) -> bool:
@@ -135,6 +155,11 @@ class ShellWindow(QMainWindow):
             "ats": ATSPage(),
             "capacitor": CapacitorPage(),
             "harmonic": HarmonicPage(),
+            "conduit": ConduitPage(),
+            "cable_tray": CableTrayPage(),
+            "ground_grid": GroundGridPage(),
+            "protection_coordination": ProtectionCoordinationPage(),
+            "busbar": BusbarPage(),
         }
         self._build_ui()
         self._apply_theme()
@@ -249,6 +274,11 @@ class ShellWindow(QMainWindow):
             ("ats", "ATS parameters"),
             ("capacitor", "Capacitor bank parameters"),
             ("harmonic", "Harmonic and filter parameters"),
+            ("conduit", "Conduit sizing parameters"),
+            ("cable_tray", "Cable tray sizing parameters"),
+            ("ground_grid", "Ground grid sizing parameters"),
+            ("protection_coordination", "Protection coordination parameters"),
+            ("busbar", "Busbar sizing parameters"),
         ):
             help_menu.addAction(label, lambda _checked=False, topic=key: open_engineering_help(self, topic))
         help_menu.addSeparator()
@@ -395,6 +425,10 @@ class ShellWindow(QMainWindow):
                 charger=sections["charger"], solar=sections["solar"], motor=sections["motor"],
                 cable=sections["cable"], transformer=sections["transformer"], ats=sections["ats"],
                 capacitor=sections["capacitor"], harmonic=sections["harmonic"],
+                conduit=sections["conduit"], cable_tray=sections["cable_tray"],
+                ground_grid=sections["ground_grid"],
+                protection_coordination=sections["protection_coordination"],
+                busbar=sections["busbar"],
                 metadata={"app_version": APP_VERSION,
                           "ups_custom_models": [model.to_dict() for model in self.ups_window.custom_models]})
             self.statusBar().showMessage(f"Workspace saved: {path}")

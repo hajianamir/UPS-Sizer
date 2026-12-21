@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Protection Coordination — Phylax Help</title><link rel="stylesheet" href="../styles.css"></head><body>
+<header><p class="eyebrow">Protection Coordination</p><h1>Relay &amp; breaker TCC screening</h1><p class="lead">IEC 60255-151 and IEEE C37.112 inverse-time curves, IEEE 242 Table 15-3 CTI matrix and full fault-range crossing detection.</p></header>
+<nav><a href="../index.html">Start</a><a href="../quick-help.html">Quick help</a><a href="../suite-overview.html">Suite overview</a></nav>
+<main><section>
+<div class="callout warning"><strong>Preliminary engineering screen – not for installation, procurement, protection settings, or certification.</strong> Do not issue relay settings from this screen. Import certified manufacturer TCC bands, CT saturation checks and thermal damage curves for formal studies.</div>
+<h2>Curve equations</h2>
+<ul>
+<li><strong>IEC 60255-151:</strong> <code>t = TMS × k / (M<sup>α</sup> − 1)</code> for SI, VI, EI, LTI.</li>
+<li><strong>IEEE C37.112:</strong> <code>t = TD × (B + A / (M<sup>p</sup> − 1))</code> for MI, VI, EI.</li>
+<li><strong>Definite Time:</strong> constant delay <code>t<sub>delay</sub></code> for <code>M &gt; 1</code>.</li>
+</ul>
+<h2>IEEE 242 Table 15-3 CTI &amp; full-range sweep</h2>
+<p>The minimum coordinating time interval (CTI) is looked up from IEEE 242-2001 Table 15-3 (e.g., 0.30 s EM–EM, 0.20 s static–static, 0.22 s EM over fuse/LV CB, 0.12 s static over fuse/LV CB). Coordination is swept logarithmically across the entire fault range <code>[I<sub>fault,min</sub>, I<sub>fault,max</sub>]</code> to catch curve crossings that a single max-fault check misses.</p>
+<h2>Pickup &amp; sensitivity checks</h2>
+<p>Recommended load margin is <code>I<sub>pickup</sub> / I<sub>load,max</sub> ≥ 1.25</code> and minimum fault sensitivity is <code>I<sub>fault,min</sub> / I<sub>pickup</sub> ≥ 1.5</code>.</p>
+<h2>Catalog verification status</h2>
+<p>IEEE 242-2001 Table 15-3 CTI values (0.30/0.20/0.22/0.12 s), IEC 60255-151 SI/VI/EI curves and IEEE C37.112-2018 MI/VI/EI curves are cross-checked against independent open references. LTI (k = 120, α = 1) is a legacy IEC 60255-3 / BS 142 curve. Generic fuse and LV breaker curves are <strong>illustrative, pending licensed verification</strong>.</p>
+</section></main></body></html>

@@ -190,6 +190,26 @@
       "previous_sha256": "e82e89bdf175841020450002bb5cb3e742bbc2d67a5d0ba8c9d9e67f8d4c0737",
       "current_sha256": "ec86e27f119e82da01c277ab546190aadd27b06329ffbccd2935e7108b3176c8",
       "reason": "Adds only the verified 12HX400 1.67 V/cell constant-power table and its provenance; preserves existing summary data for other models and leaves unverified tables absent."
+    },
+    "phylax/help/Phylax_Help.hhp": {
+      "previous_sha256": "bd8e345a7d19f50f138826245186b5c90420d306d3de1d7366f9a7852dca0842",
+      "current_sha256": "70b4171082f19e8eabd9e031c6e88b75fd76669615fd3638be473fd9af1d6fee",
+      "reason": "Registered 5 new offline extension help topics (conduit, cable_tray, ground_grid, protection_coordination, busbar) in CHM project file."
+    },
+    "phylax/help/Phylax_Help.hhc": {
+      "previous_sha256": "726fd9c2abe5e1d807e4a752f966f8a194dc4bd85f6021e5473e6bfda9dbce1f",
+      "current_sha256": "ebca26ca71d1502a926455004888a7dad5a5c8846d6c4829f464ab9d8500a2ea",
+      "reason": "Added 5 new extension help topics to CHM Table of Contents."
+    },
+    "phylax/help/Phylax_Help.hhk": {
+      "previous_sha256": "c4d9ed08618b028c7537b9fef742a737544b839f0be6c34a468bdbf2d2b4ed2b",
+      "current_sha256": "0d66a3b3ad9a27e82b18332fd3455bd59b8c0e5d823b238ee3b4def7f759d1ae",
+      "reason": "Added 5 new extension help keywords to CHM Index."
+    },
+    "phylax/help/quick-help.html": {
+      "previous_sha256": "4fc734603ad72cf2eb78b3c4181ede50c88462431d51cc814873fda29cf1bdef",
+      "current_sha256": "05efe2542b0729f51d44461656799c4ba4f02c753429e1e96ce23ea1e26ddf7b",
+      "reason": "Linked the 5 new electrical screening modules from Quick Help."
     }
   }
 }

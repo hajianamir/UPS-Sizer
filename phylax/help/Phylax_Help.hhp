@@ -31,4 +31,9 @@ extension/transformer-parameters.html
 extension/ats-parameters.html
 extension/capacitor-parameters.html
 extension/harmonic-parameters.html
+extension/conduit-parameters.html
+extension/cable-tray-parameters.html
+extension/ground-grid-parameters.html
+extension/protection-coordination-parameters.html
+extension/busbar-parameters.html
 styles.css

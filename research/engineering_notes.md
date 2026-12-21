@@ -339,3 +339,15 @@ Not yet performed:
 - All eleven findings re-verified against post-2026-12-10 code and dispositioned in section 11.6: F-1/F-2/F-3 calculation and catalog errors fixed, F-4/F-5/F-7 corrected, F-6 pinned (was already handled), F-8 kept on the correct average-current basis with a new low-PF peak warning, F-9/F-10/F-11 precision fixes.
 - The F-3 tripwire caught a second same-class slip the audit missed (CSB HR1221W per-cell row); both rows removed, none invented.
 - Verification: **420 tests passed** (14 new), core coverage **92.65%** (≥ 90 gate), snapshots unchanged, source smoke **PASS**. Windows run 48801356008 FULL SUCCESS; CHM rebuilt by CI.
+
+### 2026-12-20 — Five additional electrical screening modules (15-module suite)
+
+Added five new preliminary screening modules following separate Research → Implementation → Verification → Remediation phases:
+1. **Conduit / Flexible Conduit Sizing** (`phylax/core/conduit/`, `research/conduit_sizing.md`) — IEC 60364-5-52 / IEC 61386 40% fill, NEC Ch. 9 (53/31/40/60% nipple), AS/NZS 3000 (50/33/40%), 3-cable jamming ratio (2.8–3.2), 360° bend check, flexible EGC warning.
+2. **Cable Tray / Ladder Sizing** (`phylax/core/cable_tray/`, `research/cable_tray_sizing.md`) — side-rail flange deduction, 40% multi-layer/solid vs 50% single-layer/control fill, single-layer width check, IEC 61537 (SF=1.7, L/100) / NEMA VE 1 (SF=1.5) SWL span scaling.
+3. **Ground Grid Sizing** (`phylax/core/ground_grid/`, `research/ground_grid_sizing.md`) — IEEE Std 80-2013 `C_s`, 50/70 kg tolerable touch/step voltages, decrement factor `D_f`, Eq. 37 conductor sizing with connection caps, Sverak `R_g`, GPR, mesh/step potentials (`K_m`, `K_s`, `K_i`). Corrected ZY Power source discrepancy (`L_C = 355 m`, `L_T = 373 m`, `R_g = 3.63 Ω`).
+4. **Protective Device Coordination** (`phylax/core/protection_coordination/`, `research/protection_coordination.md`) — IEC 60255-151 and IEEE C37.112 inverse-time curves, IEEE 242-2001 Table 15-3 CTI matrix, logarithmic full fault-range crossing sweep, recommended minimum upstream TMS.
+5. **Busbar Sizing** (`phylax/core/busbar/`, `research/busbar_sizing.md`) — DIN 43671 bare-copper base ratings with parallel/temperature/orientation/enclosure derating, adiabatic short-circuit withstand (`k_tab`/`k_calc`/`conservative`), IEC 60865-1 peak electromagnetic force (`√3/2` for 3φ) and weak-axis bending stress.
+
+Verification (non-GUI Linux sandbox, `pytest -p no:pytest-qt` skipping Qt-importing suites due to missing `libGL.so.1`): **428 passed, 0 failed**, branch coverage **92.83%** on `phylax.core` (`busbar` 100%, `ground_grid` 100%, `conduit` 99%, `cable_tray` 95%, `protection_coordination` 93%). See `research/five_new_modules_verification_report.md`.
+

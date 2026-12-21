@@ -1,6 +1,6 @@
 """Multi-module ``.phylax`` workspace serialization.
 
-The workspace holds inputs for all ten sizing modules in one portable JSON document. Each module section is
+The workspace holds inputs for all fifteen sizing modules in one portable JSON document. Each module section is
 validated with that module's own input schema; modules that were never
 edited are stored as ``null`` and skipped on load.
 """
@@ -12,16 +12,21 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from .charger_dc import ChargerInput
-from .generator import GeneratorInput
-from .motor import MotorInput
-from .cable import CableInput
-from .transformer import TransformerInput
 from .ats import ATSInput
+from .busbar import BusbarInput
+from .cable import CableInput
+from .cable_tray import CableTrayInput
 from .capacitor import CapacitorInput
+from .charger_dc import ChargerInput
+from .conduit import ConduitInput
+from .generator import GeneratorInput
+from .ground_grid import GroundGridInput
 from .harmonic import HarmonicInput
+from .motor import MotorInput
+from .protection_coordination import ProtectionCoordinationInput
 from .sizing import SizingInput
 from .solar import SolarInput
+from .transformer import TransformerInput
 
 WORKSPACE_VERSION = 1
 # Former suite brand accepted on load so pre-rename workspaces keep opening.
@@ -37,6 +42,11 @@ MODULE_SCHEMAS = {
     "ats": ATSInput,
     "capacitor": CapacitorInput,
     "harmonic": HarmonicInput,
+    "conduit": ConduitInput,
+    "cable_tray": CableTrayInput,
+    "ground_grid": GroundGridInput,
+    "protection_coordination": ProtectionCoordinationInput,
+    "busbar": BusbarInput,
 }
 
 
@@ -45,13 +55,22 @@ def save_workspace(path: Path | str, *, ups: dict | None = None,
                    solar: dict | None = None, motor: dict | None = None,
                    cable: dict | None = None, transformer: dict | None = None,
                    ats: dict | None = None, capacitor: dict | None = None,
-                   harmonic: dict | None = None, metadata: dict | None = None) -> str:
+                   harmonic: dict | None = None, conduit: dict | None = None,
+                   cable_tray: dict | None = None, ground_grid: dict | None = None,
+                   protection_coordination: dict | None = None,
+                   busbar: dict | None = None, metadata: dict | None = None) -> str:
     """Validate each module section and write the workspace document."""
     sections: dict[str, Any] = {}
-    for name, payload in (("ups", ups), ("generator", generator), ("charger", charger),
-                          ("solar", solar), ("motor", motor), ("cable", cable),
-                          ("transformer", transformer), ("ats", ats),
-                          ("capacitor", capacitor), ("harmonic", harmonic)):
+    for name, payload in (
+        ("ups", ups), ("generator", generator), ("charger", charger),
+        ("solar", solar), ("motor", motor), ("cable", cable),
+        ("transformer", transformer), ("ats", ats),
+        ("capacitor", capacitor), ("harmonic", harmonic),
+        ("conduit", conduit), ("cable_tray", cable_tray),
+        ("ground_grid", ground_grid),
+        ("protection_coordination", protection_coordination),
+        ("busbar", busbar),
+    ):
         if payload is None:
             sections[name] = None
             continue
