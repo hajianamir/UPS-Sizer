@@ -221,6 +221,11 @@ def test_shell_help_menu_lists_topics_and_about(qtbot, monkeypatch):
         "ATS parameters",
         "Capacitor bank parameters",
         "Harmonic and filter parameters",
+        "Conduit sizing parameters",
+        "Cable tray sizing parameters",
+        "Ground grid sizing parameters",
+        "Protection coordination parameters",
+        "Busbar sizing parameters",
         "About Phylax",
     ]
     calls = []
@@ -266,6 +271,7 @@ def test_gui_launch_test_navigates_all_modules_and_resolves_help(tmp_path):
     assert data["modules_navigated"] == [
         "ups", "generator", "charger", "solar", "motor",
         "cable", "transformer", "ats", "capacitor", "harmonic",
+        "conduit", "cable_tray", "ground_grid", "protection_coordination", "busbar",
     ]
     assert data["theme_toggle_restored"] is True
     assert data["ups_embedded"] is True
